@@ -22,6 +22,7 @@ type ArenaRepository interface {
 }
 
 type GantanganRepository interface {
+	CreateDefaults(ctx context.Context, arenaID string) error
 	GetByID(ctx context.Context, arenaID, id string) (*model.GantanganView, error)
 	List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.GantanganView, error)
 	Create(ctx context.Context, arenaID string, number int, desc *string, baris, kolom int) (*model.GantanganView, error)

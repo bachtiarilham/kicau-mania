@@ -20,6 +20,7 @@ type AssetBusiness interface {
 
 	GetGantangan(ctx context.Context, arenaID, id string) (*model.GantanganView, error)
 	ListGantangan(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.GantanganView, error)
+	CreateDefaultGantangan(ctx context.Context, arenaID string) error
 	CreateGantangan(ctx context.Context, arenaID string, number int, desc *string, baris, kolom int) (*model.GantanganView, error)
 	UpdateGantangan(ctx context.Context, arenaID, id string, number *int, desc *string, baris, kolom *int) (*model.GantanganView, error)
 	DeleteGantangan(ctx context.Context, arenaID, id string) error
@@ -54,6 +55,9 @@ type AssetBusiness interface {
 
 type Handler struct {
 	Asset AssetBusiness
+	ACL   interface {
+		Require(context.Context, string, string, ...string) error
+	}
 }
 
 func result(c *gin.Context, data any, err error) {
@@ -134,6 +138,15 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 			return
 		}
 		result(c, response.Paginate(items, limit, func(gt model.GantanganView) string { return gt.ID }), nil)
+	})
+
+	g.POST("/arenas/:arena/gantangan/defaults", func(c *gin.Context) {
+		ctx, arena := c.Request.Context(), c.Param("arena")
+		if err := h.ACL.Require(ctx, request.Actor(c), arena, "ADMIN", "OPERATOR"); err != nil {
+			result(c, nil, err)
+			return
+		}
+		result(c, nil, h.Asset.CreateDefaultGantangan(ctx, arena))
 	})
 
 	g.GET("/arenas/:arena/gantangan/:id", func(c *gin.Context) {

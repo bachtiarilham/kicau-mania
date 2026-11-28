@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -102,6 +103,16 @@ func (u *AssetUsecase) GetGantangan(ctx context.Context, arenaID, id string) (*m
 
 func (u *AssetUsecase) ListGantangan(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.GantanganView, error) {
 	return u.gantang.List(ctx, arenaID, cursor, limit)
+}
+
+func (u *AssetUsecase) CreateDefaultGantangan(ctx context.Context, arenaID string) error {
+	if err := u.gantang.CreateDefaults(ctx, arenaID); err != nil {
+		if errors.Is(err, apperror.ErrConflict) {
+			return apperror.Public(apperror.ErrConflict, "Tata letak 4 × 6 bertabrakan dengan gantangan yang sudah ada. Tambahkan nomor yang kosong melalui halaman Gantangan.")
+		}
+		return err
+	}
+	return nil
 }
 
 func (u *AssetUsecase) CreateGantangan(ctx context.Context, arenaID string, number int, desc *string, baris, kolom int) (*model.GantanganView, error) {

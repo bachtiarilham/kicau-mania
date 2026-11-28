@@ -96,7 +96,7 @@ func New(ctx context.Context, cfg config.Config) (*Container, error) {
 	catRepo := assetRepo.NewCategoryRepository(db)
 	critRepo := assetRepo.NewCriteriaRepository(db)
 	c.Asset = assetUC.NewAssetUsecase(db, arenaRepo, gantangRepo, speciesRepo, birdRepo, catRepo, critRepo)
-	assetHandler := &assetDelivery.Handler{Asset: c.Asset}
+	assetHandler := &assetDelivery.Handler{Asset: c.Asset, ACL: c.User}
 
 	// Competition Domain
 	eventRepo := competitionRepo.NewEventRepository(db)
@@ -104,7 +104,7 @@ func New(ctx context.Context, cfg config.Config) (*Container, error) {
 	regRepo := competitionRepo.NewRegistrationRepository(db)
 	judgingRepo := competitionRepo.NewJudgingRepository(db)
 	c.Competition = competitionUC.NewCompetitionUsecase(db, eventRepo, roundRepo, regRepo, judgingRepo)
-	compHandler := &competitionDelivery.Handler{Comp: c.Competition}
+	compHandler := &competitionDelivery.Handler{Comp: c.Competition, ACL: c.User}
 
 	// Media Domain
 	var objects mediaModel.Objects

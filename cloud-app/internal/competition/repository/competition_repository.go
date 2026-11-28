@@ -2,7 +2,9 @@ package repository
 
 import (
 	"context"
+	"errors"
 
+	"kicau.cloud/control/internal/apperror"
 	"kicau.cloud/control/internal/competition/contract"
 	"kicau.cloud/control/internal/competition/model"
 	"kicau.cloud/control/internal/infra/postgres"
@@ -14,6 +16,12 @@ type eventRepoImpl struct{ store *postgres.Store }
 
 func NewEventRepository(s *postgres.Store) contract.EventRepository {
 	return &eventRepoImpl{store: s}
+}
+
+func (r *eventRepoImpl) Lock(ctx context.Context, arenaID, id string) error {
+	_, err := postgres.QueryOne[struct{ ID string }](ctx, r.store,
+		`SELECT id FROM competition.events WHERE arena_id = $1::text::bigint AND id = $2::text::bigint FOR UPDATE`, arenaID, id)
+	return err
 }
 
 func (r *eventRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model.EventView, error) {
@@ -96,6 +104,20 @@ func NewRoundRepository(s *postgres.Store) contract.RoundRepository {
 	return &roundRepoImpl{store: s}
 }
 
+func (r *roundRepoImpl) LastForEvent(ctx context.Context, arenaID, eventID string) (*model.RoundView, error) {
+	row, err := postgres.QueryOne[model.RoundView](ctx, r.store, `
+		SELECT round_number, start_time, end_time, coordinator_name, head_judge_name,
+		       field_judge_1, field_judge_2, field_judge_3, field_judge_4,
+		       monitor_judge_1, monitor_judge_2, monitor_judge_3, monitor_judge_4
+		FROM competition.rounds
+		WHERE arena_id = $1::text::bigint AND event_id = $2::text::bigint
+		ORDER BY round_number DESC LIMIT 1
+	`, arenaID, eventID)
+	if errors.Is(err, apperror.ErrNotFound) {
+		return nil, nil
+	}
+	return row, err
+}
 func (r *roundRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model.RoundView, error) {
 	query := `
 		SELECT id, arena_id, event_id, event_title, owner_id, category_id, category_code, category_name,
@@ -110,7 +132,7 @@ func (r *roundRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model
 	return postgres.QueryOne[model.RoundView](ctx, r.store, query, arenaID, id)
 }
 
-func (r *roundRepoImpl) List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.RoundView, error) {
+func (r *roundRepoImpl) List(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error) {
 	if limit < 1 || limit > 100 {
 		limit = 25
 	}
@@ -123,10 +145,11 @@ func (r *roundRepoImpl) List(ctx context.Context, arenaID string, cursor *string
 		       monitor_judge_1, monitor_judge_2, monitor_judge_3, monitor_judge_4
 		FROM cloud_read.v_rounds
 		WHERE arena_id = $1::text::bigint AND ($2::text::bigint IS NULL OR id > $2::text::bigint)
+		  AND ($3::text::bigint IS NULL OR event_id = $3::text::bigint)
 		ORDER BY id
-		LIMIT $3
+		LIMIT $4
 	`
-	return postgres.QueryMany[model.RoundView](ctx, r.store, query, arenaID, cursor, limit)
+	return postgres.QueryMany[model.RoundView](ctx, r.store, query, arenaID, cursor, eventID, limit+1)
 }
 
 func (r *roundRepoImpl) Create(ctx context.Context, arenaID string, req *model.CreateRoundRequest) (*model.RoundView, error) {
@@ -155,11 +178,11 @@ func (r *roundRepoImpl) Create(ctx context.Context, arenaID string, req *model.C
 func (r *roundRepoImpl) Update(ctx context.Context, arenaID, id string, req *model.CreateRoundRequest) (*model.RoundView, error) {
 	query := `
 		UPDATE competition.rounds SET
-			event_id = coalesce($3::text::bigint, event_id),
+			event_id = coalesce(nullif($3::text, '')::bigint, event_id),
 			category_id = coalesce($4::text::bigint, category_id),
-			bird_species_id = coalesce($5::text::bigint, bird_species_id),
-			round_number = coalesce($6, round_number),
-			title = coalesce($7, title),
+			bird_species_id = coalesce(nullif($5::text, '')::bigint, bird_species_id),
+			round_number = coalesce(nullif($6, 0), round_number),
+			title = coalesce(nullif($7, ''), title),
 			start_time = coalesce($8, start_time),
 			end_time = coalesce($9, end_time),
 			coordinator_name = coalesce($10, coordinator_name),
@@ -227,7 +250,7 @@ func (r *registrationRepoImpl) GetByID(ctx context.Context, arenaID, id string) 
 	return postgres.QueryOne[model.RegistrationView](ctx, r.store, query, arenaID, id)
 }
 
-func (r *registrationRepoImpl) List(ctx context.Context, arenaID string, roundID, cursor *string, limit int) ([]model.RegistrationView, error) {
+func (r *registrationRepoImpl) List(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error) {
 	if limit < 1 || limit > 100 {
 		limit = 25
 	}
@@ -243,10 +266,11 @@ func (r *registrationRepoImpl) List(ctx context.Context, arenaID string, roundID
 		WHERE arena_id = $1::text::bigint
 		  AND ($2::text::bigint IS NULL OR round_id = $2::text::bigint)
 		  AND ($3::text::bigint IS NULL OR id > $3::text::bigint)
+		  AND ($4::text::bigint IS NULL OR event_id = $4::text::bigint)
 		ORDER BY id
-		LIMIT $4
+		LIMIT $5
 	`
-	return postgres.QueryMany[model.RegistrationView](ctx, r.store, query, arenaID, roundID, cursor, limit)
+	return postgres.QueryMany[model.RegistrationView](ctx, r.store, query, arenaID, roundID, cursor, eventID, limit+1)
 }
 
 func (r *registrationRepoImpl) Create(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {

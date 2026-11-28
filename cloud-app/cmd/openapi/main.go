@@ -67,7 +67,8 @@ func main() {
 			} else {
 				op["produces"] = []string{"image/jpeg", "image/png"}
 			}
-		} else if route.Method == "POST" || route.Method == "PUT" || route.Method == "PATCH" {
+		} else if (route.Method == "POST" || route.Method == "PUT" || route.Method == "PATCH") &&
+			route.Path != "/api/v1/arenas/:arena/gantangan/defaults" {
 			name := bodyName(route.Path)
 			op["consumes"] = []string{"application/json"}
 			schema := any(object{"type": "object"})
@@ -125,6 +126,22 @@ func main() {
 		operations[strings.ToLower(route.Method)] = op
 	}
 	defs := object{}
+	defs["RoundBatch"] = object{
+		"type": "object", "required": []string{"start_time", "rounds"},
+		"properties": object{
+			"start_time": object{"type": "string", "example": "08:00"},
+			"staff": object{"type": "object", "properties": object{
+				"coordinator_name": object{"type": "string"},
+				"head_judge_name":  object{"type": "string"},
+				"field_judges":     object{"type": "array", "maxItems": 4, "items": object{"type": "string"}},
+				"monitor_judges":   object{"type": "array", "maxItems": 4, "items": object{"type": "string"}},
+			}},
+			"rounds": object{"type": "array", "minItems": 1, "maxItems": 48, "items": object{
+				"type": "object", "required": []string{"title", "bird_species_id"},
+				"properties": object{"title": object{"type": "string"}, "bird_species_id": object{"type": "string"}},
+			}},
+		},
+	}
 	fields := map[string]string{"Login": "email password device_id", "Participant": "name phone email is_eo is_active expected_version", "Bird": "name owner_id bird_species_id expected_version", "Arena": "name address timezone is_active", "Species": "name alter_name_1 alter_name_2 alter_name_3", "Gantangan": "number description baris kolom", "Event": "owner_id title description event_date status", "Category": "code name", "Round": "event_id category_id bird_species_id round_number title", "Criterion": "criteria_name", "Registration": "user_id arena_id round_id bird_id gantangan_id entry_fee payment_method", "Transfer": "owner_id expected_version notes", "Award": "registration_id award_name event_name organizer_name rank awarded_at certificate_url", "Transition": "expected_status", "TicketAction": "reason", "Password": "old_password new_password", "Credentials": "password"}
 	for name, keys := range fields {
 		p := object{}
@@ -168,6 +185,9 @@ func main() {
 	}
 }
 func bodyName(path string) string {
+	if path == "/api/v1/arenas/:arena/events/:id/rounds/batch" {
+		return "RoundBatch"
+	}
 	if strings.HasPrefix(path, "/api/v1/media/engines/") {
 		return "MediaPair"
 	}

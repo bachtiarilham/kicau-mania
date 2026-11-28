@@ -11,6 +11,7 @@ type TransactionManager interface {
 }
 
 type EventRepository interface {
+	Lock(ctx context.Context, arenaID, id string) error
 	GetByID(ctx context.Context, arenaID, id string) (*model.EventView, error)
 	List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.EventView, error)
 	Create(ctx context.Context, arenaID string, req *model.CreateEventRequest) (*model.EventView, error)
@@ -19,8 +20,9 @@ type EventRepository interface {
 }
 
 type RoundRepository interface {
+	LastForEvent(ctx context.Context, arenaID, eventID string) (*model.RoundView, error)
 	GetByID(ctx context.Context, arenaID, id string) (*model.RoundView, error)
-	List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.RoundView, error)
+	List(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error)
 	Create(ctx context.Context, arenaID string, req *model.CreateRoundRequest) (*model.RoundView, error)
 	Update(ctx context.Context, arenaID, id string, req *model.CreateRoundRequest) (*model.RoundView, error)
 	Delete(ctx context.Context, arenaID, id string) error
@@ -30,7 +32,7 @@ type RoundRepository interface {
 
 type RegistrationRepository interface {
 	GetByID(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
-	List(ctx context.Context, arenaID string, roundID, cursor *string, limit int) ([]model.RegistrationView, error)
+	List(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error)
 	Create(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error)
 	Update(ctx context.Context, arenaID, id string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error)
 	Lock(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)

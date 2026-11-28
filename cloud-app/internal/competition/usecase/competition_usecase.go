@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"kicau.cloud/control/internal/apperror"
@@ -67,19 +68,78 @@ func (u *CompetitionUsecase) GetRound(ctx context.Context, arenaID, id string) (
 	return u.rounds.GetByID(ctx, arenaID, id)
 }
 
-func (u *CompetitionUsecase) ListRounds(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.RoundView, error) {
-	return u.rounds.List(ctx, arenaID, cursor, limit)
+func (u *CompetitionUsecase) ListRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error) {
+	return u.rounds.List(ctx, arenaID, eventID, cursor, limit)
 }
 
 func (u *CompetitionUsecase) CreateRound(ctx context.Context, arenaID string, req *model.CreateRoundRequest) (*model.RoundView, error) {
-	if strings.TrimSpace(req.Title) == "" || req.RoundNumber < 1 || req.EventID == "" || req.BirdSpeciesID == "" {
-		return nil, apperror.Invalid("Judul, nomor ronde, event, dan jenis burung wajib diisi")
+	switch {
+	case strings.TrimSpace(req.Title) == "":
+		return nil, apperror.Invalid("Nama ronde wajib diisi")
+	case strings.TrimSpace(req.EventID) == "":
+		return nil, apperror.Invalid("Pilih event untuk ronde ini")
+	case strings.TrimSpace(req.BirdSpeciesID) == "":
+		return nil, apperror.Invalid("Pilih jenis burung untuk ronde ini")
+	case req.RoundNumber < 1:
+		return nil, apperror.Invalid("Nomor ronde harus minimal 1")
+	}
+	if err := validateRoundJudges(requestJudgeNames(req)); err != nil {
+		return nil, err
 	}
 	return u.rounds.Create(ctx, arenaID, req)
 }
 
 func (u *CompetitionUsecase) UpdateRound(ctx context.Context, arenaID, id string, req *model.CreateRoundRequest) (*model.RoundView, error) {
-	return u.rounds.Update(ctx, arenaID, id, req)
+	names := requestJudgeNames(req)
+	if !slices.ContainsFunc(names, func(name *string) bool { return name != nil }) {
+		return u.rounds.Update(ctx, arenaID, id, req)
+	}
+	var updated *model.RoundView
+	err := u.tx.Do(ctx, func(txCtx context.Context) error {
+		if _, err := u.rounds.Lock(txCtx, arenaID, id); err != nil {
+			return err
+		}
+		current, err := u.rounds.GetByID(txCtx, arenaID, id)
+		if err != nil {
+			return err
+		}
+		previous := [...]*string{current.HeadJudgeName, current.FieldJudge1, current.FieldJudge2, current.FieldJudge3,
+			current.FieldJudge4, current.MonitorJudge1, current.MonitorJudge2, current.MonitorJudge3, current.MonitorJudge4}
+		for i, name := range names {
+			if name == nil {
+				names[i] = previous[i]
+			}
+		}
+		if err := validateRoundJudges(names); err != nil {
+			return err
+		}
+		updated, err = u.rounds.Update(txCtx, arenaID, id, req)
+		return err
+	})
+	return updated, err
+}
+
+func requestJudgeNames(req *model.CreateRoundRequest) []*string {
+	return []*string{req.HeadJudgeName, req.FieldJudge1, req.FieldJudge2, req.FieldJudge3, req.FieldJudge4,
+		req.MonitorJudge1, req.MonitorJudge2, req.MonitorJudge3, req.MonitorJudge4}
+}
+
+func validateRoundJudges(names []*string) error {
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		if name == nil {
+			continue
+		}
+		key := strings.ToLower(strings.Join(strings.Fields(*name), " "))
+		if key == "" {
+			continue
+		}
+		if seen[key] {
+			return apperror.Invalid("Juri yang sama hanya boleh dipilih sekali per ronde")
+		}
+		seen[key] = true
+	}
+	return nil
 }
 
 func (u *CompetitionUsecase) DeleteRound(ctx context.Context, arenaID, id string) error {
@@ -126,8 +186,8 @@ func (u *CompetitionUsecase) GetRegistration(ctx context.Context, arenaID, id st
 	return u.regs.GetByID(ctx, arenaID, id)
 }
 
-func (u *CompetitionUsecase) ListRegistrations(ctx context.Context, arenaID string, roundID, cursor *string, limit int) ([]model.RegistrationView, error) {
-	return u.regs.List(ctx, arenaID, roundID, cursor, limit)
+func (u *CompetitionUsecase) ListRegistrations(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error) {
+	return u.regs.List(ctx, arenaID, eventID, roundID, cursor, limit)
 }
 
 func (u *CompetitionUsecase) CreateRegistration(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {

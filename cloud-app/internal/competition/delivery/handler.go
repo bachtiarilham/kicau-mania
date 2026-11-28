@@ -25,14 +25,15 @@ type CompetitionBusiness interface {
 	DeleteEvent(ctx context.Context, arenaID, id string) error
 
 	GetRound(ctx context.Context, arenaID, id string) (*model.RoundView, error)
-	ListRounds(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.RoundView, error)
+	ListRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error)
 	CreateRound(ctx context.Context, arenaID string, req *model.CreateRoundRequest) (*model.RoundView, error)
+	CreateRoundBatch(ctx context.Context, arenaID, eventID string, req model.RoundBatchRequest) ([]model.RoundView, error)
 	UpdateRound(ctx context.Context, arenaID, id string, req *model.CreateRoundRequest) (*model.RoundView, error)
 	DeleteRound(ctx context.Context, arenaID, id string) error
 	RoundAction(ctx context.Context, arenaID, id, action, expectedStatus string) (*model.RoundView, error)
 
 	GetRegistration(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
-	ListRegistrations(ctx context.Context, arenaID string, roundID, cursor *string, limit int) ([]model.RegistrationView, error)
+	ListRegistrations(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error)
 	CreateRegistration(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error)
 	UpdateRegistration(ctx context.Context, arenaID, id string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error)
 	TicketAction(ctx context.Context, arenaID, id, action, reason string) (*model.RegistrationView, error)
@@ -49,6 +50,9 @@ type CompetitionBusiness interface {
 
 type Handler struct {
 	Comp CompetitionBusiness
+	ACL  interface {
+		Require(context.Context, string, string, ...string) error
+	}
 }
 
 func result(c *gin.Context, data any, err error) {
@@ -108,6 +112,20 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 		result(c, nil, err)
 	})
 
+	g.POST("/arenas/:arena/events/:id/rounds/batch", func(c *gin.Context) {
+		ctx, arena := c.Request.Context(), c.Param("arena")
+		if err := h.ACL.Require(ctx, request.Actor(c), arena, "ADMIN", "OPERATOR"); err != nil {
+			result(c, nil, err)
+			return
+		}
+		var req model.RoundBatchRequest
+		if !request.Bind(c, &req) {
+			return
+		}
+		rows, err := h.Comp.CreateRoundBatch(ctx, arena, c.Param("id"), req)
+		result(c, rows, err)
+	})
+
 	// Rounds
 	g.GET("/arenas/:arena/rounds", func(c *gin.Context) {
 		cursor, limit, ok := request.Page(c)
@@ -118,7 +136,11 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 		if cursor != "" {
 			curPtr = &cursor
 		}
-		items, err := h.Comp.ListRounds(c.Request.Context(), c.Param("arena"), curPtr, limit)
+		var eventPtr *string
+		if event := c.Query("event_id"); event != "" {
+			eventPtr = &event
+		}
+		items, err := h.Comp.ListRounds(c.Request.Context(), c.Param("arena"), eventPtr, curPtr, limit)
 		if err != nil {
 			result(c, nil, err)
 			return
@@ -222,7 +244,11 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 			roundPtr = &r
 		}
 		arenaID := c.Query("arena_id")
-		items, err := h.Comp.ListRegistrations(c.Request.Context(), arenaID, roundPtr, curPtr, limit)
+		var eventPtr *string
+		if event := c.Query("event_id"); event != "" {
+			eventPtr = &event
+		}
+		items, err := h.Comp.ListRegistrations(c.Request.Context(), arenaID, eventPtr, roundPtr, curPtr, limit)
 		if err != nil {
 			result(c, nil, err)
 			return

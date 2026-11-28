@@ -397,6 +397,64 @@
       },
       "type": "object"
     },
+    "RoundBatch": {
+      "properties": {
+        "rounds": {
+          "items": {
+            "properties": {
+              "bird_species_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "bird_species_id"
+            ],
+            "type": "object"
+          },
+          "maxItems": 48,
+          "minItems": 1,
+          "type": "array"
+        },
+        "staff": {
+          "properties": {
+            "coordinator_name": {
+              "type": "string"
+            },
+            "field_judges": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            "head_judge_name": {
+              "type": "string"
+            },
+            "monitor_judges": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4,
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "start_time": {
+          "example": "08:00",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_time",
+        "rounds"
+      ],
+      "type": "object"
+    },
     "Scores": {
       "properties": {
         "scores": {
@@ -2435,6 +2493,99 @@
         ]
       }
     },
+    "/api/v1/arenas/{arena}/events/{id}/rounds/batch": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "format": "uuid",
+            "in": "path",
+            "name": "arena",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "uuid",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RoundBatch"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success after commit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "POST /api/v1/arenas/{arena}/events/{id}/rounds/batch",
+        "tags": [
+          "arenas"
+        ]
+      }
+    },
     "/api/v1/arenas/{arena}/gantangan": {
       "get": {
         "parameters": [
@@ -2601,6 +2752,81 @@
           }
         ],
         "summary": "POST /api/v1/arenas/{arena}/gantangan",
+        "tags": [
+          "arenas"
+        ]
+      }
+    },
+    "/api/v1/arenas/{arena}/gantangan/defaults": {
+      "post": {
+        "parameters": [
+          {
+            "format": "uuid",
+            "in": "path",
+            "name": "arena",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success after commit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "POST /api/v1/arenas/{arena}/gantangan/defaults",
         "tags": [
           "arenas"
         ]

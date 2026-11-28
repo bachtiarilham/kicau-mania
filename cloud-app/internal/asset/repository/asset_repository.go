@@ -87,6 +87,15 @@ func NewGantanganRepository(s *postgres.Store) contract.GantanganRepository {
 	return &gantanganRepoImpl{store: s}
 }
 
+func (r *gantanganRepoImpl) CreateDefaults(ctx context.Context, arenaID string) error {
+	return r.store.ExecSQL(ctx, `
+		INSERT INTO asset.gantangan(arena_id, number, baris, kolom)
+		SELECT $1::text::bigint, slot, (slot - 1) / 6 + 1, (slot - 1) % 6 + 1
+		FROM generate_series(1, 24) AS slots(slot)
+		ON CONFLICT (arena_id, number) DO NOTHING
+	`, arenaID)
+}
+
 func (r *gantanganRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model.GantanganView, error) {
 	query := `SELECT id, arena_id, arena_name, number, description, baris, kolom FROM cloud_read.v_gantangan WHERE arena_id = $1::text::bigint AND id = $2::text::bigint`
 	return postgres.QueryOne[model.GantanganView](ctx, r.store, query, arenaID, id)
@@ -96,8 +105,17 @@ func (r *gantanganRepoImpl) List(ctx context.Context, arenaID string, cursor *st
 	if limit < 1 || limit > 100 {
 		limit = 60
 	}
-	query := `SELECT id, arena_id, arena_name, number, description, baris, kolom FROM cloud_read.v_gantangan WHERE arena_id = $1::text::bigint AND ($2::text::bigint IS NULL OR id > $2::text::bigint) ORDER BY number, id LIMIT $3`
-	return postgres.QueryMany[model.GantanganView](ctx, r.store, query, arenaID, cursor, limit)
+	query := `
+		SELECT id, arena_id, arena_name, number, description, baris, kolom
+		FROM cloud_read.v_gantangan
+		WHERE arena_id = $1::text::bigint
+		  AND ($2::text IS NULL OR (number, id) > (
+		      SELECT number, id FROM cloud_read.v_gantangan
+		      WHERE arena_id = $1::text::bigint AND id = $2::text::bigint
+		  ))
+		ORDER BY number, id LIMIT $3
+	`
+	return postgres.QueryMany[model.GantanganView](ctx, r.store, query, arenaID, cursor, limit+1)
 }
 
 func (r *gantanganRepoImpl) Create(ctx context.Context, arenaID string, number int, desc *string, baris, kolom int) (*model.GantanganView, error) {

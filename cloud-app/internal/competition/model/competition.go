@@ -173,6 +173,24 @@ type CreateRoundRequest struct {
 	MonitorJudge4   *string `json:"monitor_judge_4"`
 }
 
+type RoundBatchRequest struct {
+	StartTime string           `json:"start_time"`
+	Staff     RoundBatchStaff  `json:"staff"`
+	Rounds    []RoundBatchItem `json:"rounds"`
+}
+
+type RoundBatchStaff struct {
+	Coordinator *string   `json:"coordinator_name"`
+	HeadJudge   *string   `json:"head_judge_name"`
+	Field       []*string `json:"field_judges"`
+	Monitor     []*string `json:"monitor_judges"`
+}
+
+type RoundBatchItem struct {
+	Title         string `json:"title"`
+	BirdSpeciesID string `json:"bird_species_id"`
+}
+
 type CreateRegistrationRequest struct {
 	UserID             string  `json:"user_id"`
 	RoundID            string  `json:"round_id"`
