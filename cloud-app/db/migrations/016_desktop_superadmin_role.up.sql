@@ -1,0 +1,1 @@
+INSERT INTO iam.roles (name) VALUES ('SUPERADMIN') ON CONFLICT (name) DO NOTHING;
