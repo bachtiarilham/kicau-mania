@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"kicau.cloud/control/internal/apperror"
 	"kicau.cloud/control/internal/competition/contract"
 	"kicau.cloud/control/internal/competition/model"
@@ -206,8 +208,36 @@ func (r *roundRepoImpl) Update(ctx context.Context, arenaID, id string, req *mod
 }
 
 func (r *roundRepoImpl) Delete(ctx context.Context, arenaID, id string) error {
-	query := `DELETE FROM competition.rounds WHERE arena_id = $1::text::bigint AND id = $2::text::bigint`
-	return r.store.ExecSQL(ctx, query, arenaID, id)
+	query := `DELETE FROM competition.rounds WHERE arena_id = $1::text::bigint AND id = $2::text::bigint RETURNING id::text`
+	row, err := r.store.QueryRow(ctx, query, arenaID, id)
+	if err != nil {
+		return err
+	}
+	var deletedID string
+	return roundDeleteError(row.Scan(&deletedID))
+}
+
+func roundDeleteError(err error) error {
+	var pgError *pgconn.PgError
+	if errors.As(err, &pgError) && pgError.Code == "23503" {
+		dependency := "data terkait"
+		switch pgError.TableName {
+		case "registrations":
+			dependency = "pendaftaran peserta"
+		case "round_judges":
+			dependency = "penugasan juri"
+		case "round_scores":
+			dependency = "nilai juri"
+		case "ingest_sessions":
+			dependency = "sesi rekaman"
+		}
+		return apperror.Public(apperror.ErrConflict, "Ronde tidak bisa dihapus karena masih memiliki "+dependency+".")
+	}
+	classified := postgres.Classify(err)
+	if errors.Is(classified, apperror.ErrNotFound) {
+		return nil
+	}
+	return classified
 }
 
 func (r *roundRepoImpl) Lock(ctx context.Context, arenaID, id string) (*model.RoundView, error) {
