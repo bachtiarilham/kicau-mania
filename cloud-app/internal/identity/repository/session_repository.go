@@ -20,7 +20,7 @@ func NewSessionRepository(s *postgres.Store) contract.SessionRepository {
 func (r *sessionRepositoryImpl) ListSessions(ctx context.Context, userID string) ([]model.SessionView, error) {
 	query := `
 		SELECT id, user_id, device_id, expires_at, revoked_at, user_agent
-		FROM cloud_read.v_user_sessions
+		FROM iam.user_sessions
 		WHERE user_id = $1::text::bigint AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
 		ORDER BY expires_at DESC
 	`
@@ -32,11 +32,12 @@ func (r *sessionRepositoryImpl) RevokeSession(ctx context.Context, userID, sessi
 	return r.store.ExecSQL(ctx, query, userID, sessionID)
 }
 
+func (r *sessionRepositoryImpl) RevokeDeviceSessions(ctx context.Context, userID, deviceID string) error {
+	query := `UPDATE iam.user_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1::text::bigint AND device_id = $2 AND revoked_at IS NULL`
+	return r.store.ExecSQL(ctx, query, userID, deviceID)
+}
+
 func (r *sessionRepositoryImpl) SaveSession(ctx context.Context, userID, deviceID, userAgent string, expiresAt time.Time) (string, time.Time, error) {
-	revokeQuery := `UPDATE iam.user_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1::text::bigint AND device_id = $2 AND revoked_at IS NULL`
-	if err := r.store.ExecSQL(ctx, revokeQuery, userID, deviceID); err != nil {
-		return "", time.Time{}, err
-	}
 	query := `
 		INSERT INTO iam.user_sessions(user_id, device_id, expires_at, user_agent)
 		VALUES($1::text::bigint, $2, $3, $4)

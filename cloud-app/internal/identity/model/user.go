@@ -4,7 +4,6 @@ import (
 	"time"
 )
 
-// UserView represents a row projected from cloud_read.v_users.
 type UserView struct {
 	ID              string     `db:"id" json:"id"`
 	Name            string     `db:"name" json:"name"`

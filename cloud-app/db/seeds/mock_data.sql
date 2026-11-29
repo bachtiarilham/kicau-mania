@@ -259,10 +259,3 @@ BEGIN
 END $insert$;
 
 SELECT setval('asset.bird_code_seq', GREATEST((SELECT last_value FROM asset.bird_code_seq), 8), true);
-
-SELECT pg_advisory_xact_lock(753120);
-REFRESH MATERIALIZED VIEW cloud_read.mv_round_score_summary;
-UPDATE cloud_read.refresh_status SET snapshot_at=CURRENT_TIMESTAMP,refreshed_at=clock_timestamp() WHERE view_name='mv_round_score_summary';
-SELECT pg_advisory_xact_lock(753121);
-REFRESH MATERIALIZED VIEW cloud_read.mv_arena_dashboard;
-UPDATE cloud_read.refresh_status SET snapshot_at=CURRENT_TIMESTAMP,refreshed_at=clock_timestamp() WHERE view_name='mv_arena_dashboard';

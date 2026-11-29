@@ -30,8 +30,7 @@ def main():
             if name.lower() in names:
                 raise ValueError("Duplicate query name: " + name)
             names.add(name.lower())
-            if "REFRESH MATERIALIZED VIEW" not in body:
-                prepared.append("PREPARE " + name.lower() + " AS " + body)
+            prepared.append("PREPARE " + name.lower() + " AS " + body)
     scenario = Path(__file__).with_name("010_business_flows.sql").read_text(encoding="utf-8")
     scenario = scenario.replace("SET LOCAL ROLE kicau_cloud_app;", "SET LOCAL ROLE kicau_cloud_app;\n" + "\n".join(prepared), 1)
     result = subprocess.run(

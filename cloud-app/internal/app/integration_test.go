@@ -60,11 +60,11 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	}
 	defer db.Close(ctx)
 	scaffold := `DO $$ DECLARE n text; BEGIN FOREACH n IN ARRAY ARRAY['kicau_cloud_app','kicau_cloud_reader','kicau_cloud_admin_reader','kicau_cloud_recap_maintainer'] LOOP IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname=n) THEN EXECUTE format('CREATE ROLE %I NOLOGIN',n); END IF; END LOOP; END $$;
- CREATE SCHEMA iam;CREATE SCHEMA asset;CREATE SCHEMA competition;CREATE SCHEMA judging;CREATE SCHEMA media;CREATE SCHEMA member;CREATE SCHEMA cloud_read;CREATE TABLE judging.participant_assessments(id int);CREATE TABLE cloud_read.refresh_status(id int);`
+ CREATE SCHEMA iam;CREATE SCHEMA asset;CREATE SCHEMA competition;CREATE SCHEMA judging;CREATE SCHEMA media;CREATE SCHEMA member;CREATE TABLE judging.participant_assessments(id int);`
 	if _, e = db.Exec(ctx, scaffold); e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"008_simplified_erd_reset.up.sql", "009_simplified_cloud_read.up.sql", "010_master_history_and_soft_delete.up.sql", "011_desktop_media.up.sql"} {
+	for _, name := range []string{"008_simplified_erd_reset.up.sql", "009_simplified_cloud_read.up.sql", "010_master_history_and_soft_delete.up.sql", "011_desktop_media.up.sql", "019_drop_cloud_read_views.up.sql"} {
 		b, e := os.ReadFile(filepath.Join("../../db/migrations", name))
 		if e != nil {
 			t.Fatal(e)
@@ -76,9 +76,6 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	// Prepare every query as the actual application role; run rollback scenarios.
 	var prepared strings.Builder
 	for _, name := range queries.Names() {
-		if strings.Contains(queries.Get(name), "REFRESH MATERIALIZED VIEW") {
-			continue
-		}
 		fmt.Fprintf(&prepared, "PREPARE %s AS %s\n", strings.ToLower(name), queries.Get(name))
 	}
 	scenario, e := os.ReadFile("../../db/verification/010_business_flows.sql")

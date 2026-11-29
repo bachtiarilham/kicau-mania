@@ -224,6 +224,9 @@ func (u *AuthUsecase) SelectScope(ctx context.Context, in model.SelectScopeReque
 		if err := u.sessions.ExpireOldSessions(txCtx, preAuthSession.UserID); err != nil {
 			return err
 		}
+		if err := u.sessions.RevokeDeviceSessions(txCtx, preAuthSession.UserID, in.DeviceID); err != nil {
+			return err
+		}
 
 		sessionID, expiresAt, err := u.sessions.SaveSession(txCtx, preAuthSession.UserID, in.DeviceID, in.UserAgent, time.Now().Add(30*24*time.Hour))
 		if err != nil {

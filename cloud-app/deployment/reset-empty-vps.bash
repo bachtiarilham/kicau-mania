@@ -106,7 +106,7 @@ SQL
 unset KICAU_DB_PASSWORD admin_password service_password
 stage='verifikasi'
 echo '[5/5] Memeriksa skema, role dan jumlah akun.'
-docker exec "$DB_CONTAINER" psql -X -U postgres -d kicau_mania -v ON_ERROR_STOP=1 -c "SELECT current_database(),(SELECT count(*) FROM iam.users) AS users,(SELECT count(*) FROM iam.roles) AS roles,to_regclass('cloud_read.mv_arena_dashboard') AS dashboard;"
+docker exec "$DB_CONTAINER" psql -X -U postgres -d kicau_mania -v ON_ERROR_STOP=1 -c "SELECT current_database(),(SELECT count(*) FROM iam.users) AS users,(SELECT count(*) FROM iam.roles) AS roles,to_regclass('asset.arenas') AS arenas;"
 # Verify actual TCP authentication using the generated application credential.
 # The name-only -e argument avoids putting a password into process arguments.
 export PGPASSWORD

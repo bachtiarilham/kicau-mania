@@ -48,6 +48,9 @@ func (u *AssetUsecase) GetArena(ctx context.Context, id string) (*model.ArenaVie
 }
 
 func (u *AssetUsecase) ListArenas(ctx context.Context, cursor *string, limit int) ([]model.ArenaView, error) {
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
 	return u.arenas.List(ctx, cursor, limit)
 }
 
@@ -102,11 +105,24 @@ func (u *AssetUsecase) GetGantangan(ctx context.Context, arenaID, id string) (*m
 }
 
 func (u *AssetUsecase) ListGantangan(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.GantanganView, error) {
-	return u.gantang.List(ctx, arenaID, cursor, limit)
+	if limit < 1 || limit > 100 {
+		limit = 60
+	}
+	return u.gantang.List(ctx, arenaID, cursor, limit+1)
 }
 
 func (u *AssetUsecase) CreateDefaultGantangan(ctx context.Context, arenaID string) error {
-	if err := u.gantang.CreateDefaults(ctx, arenaID); err != nil {
+	err := u.tx.Do(ctx, func(txCtx context.Context) error {
+		for slot := 1; slot <= 24; slot++ {
+			baris := (slot-1)/6 + 1
+			kolom := (slot-1)%6 + 1
+			if _, err := u.gantang.Create(txCtx, arenaID, slot, nil, baris, kolom); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		if errors.Is(err, apperror.ErrConflict) {
 			return apperror.Public(apperror.ErrConflict, "Tata letak 4 × 6 bertabrakan dengan gantangan yang sudah ada. Tambahkan nomor yang kosong melalui halaman Gantangan.")
 		}
@@ -137,6 +153,9 @@ func (u *AssetUsecase) GetSpecies(ctx context.Context, id string) (*model.BirdSp
 }
 
 func (u *AssetUsecase) ListSpecies(ctx context.Context, cursor *string, limit int) ([]model.BirdSpeciesView, error) {
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
 	return u.species.List(ctx, cursor, limit)
 }
 
@@ -165,6 +184,9 @@ func (u *AssetUsecase) GetBird(ctx context.Context, id string) (*model.BirdView,
 }
 
 func (u *AssetUsecase) ListBirds(ctx context.Context, ownerID, search, cursor *string, limit int) ([]model.BirdView, error) {
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
 	return u.birds.List(ctx, ownerID, search, cursor, limit)
 }
 
@@ -241,7 +263,10 @@ func (u *AssetUsecase) TransferBird(ctx context.Context, actorID, id string, req
 		if _, err := u.birds.Lock(txCtx, id, req.ExpectedVersion); err != nil {
 			return err
 		}
-		return u.birds.Transfer(txCtx, id, req.ExpectedVersion, req.OwnerID, req.Notes)
+		if err := u.birds.UpdateOwner(txCtx, id, req.ExpectedVersion, req.OwnerID); err != nil {
+			return err
+		}
+		return u.birds.AddOwnershipHistory(txCtx, id, req.OwnerID, req.Notes)
 	})
 }
 
@@ -250,6 +275,9 @@ func (u *AssetUsecase) BirdOwnership(ctx context.Context, birdID string) ([]mode
 }
 
 func (u *AssetUsecase) BirdAwards(ctx context.Context, birdID string, cursor *string, limit int) ([]model.AwardView, error) {
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
 	return u.birds.Awards(ctx, birdID, cursor, limit)
 }
 
@@ -264,6 +292,9 @@ func (u *AssetUsecase) GetCategory(ctx context.Context, arenaID, id string) (*mo
 }
 
 func (u *AssetUsecase) ListCategories(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.CategoryView, error) {
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
 	return u.cats.List(ctx, arenaID, cursor, limit)
 }
 

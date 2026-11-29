@@ -3,11 +3,11 @@
 
 -- name: ArenaList
 -- params: cursor bigint nullable, limit int
-SELECT to_jsonb(v) FROM cloud_read.v_arenas v WHERE ($1::text::bigint IS NULL OR id>$1) ORDER BY id LIMIT $2::int;
+SELECT jsonb_build_object('id',id,'name',name,'address',address,'timezone',timezone,'is_active',is_active,'criteria_locked_at',criteria_locked_at,'created_at',created_at,'updated_at',updated_at) FROM asset.arenas WHERE ($1::text::bigint IS NULL OR id>$1) ORDER BY id LIMIT $2::int;
 
 -- name: ArenaGet
 -- params: id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_arenas v WHERE id=$1::text::bigint;
+SELECT jsonb_build_object('id',id,'name',name,'address',address,'timezone',timezone,'is_active',is_active,'criteria_locked_at',criteria_locked_at,'created_at',created_at,'updated_at',updated_at) FROM asset.arenas WHERE id=$1::text::bigint;
 
 -- name: ArenaCreate
 -- params: name text, address text, timezone text, is_active boolean
@@ -27,11 +27,11 @@ DELETE FROM asset.arenas WHERE id=$1::text::bigint RETURNING jsonb_build_object(
 
 -- name: GantanganList
 -- params: arena_id bigint, cursor bigint nullable, limit int
-SELECT to_jsonb(v) FROM cloud_read.v_gantangan v WHERE arena_id=$1::text::bigint AND ($2::text::bigint IS NULL OR id>$2) ORDER BY id LIMIT $3::int;
+SELECT jsonb_build_object('id',g.id,'arena_id',g.arena_id,'arena_name',a.name,'number',g.number,'description',g.description,'baris',g.baris,'kolom',g.kolom) FROM asset.gantangan g JOIN asset.arenas a ON a.id=g.arena_id WHERE g.arena_id=$1::text::bigint AND ($2::text::bigint IS NULL OR g.id>$2) ORDER BY g.id LIMIT $3::int;
 
 -- name: GantanganGet
 -- params: arena_id bigint, id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_gantangan v WHERE arena_id=$1::text::bigint AND id=$2::text::bigint;
+SELECT jsonb_build_object('id',g.id,'arena_id',g.arena_id,'arena_name',a.name,'number',g.number,'description',g.description,'baris',g.baris,'kolom',g.kolom) FROM asset.gantangan g JOIN asset.arenas a ON a.id=g.arena_id WHERE g.arena_id=$1::text::bigint AND g.id=$2::text::bigint;
 
 -- name: GantanganCreate
 -- params: arena_id bigint, number integer, description text, baris integer, kolom integer
@@ -50,11 +50,11 @@ DELETE FROM asset.gantangan WHERE arena_id=$1::text::bigint AND id=$2::text::big
 
 -- name: BirdSpeciesList
 -- params: cursor bigint nullable, limit int
-SELECT to_jsonb(v) FROM cloud_read.v_bird_species v WHERE ($1::text::bigint IS NULL OR id>$1) ORDER BY id LIMIT $2::int;
+SELECT jsonb_build_object('id',id,'name',name,'created_at',created_at,'updated_at',updated_at,'alter_name_1',alter_name_1,'alter_name_2',alter_name_2,'alter_name_3',alter_name_3) FROM asset.bird_species WHERE ($1::text::bigint IS NULL OR id>$1) ORDER BY id LIMIT $2::int;
 
 -- name: BirdSpeciesGet
 -- params: id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_bird_species v WHERE id=$1::text::bigint;
+SELECT jsonb_build_object('id',id,'name',name,'created_at',created_at,'updated_at',updated_at,'alter_name_1',alter_name_1,'alter_name_2',alter_name_2,'alter_name_3',alter_name_3) FROM asset.bird_species WHERE id=$1::text::bigint;
 
 -- name: BirdSpeciesCreate
 -- params: name text
@@ -74,11 +74,11 @@ DELETE FROM asset.bird_species WHERE id=$1::text::bigint RETURNING jsonb_build_o
 
 -- name: BirdList
 -- params: owner_id bigint nullable, cursor bigint nullable, limit int
-SELECT to_jsonb(v) FROM cloud_read.v_birds v WHERE deleted_at IS NULL AND ($1::text::bigint IS NULL OR owner_id=$1) AND ($2::text::bigint IS NULL OR id>$2) ORDER BY id LIMIT $3::int;
+SELECT jsonb_build_object('id',b.id,'bird_code',b.bird_code,'name',b.name,'owner_id',b.owner_id,'owner_name',u.name,'bird_species_id',b.bird_species_id,'bird_species_name',s.name,'created_at',b.created_at,'updated_at',b.updated_at,'version',b.version,'deleted_at',b.deleted_at) FROM asset.birds b JOIN iam.users u ON u.id=b.owner_id JOIN asset.bird_species s ON s.id=b.bird_species_id WHERE b.deleted_at IS NULL AND ($1::text::bigint IS NULL OR b.owner_id=$1) AND ($2::text::bigint IS NULL OR b.id>$2) ORDER BY b.id LIMIT $3::int;
 
 -- name: BirdGet
 -- params: bird_id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_birds v WHERE id=$1::text::bigint AND deleted_at IS NULL;
+SELECT jsonb_build_object('id',b.id,'bird_code',b.bird_code,'name',b.name,'owner_id',b.owner_id,'owner_name',u.name,'bird_species_id',b.bird_species_id,'bird_species_name',s.name,'created_at',b.created_at,'updated_at',b.updated_at,'version',b.version,'deleted_at',b.deleted_at) FROM asset.birds b JOIN iam.users u ON u.id=b.owner_id JOIN asset.bird_species s ON s.id=b.bird_species_id WHERE b.id=$1::text::bigint AND b.deleted_at IS NULL;
 
 -- name: BirdLock
 -- params: bird_id bigint
@@ -102,19 +102,19 @@ UPDATE asset.birds SET deleted_at=coalesce(deleted_at,CURRENT_TIMESTAMP) WHERE i
 
 -- name: BirdMasterHistory
 -- params: bird_id bigint, after_version int, limit int
-SELECT to_jsonb(v)||jsonb_build_object('actor_name',u.name) FROM cloud_read.v_bird_master_history v LEFT JOIN cloud_read.v_users u ON u.id=v.actor_id WHERE v.bird_id=$1::text::bigint AND v.version>$2::int ORDER BY v.version,v.id LIMIT $3::int;
+SELECT jsonb_build_object('id',h.id,'bird_id',h.bird_id,'version',h.version,'snapshot',h.snapshot,'change_type',h.change_type,'actor_id',h.actor_id,'arena_id',h.arena_id,'recorded_at',h.recorded_at,'actor_name',u.name) FROM asset.bird_master_history h LEFT JOIN iam.users u ON u.id=h.actor_id WHERE h.bird_id=$1::text::bigint AND h.version>$2::int ORDER BY h.version,h.id LIMIT $3::int;
 
 -- name: BirdOwnershipHistory
 -- params: bird_id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_bird_ownership_history v WHERE bird_id=$1::text::bigint ORDER BY ownership_date,id;
+SELECT jsonb_build_object('id',h.id,'bird_id',h.bird_id,'bird_code',b.bird_code,'bird_name',b.name,'user_id',h.user_id,'owner_name',u.name,'ownership_date',h.ownership_date,'notes',h.notes) FROM asset.bird_ownership_history h JOIN asset.birds b ON b.id=h.bird_id JOIN iam.users u ON u.id=h.user_id WHERE h.bird_id=$1::text::bigint ORDER BY h.ownership_date,h.id;
 
 -- name: BirdAwardList
 -- params: bird_id bigint, cursor bigint nullable, limit int
-SELECT to_jsonb(v) FROM cloud_read.v_bird_award_certificate_history v WHERE bird_id=$1::text::bigint AND ($2::text::bigint IS NULL OR id>$2) ORDER BY id LIMIT $3::int;
+SELECT jsonb_build_object('id',h.id,'bird_id',h.bird_id,'bird_code',b.bird_code,'bird_name',b.name,'registration_id',h.registration_id,'arena_id',t.arena_id,'round_id',t.round_id,'event_id',r.event_id,'award_name',h.award_name,'source_type',CASE WHEN h.registration_id IS NULL THEN 'EXTERNAL' ELSE 'INTERNAL' END,'event_name',CASE WHEN h.registration_id IS NULL THEN h.event_name ELSE e.title END,'organizer_name',CASE WHEN h.registration_id IS NULL THEN h.organizer_name ELSE eo.name END,'rank',h.rank,'awarded_at',h.awarded_at,'has_certificate',h.certificate_url IS NOT NULL,'created_at',h.created_at,'updated_at',h.updated_at) FROM asset.bird_award_certificate_history h JOIN asset.birds b ON b.id=h.bird_id LEFT JOIN competition.registrations t ON t.id=h.registration_id LEFT JOIN competition.rounds r ON r.id=t.round_id LEFT JOIN competition.events e ON e.id=r.event_id LEFT JOIN iam.users eo ON eo.id=e.owner_id WHERE h.bird_id=$1::text::bigint AND ($2::text::bigint IS NULL OR h.id>$2) ORDER BY h.id LIMIT $3::int;
 
 -- name: BirdAwardGet
 -- params: bird_id bigint, award_id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_bird_award_certificate_history v WHERE bird_id=$1::text::bigint AND id=$2::text::bigint;
+SELECT jsonb_build_object('id',h.id,'bird_id',h.bird_id,'bird_code',b.bird_code,'bird_name',b.name,'registration_id',h.registration_id,'arena_id',t.arena_id,'round_id',t.round_id,'event_id',r.event_id,'award_name',h.award_name,'source_type',CASE WHEN h.registration_id IS NULL THEN 'EXTERNAL' ELSE 'INTERNAL' END,'event_name',CASE WHEN h.registration_id IS NULL THEN h.event_name ELSE e.title END,'organizer_name',CASE WHEN h.registration_id IS NULL THEN h.organizer_name ELSE eo.name END,'rank',h.rank,'awarded_at',h.awarded_at,'has_certificate',h.certificate_url IS NOT NULL,'created_at',h.created_at,'updated_at',h.updated_at) FROM asset.bird_award_certificate_history h JOIN asset.birds b ON b.id=h.bird_id LEFT JOIN competition.registrations t ON t.id=h.registration_id LEFT JOIN competition.rounds r ON r.id=t.round_id LEFT JOIN competition.events e ON e.id=r.event_id LEFT JOIN iam.users eo ON eo.id=e.owner_id WHERE h.bird_id=$1::text::bigint AND h.id=$2::text::bigint;
 
 -- name: BirdAwardCreate
 -- params: bird_id bigint, registration_id bigint nullable, award_name text, event_name text nullable, organizer_name text nullable, rank int nullable, awarded_at date, certificate_url text nullable

@@ -93,14 +93,12 @@ SELECT id AS recording FROM media.round_recordings WHERE registration_id=:'ticke
 SELECT set_config('flow.recording',:'recording',true);
 EXECUTE mediarecordingdelivery(:'recording','SENT');
 EXECUTE mediarecordingget(:'arena',:'recording');
-REFRESH MATERIALIZED VIEW CONCURRENTLY cloud_read.mv_round_score_summary;
-REFRESH MATERIALIZED VIEW CONCURRENTLY cloud_read.mv_arena_dashboard;
 EXECUTE reportroundsnapshot(:'arena',:'round');
 EXECUTE reportarenadashboard(:'arena');
 EXECUTE participantdisqualify(:'arena',:'ticket','Flow disqualification');
 EXECUTE scoreupsert(:'arena',:'round',:'ticket','7cb5d560-4f7e-4b29-90fa-795332fb28a8',:'criterion',3);
 DO $$ BEGIN IF NOT ((SELECT score_value=9.25 FROM judging.round_scores WHERE registration_id=current_setting('flow.ticket')::uuid)) THEN RAISE EXCEPTION 'Disqualified score was changed'; END IF; END $$;
-DO $$ BEGIN IF NOT (NOT EXISTS(SELECT FROM cloud_read.v_round_score_summary WHERE registration_id=current_setting('flow.ticket')::uuid)) THEN RAISE EXCEPTION 'Disqualified ticket remained eligible'; END IF; END $$;
+DO $$ BEGIN IF NOT (NOT EXISTS(SELECT FROM competition.registrations WHERE id=current_setting('flow.ticket')::uuid AND status='CONFIRMED' AND payment_status='VERIFIED' AND participant_status='ACTIVE')) THEN RAISE EXCEPTION 'Disqualified ticket remained eligible'; END IF; END $$;
 EXECUTE birdsoftdelete(:'bird',2);
 EXECUTE registrationcreate('8dc66ef0-c62b-4bf3-b4e4-eb15e6697ef1',:'arena',:'round2',:'bird',:'gantangan',50000,'CASH');
 DO $$ BEGIN IF NOT (NOT EXISTS(SELECT FROM competition.registrations WHERE round_id=current_setting('flow.round2')::uuid)) THEN RAISE EXCEPTION 'Deleted bird was offered to new registration'; END IF; END $$;

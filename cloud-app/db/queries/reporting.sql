@@ -3,28 +3,8 @@
 
 -- name: ReportRoundSnapshot
 -- params: arena_id bigint, round_id bigint
-SELECT to_jsonb(v) FROM cloud_read.mv_round_score_summary v WHERE arena_id=$1::text::bigint AND round_id=$2::text::bigint ORDER BY average_score DESC NULLS LAST,registration_id;
+WITH totals AS (SELECT registration_id,count(*) AS score_count,count(DISTINCT user_id) AS scoring_judge_count,sum(score_value) AS total_score,avg(score_value) AS average_score FROM judging.round_scores GROUP BY registration_id), judges AS (SELECT round_id,count(*) AS judge_count FROM judging.round_judges GROUP BY round_id), criteria AS (SELECT arena_id,count(*) AS criteria_count FROM judging.score_criteria GROUP BY arena_id) SELECT jsonb_build_object('registration_id',t.id,'arena_id',t.arena_id,'event_id',r.event_id,'round_id',t.round_id,'bird_id',t.bird_id,'gantangan_id',t.gantangan_id,'score_count',coalesce(s.score_count,0),'scoring_judge_count',coalesce(s.scoring_judge_count,0),'expected_score_count',coalesce(j.judge_count,0)*coalesce(c.criteria_count,0),'judge_count',coalesce(j.judge_count,0),'criteria_count',coalesce(c.criteria_count,0),'total_score',s.total_score,'average_score',s.average_score,'is_complete',(coalesce(j.judge_count,0)>0 AND coalesce(c.criteria_count,0)>0 AND coalesce(s.score_count,0)=j.judge_count*c.criteria_count)) FROM competition.registrations t JOIN competition.rounds r ON r.id=t.round_id JOIN competition.events e ON e.id=r.event_id LEFT JOIN totals s ON s.registration_id=t.id LEFT JOIN judges j ON j.round_id=t.round_id LEFT JOIN criteria c ON c.arena_id=t.arena_id WHERE NOT t.is_deleted AND NOT r.is_deleted AND NOT e.is_deleted AND t.status='CONFIRMED' AND t.payment_status='VERIFIED' AND t.participant_status='ACTIVE' AND t.arena_id=$1::text::bigint AND t.round_id=$2::text::bigint ORDER BY s.average_score DESC NULLS LAST,t.id;
 
 -- name: ReportArenaDashboard
 -- params: arena_id bigint
-SELECT to_jsonb(v) FROM cloud_read.mv_arena_dashboard v WHERE arena_id=$1::text::bigint;
-
--- name: ReportRefreshStatus
--- params: view_name text
-SELECT to_jsonb(v) FROM cloud_read.refresh_status v WHERE view_name=$1;
-
--- name: ReportRoundRefresh
--- params: none
-REFRESH MATERIALIZED VIEW CONCURRENTLY cloud_read.mv_round_score_summary;
-
--- name: ReportDashboardRefresh
--- params: none
-REFRESH MATERIALIZED VIEW CONCURRENTLY cloud_read.mv_arena_dashboard;
-
--- name: ReportRefreshLock
--- params: lock_key bigint (753120 or 753121)
-SELECT pg_advisory_xact_lock($1::bigint);
-
--- name: ReportMarkRefreshed
--- params: view_name text, snapshot_started timestamptz
-UPDATE cloud_read.refresh_status SET snapshot_at=$2::timestamptz,refreshed_at=clock_timestamp() WHERE view_name=$1;
+WITH events AS (SELECT arena_id,count(*) AS event_count FROM competition.events WHERE NOT is_deleted GROUP BY arena_id), rounds AS (SELECT arena_id,count(*) AS round_count,count(*) FILTER (WHERE status='CLOSED') AS closed_round_count FROM competition.rounds WHERE NOT is_deleted GROUP BY arena_id), tickets AS (SELECT arena_id,count(*) AS registration_count,count(*) FILTER (WHERE status='CONFIRMED' AND payment_status='VERIFIED' AND participant_status='ACTIVE') AS confirmed_participant_count,count(*) FILTER (WHERE participant_status='DISQUALIFIED') AS disqualified_count,sum(entry_fee) FILTER (WHERE payment_status='VERIFIED') AS verified_payment_amount FROM competition.registrations WHERE NOT is_deleted GROUP BY arena_id) SELECT jsonb_build_object('arena_id',a.id,'event_count',coalesce(e.event_count,0),'round_count',coalesce(r.round_count,0),'closed_round_count',coalesce(r.closed_round_count,0),'registration_count',coalesce(t.registration_count,0),'confirmed_participant_count',coalesce(t.confirmed_participant_count,0),'disqualified_count',coalesce(t.disqualified_count,0),'verified_payment_amount',coalesce(t.verified_payment_amount,0)) FROM asset.arenas a LEFT JOIN events e ON e.arena_id=a.id LEFT JOIN rounds r ON r.arena_id=a.id LEFT JOIN tickets t ON t.arena_id=a.id WHERE a.id=$1::text::bigint;

@@ -3,11 +3,11 @@
 
 -- name: MediaRecordingList
 -- params: arena_id bigint, round_id bigint nullable, cursor bigint nullable, limit int
-SELECT to_jsonb(v) FROM cloud_read.v_round_recordings v WHERE arena_id=$1::text::bigint AND ($2::text::bigint IS NULL OR round_id=$2) AND ($3::text::bigint IS NULL OR id>$3) ORDER BY id LIMIT $4::int;
+SELECT jsonb_build_object('id',m.id,'registration_id',m.registration_id,'arena_id',t.arena_id,'round_id',t.round_id,'recipient_user_id',t.user_id,'recipient_phone',u.phone,'recording_status',m.recording_status,'delivery_status',m.delivery_status,'sent_at',m.sent_at,'has_video',m.video_url IS NOT NULL,'has_audio',m.audio_url IS NOT NULL,'created_at',m.created_at,'updated_at',m.updated_at) FROM media.round_recordings m JOIN competition.registrations t ON t.id=m.registration_id JOIN iam.users u ON u.id=t.user_id WHERE t.arena_id=$1::text::bigint AND ($2::text::bigint IS NULL OR t.round_id=$2) AND ($3::text::bigint IS NULL OR m.id>$3) ORDER BY m.id LIMIT $4::int;
 
 -- name: MediaRecordingGet
 -- params: arena_id bigint, recording_id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_round_recordings v WHERE arena_id=$1::text::bigint AND id=$2::text::bigint;
+SELECT jsonb_build_object('id',m.id,'registration_id',m.registration_id,'arena_id',t.arena_id,'round_id',t.round_id,'recipient_user_id',t.user_id,'recipient_phone',u.phone,'recording_status',m.recording_status,'delivery_status',m.delivery_status,'sent_at',m.sent_at,'has_video',m.video_url IS NOT NULL,'has_audio',m.audio_url IS NOT NULL,'created_at',m.created_at,'updated_at',m.updated_at) FROM media.round_recordings m JOIN competition.registrations t ON t.id=m.registration_id JOIN iam.users u ON u.id=t.user_id WHERE t.arena_id=$1::text::bigint AND m.id=$2::text::bigint;
 
 -- name: MediaRecordingSave
 -- params: registration_id bigint, video_url text nullable, audio_url text nullable, recording_status text

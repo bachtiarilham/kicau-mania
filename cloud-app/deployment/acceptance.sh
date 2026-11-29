@@ -54,16 +54,15 @@ KICAU_DB_PASSWORD=fixture-service-only bash "$work/bundle/scripts/db/grant-acces
 export KICAU_DB_PASSWORD="fixture'quoted;safe-long-password"
 bash "$work/bundle/scripts/db/grant-access.sh" fixture_reader reader
 export PGPASSWORD=$KICAU_DB_PASSWORD
-"$REAL_DOCKER" exec -e PGPASSWORD "$DB_CONTAINER" psql -X -h 127.0.0.1 -U fixture_reader -d kicau_mania -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM cloud_read.v_arenas' >/dev/null
+"$REAL_DOCKER" exec -e PGPASSWORD "$DB_CONTAINER" psql -X -h 127.0.0.1 -U cloud_fixture -d kicau_mania -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM asset.arenas' >/dev/null
 unset PGPASSWORD KICAU_DB_PASSWORD
 "$REAL_DOCKER" exec -i "$DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d kicau_mania <<'SQL'
 INSERT INTO asset.arenas(name) VALUES ('Persistence fixture');
 SQL
-# Proof that the application role is restricted, not superuser or view-writable.
+# Proof that the application role is restricted, not superuser.
 "$REAL_DOCKER" exec -i "$DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d kicau_mania <<'SQL'
 DO $$ BEGIN
 IF (SELECT rolsuper FROM pg_roles WHERE rolname='cloud_fixture') THEN RAISE EXCEPTION 'Superuser fixture'; END IF;
-IF has_table_privilege('cloud_fixture','cloud_read.v_arenas','INSERT') THEN RAISE EXCEPTION 'View is writable'; END IF;
 END $$;
 SQL
 cat > "$work/proxy.conf" <<EOF

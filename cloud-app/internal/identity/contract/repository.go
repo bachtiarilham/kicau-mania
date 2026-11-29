@@ -32,6 +32,7 @@ type UserRepository interface {
 type SessionRepository interface {
 	ListSessions(ctx context.Context, userID string) ([]model.SessionView, error)
 	RevokeSession(ctx context.Context, userID, sessionID string) error
+	RevokeDeviceSessions(ctx context.Context, userID, deviceID string) error
 	SaveSession(ctx context.Context, userID, deviceID, userAgent string, expiresAt time.Time) (string, time.Time, error)
 	RevokeAllSessions(ctx context.Context, userID string) error
 	ExpireOldSessions(ctx context.Context, userID string) error

@@ -35,7 +35,7 @@ SELECT jsonb_build_object('session_id',s.id,'user_id',u.id,'expires_at',s.expire
 
 -- name: LoginSessionList
 -- params: user_id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_user_sessions v WHERE user_id=$1::text::bigint ORDER BY expires_at DESC,id;
+SELECT jsonb_build_object('id',id,'user_id',user_id,'device_id',device_id,'expires_at',expires_at,'revoked_at',revoked_at,'user_agent',user_agent) FROM iam.user_sessions WHERE user_id=$1::text::bigint ORDER BY expires_at DESC,id;
 
 -- name: LoginSessionRevoke
 -- params: user_id bigint, session_id bigint nullable

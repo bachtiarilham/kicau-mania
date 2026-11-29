@@ -2,7 +2,6 @@ package model
 
 import "time"
 
-// EventView represents a row projected from cloud_read.v_events.
 type EventView struct {
 	ID              string    `db:"id" json:"id"`
 	ArenaID         string    `db:"arena_id" json:"arena_id"`
@@ -23,7 +22,6 @@ type EventView struct {
 	MaxParticipants int       `db:"max_participants" json:"max_participants"`
 }
 
-// RoundView represents a row projected from cloud_read.v_rounds.
 type RoundView struct {
 	ID                     string    `db:"id" json:"id"`
 	ArenaID                string    `db:"arena_id" json:"arena_id"`
@@ -57,7 +55,6 @@ type RoundView struct {
 	MonitorJudge4          *string   `db:"monitor_judge_4" json:"monitor_judge_4,omitempty"`
 }
 
-// RegistrationView represents a row projected from cloud_read.v_registrations.
 type RegistrationView struct {
 	ID                     string     `db:"id" json:"id"`
 	UserID                 string     `db:"user_id" json:"user_id"`

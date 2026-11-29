@@ -41,6 +41,9 @@ func (u *CompetitionUsecase) GetEvent(ctx context.Context, arenaID, id string) (
 }
 
 func (u *CompetitionUsecase) ListEvents(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.EventView, error) {
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
 	return u.events.List(ctx, arenaID, cursor, limit)
 }
 
@@ -69,7 +72,10 @@ func (u *CompetitionUsecase) GetRound(ctx context.Context, arenaID, id string) (
 }
 
 func (u *CompetitionUsecase) ListRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error) {
-	return u.rounds.List(ctx, arenaID, eventID, cursor, limit)
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
+	return u.rounds.List(ctx, arenaID, eventID, cursor, limit+1)
 }
 
 func (u *CompetitionUsecase) CreateRound(ctx context.Context, arenaID string, req *model.CreateRoundRequest) (*model.RoundView, error) {
@@ -191,7 +197,10 @@ func (u *CompetitionUsecase) GetRegistration(ctx context.Context, arenaID, id st
 }
 
 func (u *CompetitionUsecase) ListRegistrations(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error) {
-	return u.regs.List(ctx, arenaID, eventID, roundID, cursor, limit)
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
+	return u.regs.List(ctx, arenaID, eventID, roundID, cursor, limit+1)
 }
 
 func (u *CompetitionUsecase) CreateRegistration(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {
@@ -202,35 +211,92 @@ func (u *CompetitionUsecase) CreateRegistration(ctx context.Context, arenaID str
 }
 
 func (u *CompetitionUsecase) UpdateRegistration(ctx context.Context, arenaID, id string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {
-	return u.regs.Update(ctx, arenaID, id, req)
+	var updated *model.RegistrationView
+	err := u.tx.Do(ctx, func(txCtx context.Context) error {
+		reg, err := u.regs.Lock(txCtx, arenaID, id)
+		if err != nil {
+			return err
+		}
+		if reg.Status == "PENDING_PAYMENT" && reg.PaymentStatus != "VERIFIED" {
+			updated, err = u.regs.Update(txCtx, arenaID, id, req)
+			return err
+		}
+		if reg.Status == "CONFIRMED" && reg.GantanganID == nil && req.GantanganID != nil && strings.TrimSpace(*req.GantanganID) != "" {
+			updated, err = u.regs.AssignGantangan(txCtx, arenaID, id, strings.TrimSpace(*req.GantanganID))
+			return err
+		}
+		updated, err = u.regs.GetByID(txCtx, arenaID, id)
+		return err
+	})
+	return updated, err
 }
 
 func (u *CompetitionUsecase) TicketAction(ctx context.Context, arenaID, id, action, reason string) (*model.RegistrationView, error) {
-	switch action {
-	case "verify":
-		return u.regs.VerifyPayment(ctx, arenaID, id)
-	case "reject":
-		return u.regs.RejectPayment(ctx, arenaID, id)
-	case "cancel":
-		return u.regs.Cancel(ctx, arenaID, id)
-	case "disqualify":
-		if strings.TrimSpace(reason) == "" {
-			return nil, apperror.Invalid("Alasan diskualifikasi wajib diisi")
-		}
-		return u.regs.Disqualify(ctx, arenaID, id, reason)
-	case "requalify":
-		return u.regs.Requalify(ctx, arenaID, id)
-	default:
-		return nil, apperror.Invalid("Aksi tiket tidak valid")
+	if action == "disqualify" && strings.TrimSpace(reason) == "" {
+		return nil, apperror.Invalid("Alasan diskualifikasi wajib diisi")
 	}
+	var updated *model.RegistrationView
+	err := u.tx.Do(ctx, func(txCtx context.Context) error {
+		reg, err := u.regs.Lock(txCtx, arenaID, id)
+		if err != nil {
+			return err
+		}
+		switch action {
+		case "verify":
+			if reg.Status != "PENDING_PAYMENT" {
+				return apperror.ErrConflict
+			}
+			updated, err = u.regs.VerifyPayment(txCtx, arenaID, id)
+		case "reject":
+			if reg.Status != "PENDING_PAYMENT" {
+				return apperror.ErrConflict
+			}
+			updated, err = u.regs.RejectPayment(txCtx, arenaID, id)
+		case "cancel":
+			if reg.Status == "CANCELLED" {
+				return apperror.ErrConflict
+			}
+			updated, err = u.regs.Cancel(txCtx, arenaID, id)
+		case "disqualify":
+			if reg.ParticipantStatus != "ACTIVE" {
+				return apperror.ErrConflict
+			}
+			updated, err = u.regs.Disqualify(txCtx, arenaID, id, reason)
+		case "requalify":
+			if reg.ParticipantStatus != "DISQUALIFIED" {
+				return apperror.ErrConflict
+			}
+			updated, err = u.regs.Requalify(txCtx, arenaID, id)
+		default:
+			return apperror.Invalid("Aksi tiket tidak valid")
+		}
+		return err
+	})
+	return updated, err
 }
 
 func (u *CompetitionUsecase) UploadProof(ctx context.Context, arenaID, id string, bytes []byte, mime string) error {
-	return u.regs.SetProof(ctx, arenaID, id, bytes, mime)
+	return u.tx.Do(ctx, func(txCtx context.Context) error {
+		reg, err := u.regs.Lock(txCtx, arenaID, id)
+		if err != nil {
+			return err
+		}
+		if reg.Status != "PENDING_PAYMENT" || reg.PaymentStatus == "VERIFIED" {
+			return apperror.ErrConflict
+		}
+		return u.regs.SetProof(txCtx, arenaID, id, bytes, mime)
+	})
 }
 
 func (u *CompetitionUsecase) ReadProof(ctx context.Context, arenaID, id string) ([]byte, string, error) {
-	return u.regs.ReadProof(ctx, arenaID, id)
+	b, mime, err := u.regs.ReadProof(ctx, arenaID, id)
+	if err != nil {
+		return nil, "", err
+	}
+	if mime == "" {
+		mime = "image/jpeg"
+	}
+	return b, mime, nil
 }
 
 func (u *CompetitionUsecase) RoundParticipants(ctx context.Context, arenaID, roundID string) ([]model.RegistrationView, error) {

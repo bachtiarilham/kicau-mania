@@ -26,6 +26,9 @@ func (u *UserUsecase) Get(ctx context.Context, actorID, targetID string) (*model
 }
 
 func (u *UserUsecase) List(ctx context.Context, actorID string, filter model.UserFilter) ([]model.UserView, error) {
+	if filter.Limit < 1 || filter.Limit > 100 {
+		filter.Limit = 25
+	}
 	return u.users.List(ctx, filter)
 }
 

@@ -2,7 +2,6 @@ package model
 
 import "time"
 
-// ArenaView represents a row projected from cloud_read.v_arenas.
 type ArenaView struct {
 	ID               string     `db:"id" json:"id"`
 	Name             string     `db:"name" json:"name"`
@@ -14,7 +13,6 @@ type ArenaView struct {
 	UpdatedAt        time.Time  `db:"updated_at" json:"updated_at"`
 }
 
-// GantanganView represents a row projected from cloud_read.v_gantangan.
 type GantanganView struct {
 	ID          string  `db:"id" json:"id"`
 	ArenaID     string  `db:"arena_id" json:"arena_id"`
@@ -25,7 +23,6 @@ type GantanganView struct {
 	Kolom       int     `db:"kolom" json:"kolom"`
 }
 
-// BirdSpeciesView represents a row projected from cloud_read.v_bird_species.
 type BirdSpeciesView struct {
 	ID         string    `db:"id" json:"id"`
 	Name       string    `db:"name" json:"name"`
@@ -43,7 +40,6 @@ type BirdSpeciesRequest struct {
 	AlterName3 *string `json:"alter_name_3"`
 }
 
-// BirdView represents a row projected from cloud_read.v_birds.
 type BirdView struct {
 	ID              string     `db:"id" json:"id"`
 	BirdCode        string     `db:"bird_code" json:"bird_code"`
@@ -58,7 +54,6 @@ type BirdView struct {
 	DeletedAt       *time.Time `db:"deleted_at" json:"deleted_at,omitempty"`
 }
 
-// CategoryView represents a row projected from cloud_read.v_categories.
 type CategoryView struct {
 	ID      string `db:"id" json:"id"`
 	ArenaID string `db:"arena_id" json:"arena_id"`
@@ -66,14 +61,12 @@ type CategoryView struct {
 	Name    string `db:"name" json:"name"`
 }
 
-// ScoreCriteriaView represents a row projected from cloud_read.v_score_criteria.
 type ScoreCriteriaView struct {
 	ID           string `db:"id" json:"id"`
 	ArenaID      string `db:"arena_id" json:"arena_id"`
 	CriteriaName string `db:"criteria_name" json:"criteria_name"`
 }
 
-// AwardView represents a row projected from cloud_read.v_bird_award_certificate_history.
 type AwardView struct {
 	ID             string     `db:"id" json:"id"`
 	BirdID         string     `db:"bird_id" json:"bird_id"`
@@ -94,7 +87,6 @@ type AwardView struct {
 	UpdatedAt      time.Time  `db:"updated_at" json:"updated_at"`
 }
 
-// BirdOwnershipView represents a row projected from cloud_read.v_bird_ownership_history.
 type BirdOwnershipView struct {
 	ID            string    `db:"id" json:"id"`
 	BirdID        string    `db:"bird_id" json:"bird_id"`

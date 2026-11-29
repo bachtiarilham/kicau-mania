@@ -22,7 +22,6 @@ type ArenaRepository interface {
 }
 
 type GantanganRepository interface {
-	CreateDefaults(ctx context.Context, arenaID string) error
 	GetByID(ctx context.Context, arenaID, id string) (*model.GantanganView, error)
 	List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.GantanganView, error)
 	Create(ctx context.Context, arenaID string, number int, desc *string, baris, kolom int) (*model.GantanganView, error)
@@ -45,7 +44,8 @@ type BirdRepository interface {
 	Update(ctx context.Context, id string, req *model.UpdateBirdRequest) (*model.BirdView, error)
 	Delete(ctx context.Context, id string, expectedVersion int) error
 	Lock(ctx context.Context, id string, expectedVersion int) (*model.BirdView, error)
-	Transfer(ctx context.Context, id string, expectedVersion int, newOwnerID string, notes *string) error
+	UpdateOwner(ctx context.Context, id string, expectedVersion int, newOwnerID string) error
+	AddOwnershipHistory(ctx context.Context, birdID, ownerID string, notes *string) error
 	OwnershipHistory(ctx context.Context, birdID string) ([]model.BirdOwnershipView, error)
 	Awards(ctx context.Context, birdID string, cursor *string, limit int) ([]model.AwardView, error)
 	Award(ctx context.Context, birdID, awardID string) (*model.AwardView, error)

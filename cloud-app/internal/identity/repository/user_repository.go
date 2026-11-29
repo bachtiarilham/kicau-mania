@@ -64,9 +64,9 @@ func (r *userRepositoryImpl) AssignGlobalRole(ctx context.Context, id, role stri
 func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.UserView, error) {
 	query := `
 		SELECT id, name, phone, email, email_verified_at, is_active, is_eo,
-		       has_password, created_at, updated_at, version, deleted_at,
+		       password_hash IS NOT NULL AS has_password, created_at, updated_at, version, deleted_at,
 		       nickname, address, position
-		FROM cloud_read.v_users
+		FROM iam.users
 		WHERE id = $1::text::bigint AND deleted_at IS NULL
 	`
 	return postgres.QueryOne[model.UserView](ctx, r.store, query, id)
@@ -75,9 +75,9 @@ func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.Use
 func (r *userRepositoryImpl) GetByEmail(ctx context.Context, email string) (*model.UserView, error) {
 	query := `
 		SELECT id, name, phone, email, email_verified_at, is_active, is_eo,
-		       has_password, created_at, updated_at, version, deleted_at,
+		       password_hash IS NOT NULL AS has_password, created_at, updated_at, version, deleted_at,
 		       nickname, address, position
-		FROM cloud_read.v_users
+		FROM iam.users
 		WHERE lower(btrim(email)) = lower(btrim($1)) AND deleted_at IS NULL
 	`
 	return postgres.QueryOne[model.UserView](ctx, r.store, query, email)
@@ -101,19 +101,13 @@ func (r *userRepositoryImpl) GetProfile(ctx context.Context, id string) (*model.
 		WHERE u.user_id = $1::text::bigint
 		ORDER BY r.name
 	`
-	row, err := r.store.QueryRow(ctx, "SELECT coalesce((SELECT jsonb_agg(r.name ORDER BY r.name) FROM iam.user_roles u JOIN iam.roles r ON r.id=u.role_id WHERE u.user_id=$1::text::bigint),'[]'::jsonb), coalesce((SELECT jsonb_agg(jsonb_build_object('arena_id',a.arena_id,'role',r.name) ORDER BY a.arena_id,r.name) FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=$1::text::bigint),'[]'::jsonb)", id)
-	if err != nil {
-		return nil, err
-	}
-	var rolesJSON, arenaRolesJSON []byte
-	if err := row.Scan(&rolesJSON, &arenaRolesJSON); err == nil {
-		_ = rolesQuery // fallback
-	}
-
 	type roleName struct {
 		Name string `db:"name"`
 	}
-	roles, _ := postgres.QueryMany[roleName](ctx, r.store, rolesQuery, id)
+	roles, err := postgres.QueryMany[roleName](ctx, r.store, rolesQuery, id)
+	if err != nil {
+		return nil, err
+	}
 	for _, rn := range roles {
 		profile.Roles = append(profile.Roles, rn.Name)
 	}
@@ -125,22 +119,21 @@ func (r *userRepositoryImpl) GetProfile(ctx context.Context, id string) (*model.
 		WHERE a.user_id = $1::text::bigint
 		ORDER BY a.arena_id, r.name
 	`
-	arenaRoles, _ := postgres.QueryMany[model.ArenaRoleScope](ctx, r.store, arenaRolesQuery, id)
+	arenaRoles, err := postgres.QueryMany[model.ArenaRoleScope](ctx, r.store, arenaRolesQuery, id)
+	if err != nil {
+		return nil, err
+	}
 	profile.ArenaRoles = arenaRoles
 
 	return profile, nil
 }
 
 func (r *userRepositoryImpl) List(ctx context.Context, filter model.UserFilter) ([]model.UserView, error) {
-	limit := filter.Limit
-	if limit < 1 || limit > 100 {
-		limit = 25
-	}
 	query := `
-		SELECT id, name, phone, email, email_verified_at, is_active, is_eo,
-		       has_password, created_at, updated_at, version, deleted_at,
-		       nickname, address, position
-		FROM cloud_read.v_users v
+		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active, v.is_eo,
+		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
+		       v.nickname, v.address, v.position
+		FROM iam.users v
 		WHERE v.deleted_at IS NULL
 		  AND ($1::text::bigint IS NULL OR v.id > $1::text::bigint)
 		  AND ($2::boolean IS NULL OR v.is_eo = $2)
@@ -149,7 +142,7 @@ func (r *userRepositoryImpl) List(ctx context.Context, filter model.UserFilter) 
 		ORDER BY v.id
 		LIMIT $5
 	`
-	return postgres.QueryMany[model.UserView](ctx, r.store, query, filter.Cursor, filter.IsEO, filter.Role, filter.Search, limit)
+	return postgres.QueryMany[model.UserView](ctx, r.store, query, filter.Cursor, filter.IsEO, filter.Role, filter.Search, filter.Limit)
 }
 
 func (r *userRepositoryImpl) Create(ctx context.Context, id string, req *model.CreateUserRequest, passwordHash *string) (*model.UserView, error) {

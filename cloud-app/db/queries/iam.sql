@@ -7,11 +7,11 @@ SELECT jsonb_build_object('actor_id',set_config('app.actor_id',$1::text::bigint:
 
 -- name: ActorGlobalRoles
 -- params: actor_id bigint
-SELECT to_jsonb(r) FROM cloud_read.v_roles r JOIN cloud_read.v_user_roles u ON u.role_id=r.id WHERE u.user_id=$1::text::bigint ORDER BY r.name,r.id;
+SELECT jsonb_build_object('id',r.id,'name',r.name) FROM iam.roles r JOIN iam.user_roles u ON u.role_id=r.id WHERE u.user_id=$1::text::bigint ORDER BY r.name,r.id;
 
 -- name: ActorArenaRoles
 -- params: actor_id bigint, arena_id bigint
-SELECT to_jsonb(r) FROM cloud_read.v_roles r JOIN cloud_read.v_arena_user_roles u ON u.role_id=r.id WHERE u.user_id=$1::text::bigint AND u.arena_id=$2::text::bigint ORDER BY r.name,r.id;
+SELECT jsonb_build_object('id',r.id,'name',r.name) FROM iam.roles r JOIN iam.arena_user_roles u ON u.role_id=r.id WHERE u.user_id=$1::text::bigint AND u.arena_id=$2::text::bigint ORDER BY r.name,r.id;
 
 -- name: ParticipantCreate
 -- params: new_user_id bigint, name text, phone text nullable, email text nullable, password_hash text nullable
@@ -23,11 +23,11 @@ INSERT INTO iam.user_roles(user_id,role_id) SELECT $1::text::bigint,id FROM iam.
 
 -- name: ParticipantList
 -- params: cursor bigint nullable, limit int
-SELECT to_jsonb(v) FROM cloud_read.v_users v WHERE v.deleted_at IS NULL AND EXISTS(SELECT FROM cloud_read.v_user_roles ur JOIN cloud_read.v_roles r ON r.id=ur.role_id WHERE ur.user_id=v.id AND r.name='PESERTA') AND ($1::text::bigint IS NULL OR v.id>$1) ORDER BY v.id LIMIT $2::int;
+SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'is_eo',v.is_eo,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address,'position',v.position) FROM iam.users v WHERE v.deleted_at IS NULL AND EXISTS(SELECT FROM iam.user_roles ur JOIN iam.roles r ON r.id=ur.role_id WHERE ur.user_id=v.id AND r.name='PESERTA') AND ($1::text::bigint IS NULL OR v.id>$1) ORDER BY v.id LIMIT $2::int;
 
 -- name: MasterUserGet
 -- params: user_id bigint
-SELECT to_jsonb(v) FROM cloud_read.v_users v WHERE id=$1::text::bigint AND deleted_at IS NULL;
+SELECT jsonb_build_object('id',id,'name',name,'phone',phone,'email',email,'email_verified_at',email_verified_at,'is_active',is_active,'is_eo',is_eo,'has_password',password_hash IS NOT NULL,'created_at',created_at,'updated_at',updated_at,'version',version,'deleted_at',deleted_at,'nickname',nickname,'address',address,'position',position) FROM iam.users WHERE id=$1::text::bigint AND deleted_at IS NULL;
 
 -- name: MasterUserLock
 -- params: user_id bigint
@@ -50,7 +50,7 @@ UPDATE iam.users SET deleted_at=coalesce(deleted_at,CURRENT_TIMESTAMP) WHERE id=
 
 -- name: MasterUserHistory
 -- params: user_id bigint, after_version int, limit int
-SELECT to_jsonb(v)||jsonb_build_object('actor_name',u.name) FROM cloud_read.v_user_master_history v LEFT JOIN cloud_read.v_users u ON u.id=v.actor_id WHERE v.user_id=$1::text::bigint AND v.version>$2::int ORDER BY v.version,v.id LIMIT $3::int;
+SELECT jsonb_build_object('id',h.id,'user_id',h.user_id,'version',h.version,'snapshot',h.snapshot,'change_type',h.change_type,'actor_id',h.actor_id,'arena_id',h.arena_id,'recorded_at',h.recorded_at,'actor_name',u.name) FROM iam.user_master_history h LEFT JOIN iam.users u ON u.id=h.actor_id WHERE h.user_id=$1::text::bigint AND h.version>$2::int ORDER BY h.version,h.id LIMIT $3::int;
 
 -- name: AssignArenaRole
 -- params: user_id bigint, arena_id bigint, role_name text

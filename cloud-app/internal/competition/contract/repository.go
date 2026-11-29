@@ -36,6 +36,7 @@ type RegistrationRepository interface {
 	List(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error)
 	Create(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error)
 	Update(ctx context.Context, arenaID, id string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error)
+	AssignGantangan(ctx context.Context, arenaID, id, gantanganID string) (*model.RegistrationView, error)
 	Lock(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
 	VerifyPayment(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
 	RejectPayment(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
