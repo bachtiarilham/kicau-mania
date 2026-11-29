@@ -4,8 +4,8 @@ Prefix cloud `/api/v1`, envelope `{success,message,data,errors}`. Semua named SQ
 
 | Endpoint | Auth dan fungsi |
 |---|---|
-| POST `/media/engines/{engine_id}` | ADMIN arena, body `{arena_id}`; UUID engine dibuat desktop. Menghasilkan token opaque sekali; pairing ulang ID/arena sama merotasi token. |
-| DELETE `/media/engines/{engine_id}` | ADMIN arena; mencabut credential tanpa menghapus arsip. |
+| POST `/media/engines/{engine_id}` | ADMIN arena atau SUPERADMIN, body `{arena_id}`. UUID engine dibuat Desktop. Token dikembalikan sekali. Pairing ulang ID dan arena yang sama merotasi token. |
+| DELETE `/media/engines/{engine_id}` | ADMIN arena atau SUPERADMIN. Mencabut credential engine dan mempertahankan arsip. |
 | POST `/media/ingestions` | ADMIN/OPERATOR arena; `{engine_id,session_id,round_id,mappings:[{channel_id,registration_id,gantangan_id}]}`. Tiket harus confirmed/verified dan scope ronde/arena/gantangan cocok. Mapping identik idempotent; perubahan mapping sesi yang sudah terikat 409. |
 | POST `/engine/media/uploads` | Credential engine; `{container:"mkv",session_id,channel_id,recording_id,size_bytes,sha256,started_at,ended_at}`. SHA-256 file hex; membuat atau memulihkan upload idempotent. |
 | GET `/engine/media/uploads/{id}` | Credential engine pemilik; status dan parts yang dikonfirmasi storage, termasuk recovery upload kedaluwarsa. |

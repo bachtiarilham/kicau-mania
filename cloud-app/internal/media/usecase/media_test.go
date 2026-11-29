@@ -51,13 +51,45 @@ func (m *mockACL) Require(context.Context, string, string, ...string) error {
 	return nil
 }
 
-type archiveUserRepository struct {
+type mediaUserRepository struct {
 	identityContract.UserRepository
 	profile identityModel.UserProfile
 }
 
-func (r archiveUserRepository) GetProfile(context.Context, string) (*identityModel.UserProfile, error) {
+func (r mediaUserRepository) GetProfile(context.Context, string) (*identityModel.UserProfile, error) {
 	return &r.profile, nil
+}
+
+func TestSuperadminCanManageEnginePairing(t *testing.T) {
+	ctx := context.Background()
+	users := &mediaUserRepository{profile: identityModel.UserProfile{Roles: []string{"SUPERADMIN"}}}
+	var revoked bool
+	uc := &usecase.UseCase{
+		DB: &mockData{
+			oneFn: func(context.Context, string, ...any) (core.Record, error) {
+				return core.Record{"id": "4", "arena_id": "3"}, nil
+			},
+			execFn: func(_ context.Context, name string, _ ...any) error {
+				revoked = name == "DesktopEngineRevoke"
+				return nil
+			},
+		},
+		ACL: identityUsecase.NewUserUsecase(nil, users, nil),
+	}
+	pairing, err := uc.Pair(ctx, "1", "4", "3")
+	if err != nil || len(core.Text(pairing, "token")) != 64 {
+		t.Fatalf("expected an engine token, got error %v", err)
+	}
+	if err := uc.Revoke(ctx, "1", "4"); err != nil || !revoked {
+		t.Fatalf("expected engine revocation, got error %v", err)
+	}
+	users.profile.Roles = []string{"OPERATOR"}
+	if _, err := uc.Pair(ctx, "1", "4", "3"); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("expected operator pairing to be denied, got %v", err)
+	}
+	if err := uc.Revoke(ctx, "1", "4"); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("expected operator revocation to be denied, got %v", err)
+	}
 }
 
 func TestSuperadminArchiveAccess(t *testing.T) {
@@ -72,7 +104,7 @@ func TestSuperadminArchiveAccess(t *testing.T) {
 			return nil, nil
 		},
 	}
-	users := &archiveUserRepository{profile: identityModel.UserProfile{Roles: []string{"SUPERADMIN"}}}
+	users := &mediaUserRepository{profile: identityModel.UserProfile{Roles: []string{"SUPERADMIN"}}}
 	uc := &usecase.UseCase{
 		DB:      db,
 		ACL:     identityUsecase.NewUserUsecase(nil, users, nil),

@@ -61,7 +61,7 @@ func (u *UseCase) Pair(c context.Context, actor, id, arena string) (core.Record,
 	if (!core.UUID(id) && !core.NumericID(id)) || !core.NumericID(arena) {
 		return nil, apperror.ErrInvalid
 	}
-	if e := u.ACL.Require(c, actor, arena, "ADMIN"); e != nil {
+	if e := u.ACL.Require(c, actor, arena, "ADMIN", "SUPERADMIN"); e != nil {
 		return nil, e
 	}
 	var secret [32]byte
@@ -89,7 +89,7 @@ func (u *UseCase) Revoke(c context.Context, actor, id string) error {
 	if e != nil {
 		return e
 	}
-	if e = u.ACL.Require(c, actor, text(r, "arena_id"), "ADMIN"); e != nil {
+	if e = u.ACL.Require(c, actor, text(r, "arena_id"), "ADMIN", "SUPERADMIN"); e != nil {
 		return e
 	}
 	return u.DB.Exec(c, "DesktopEngineRevoke", id)
