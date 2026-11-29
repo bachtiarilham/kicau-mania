@@ -28,14 +28,15 @@ var (
 )
 
 type ArenaSettings struct {
-	ServerIP               string         `json:"server_ip"`
-	JudgeIPs               []string       `json:"judge_ips"`
-	NVRIP                  string         `json:"nvr_ip"`
-	Gateway                string         `json:"gateway"`
-	Channels               []ArenaChannel `json:"channels"`
-	Revision               string         `json:"revision"`
-	RecordingsDir          *string        `json:"recordings_dir,omitempty"`
-	EffectiveRecordingsDir string         `json:"effective_recordings_dir,omitempty"`
+	PublicStreams          *[]ArenaPublicStream `json:"public_streams,omitempty"`
+	ServerIP               string               `json:"server_ip"`
+	JudgeIPs               []string             `json:"judge_ips"`
+	NVRIP                  string               `json:"nvr_ip"`
+	Gateway                string               `json:"gateway"`
+	Channels               []ArenaChannel       `json:"channels"`
+	Revision               string               `json:"revision"`
+	RecordingsDir          *string              `json:"recordings_dir,omitempty"`
+	EffectiveRecordingsDir string               `json:"effective_recordings_dir,omitempty"`
 }
 
 type ArenaChannel struct {
@@ -160,12 +161,36 @@ func SaveArena(base Config, settings ArenaSettings) error {
 	if err != nil {
 		return err
 	}
-	updated, err := patchEnv(original, map[string]string{
+	changes := map[string]string{
 		"LAN_SERVER_IP": base.LANServerIP, "NVR_IP": base.NVRIP,
 		"JUDGE_READ_CIDRS": strings.Join(judges, ","), "CHANNELS_JSON": string(encoded),
 		"HTTP_ADDR": base.Listen, "RTSP_ADDR": base.RTSPListen,
 		"RECORDINGS_DIR": base.RecordingsDir,
-	})
+	}
+	if settings.PublicStreams != nil {
+		values, err := godotenv.Unmarshal(original)
+		if err != nil {
+			return ErrArenaInvalid
+		}
+		destinations, err := arenaDestinations(base, values)
+		if err != nil {
+			return err
+		}
+		destinations, err = updatePublicStreams(destinations, channels, *settings.PublicStreams)
+		if err != nil {
+			return err
+		}
+		base.Destinations = destinations
+		if validate(base) != nil {
+			return ErrArenaInvalid
+		}
+		targets, err := json.Marshal(destinations)
+		if err != nil {
+			return err
+		}
+		changes[restreamTargetsKey] = string(targets)
+	}
+	updated, err := patchEnv(original, changes)
 	if err != nil {
 		return err
 	}
@@ -259,6 +284,12 @@ func readArena(base Config) (ArenaSettings, []Channel, string, error) {
 			return ArenaSettings{}, nil, "", ErrArenaInvalid
 		}
 	}
+	destinations, err := arenaDestinations(base, values)
+	if err != nil {
+		return ArenaSettings{}, nil, "", err
+	}
+	streams := publicStreamViews(destinations)
+	settings.PublicStreams = &streams
 	hash := sha256.Sum256(raw)
 	settings.Revision = hex.EncodeToString(hash[:])
 	return settings, channels, string(raw), nil
