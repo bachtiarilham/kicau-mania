@@ -39,17 +39,18 @@ type Configuration struct {
 }
 
 type RuntimeStatus struct {
-	ChecksJobID    string        `json:"checks_job_id,omitempty"`
-	SourceChecks   any           `json:"source_checks,omitempty"`
-	CapacityNotice string        `json:"capacity_notice,omitempty"`
-	Advice         string        `json:"advice,omitempty"`
-	Channels       []ViewChannel `json:"channels"`
-	Configured     bool          `json:"configured"`
-	Ready          bool          `json:"ready"`
-	ErrorCode      string        `json:"error_code,omitempty"`
-	Session        any           `json:"session,omitempty"`
-	Targets        []string      `json:"targets"`
-	APIURLs        []string      `json:"api_urls"`
+	PublicBroadcastSupported bool          `json:"public_broadcast_supported,omitempty"`
+	ChecksJobID              string        `json:"checks_job_id,omitempty"`
+	SourceChecks             any           `json:"source_checks,omitempty"`
+	CapacityNotice           string        `json:"capacity_notice,omitempty"`
+	Advice                   string        `json:"advice,omitempty"`
+	Channels                 []ViewChannel `json:"channels"`
+	Configured               bool          `json:"configured"`
+	Ready                    bool          `json:"ready"`
+	ErrorCode                string        `json:"error_code,omitempty"`
+	Session                  any           `json:"session,omitempty"`
+	Targets                  []string      `json:"targets"`
+	APIURLs                  []string      `json:"api_urls"`
 }
 
 type JobRequest struct {

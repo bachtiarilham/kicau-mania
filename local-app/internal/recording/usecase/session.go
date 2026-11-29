@@ -78,14 +78,17 @@ type MediaReset interface {
 }
 
 type SessionOptions struct {
-	DataDir       string
-	RecordingsDir string
-	MaxDuration   time.Duration
-	MinFreeBytes  uint64
-	Targets       map[string]string
+	OverviewChannelID string
+	PublicBroadcasts  PublicBroadcasts
+	DataDir           string
+	RecordingsDir     string
+	MaxDuration       time.Duration
+	MinFreeBytes      uint64
+	Targets           map[string]string
 }
 
 type run struct {
+	publicDone          chan struct{}
 	session             model.Session
 	ctx                 context.Context
 	cancel              context.CancelFunc
@@ -245,6 +248,9 @@ func (u *SessionUseCase) StartSession(ctx context.Context, req model.StartReques
 	req.Channels = append([]string(nil), req.Channels...)
 	req.Restreams = append([]model.Restream(nil), req.Restreams...)
 	s := model.Session{StartRequest: req, State: "STARTING", StartedAt: time.Now().UTC(), ChannelsState: []model.Channel{}}
+	if req.PublicBroadcast {
+		s.PublicBroadcastState = "REQUESTING"
+	}
 	if err := u.prepareRecordingLocation(ctx, &s); err != nil {
 		return model.Session{}, err
 	}
@@ -291,6 +297,14 @@ func (u *SessionUseCase) StartSession(ctx context.Context, req model.StartReques
 		_ = u.journal.Save(context.Background(), r.session)
 		_ = u.worker.Run(func(context.Context) { u.finish(r) })
 		return model.Session{}, err
+	}
+	if req.PublicBroadcast {
+		r.publicDone = make(chan struct{})
+		if err := u.worker.Run(func(context.Context) { u.publicBroadcast(r) }); err != nil {
+			close(r.publicDone)
+			r.session.PublicBroadcastState = "FAILED"
+			_ = u.journal.Save(ctx, r.session)
+		}
 	}
 	return clone(r.session), nil
 }

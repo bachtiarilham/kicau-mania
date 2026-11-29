@@ -262,6 +262,9 @@ func (u *SessionUseCase) finish(r *run) {
 			}
 		}
 	}
+	if r.publicDone != nil {
+		<-r.publicDone
+	}
 	restreamFailed := false
 	for _, target := range r.session.Restreams {
 		if err := u.restreams.StopRestream(target.Target); err != nil && !errors.Is(err, apperror.ErrNotFound) {

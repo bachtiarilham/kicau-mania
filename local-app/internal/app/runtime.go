@@ -183,12 +183,13 @@ func (m *Coordinator) Status(ctx context.Context) setupDelivery.RuntimeStatus {
 	}
 
 	status := setupDelivery.RuntimeStatus{
-		Configured: r != nil,
-		ErrorCode:  code,
-		Advice:     setupDelivery.Advice(code),
-		Channels:   channels,
-		Targets:    []string{},
-		APIURLs:    []string{m.apiOrigin(m.base.LANServerIP)},
+		Configured:               r != nil,
+		PublicBroadcastSupported: r != nil,
+		ErrorCode:                code,
+		Advice:                   setupDelivery.Advice(code),
+		Channels:                 channels,
+		Targets:                  []string{},
+		APIURLs:                  []string{m.apiOrigin(m.base.LANServerIP)},
 	}
 	for target := range m.base.Destinations {
 		status.Targets = append(status.Targets, target)

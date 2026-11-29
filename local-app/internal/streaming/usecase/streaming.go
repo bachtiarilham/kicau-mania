@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -79,22 +80,35 @@ func (u *RestreamUseCase) Start() error {
 }
 
 func (u *RestreamUseCase) StartRestream(id, target string) error {
-	u.ops.Lock()
-	defer u.ops.Unlock()
-	source, e := u.sources.HubRTSP(id)
-	if e != nil {
-		return e
-	}
 	dest, ok := u.targets[target]
 	if !ok {
 		return apperror.ErrNotFound
+	}
+	return u.startRestream(id, target, dest, strings.HasPrefix(target, "public-"))
+}
+
+func (u *RestreamUseCase) StartPublicRestream(id, target, dest string) error {
+	uri, err := url.Parse(dest)
+	if err != nil || uri.Scheme != "rtmps" || uri.Hostname() == "" || uri.User != nil ||
+		uri.Query().Get("user") == "" || uri.Query().Get("pass") == "" {
+		return apperror.ErrInvalid
+	}
+	return u.startRestream(id, target, dest, true)
+}
+
+func (u *RestreamUseCase) startRestream(id, target, dest string, public bool) error {
+	u.ops.Lock()
+	defer u.ops.Unlock()
+	source, err := u.sources.HubRTSP(id)
+	if err != nil {
+		return err
 	}
 	u.mu.Lock()
 	if u.closing {
 		u.mu.Unlock()
 		return apperror.ErrUnavailable
 	}
-	if _, ok = u.relays[target]; ok {
+	if _, ok := u.relays[target]; ok {
 		u.mu.Unlock()
 		return apperror.ErrConflict
 	}
@@ -102,7 +116,7 @@ func (u *RestreamUseCase) StartRestream(id, target string) error {
 	u.relays[target] = r
 	u.mu.Unlock()
 	if e := u.executor.Launch(target, func(ctx context.Context) (media.Process, error) {
-		return u.restreamer.Restream(ctx, source, dest, strings.HasPrefix(target, "public-"))
+		return u.restreamer.Restream(ctx, source, dest, public)
 	}, func(running bool) {
 		u.observe(r, running)
 	}); e != nil {

@@ -8,10 +8,11 @@ type Restream struct {
 }
 
 type StartRequest struct {
-	ID          string       `json:"id" binding:"required"`
-	Channels    []string     `json:"channels" binding:"required,min=1,max=24"`
-	Restreams   []Restream   `json:"restreams"`
-	Competition *Competition `json:"competition,omitempty"`
+	PublicBroadcast bool         `json:"public_broadcast,omitempty"`
+	ID              string       `json:"id" binding:"required"`
+	Channels        []string     `json:"channels" binding:"required,min=1,max=24"`
+	Restreams       []Restream   `json:"restreams"`
+	Competition     *Competition `json:"competition,omitempty"`
 }
 
 type Competition struct {
@@ -38,7 +39,8 @@ type Channel struct {
 }
 
 type Session struct {
-	StopReason string `json:"stop_reason,omitempty"`
+	PublicBroadcastState string `json:"public_broadcast_state,omitempty"`
+	StopReason           string `json:"stop_reason,omitempty"`
 	StartRequest
 	State           string    `json:"state"`
 	StartedAt       time.Time `json:"started_at"`
