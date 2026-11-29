@@ -23,7 +23,7 @@ ADMIN global bootstrap dapat membuat arena dan mengelola master bersama, tetapi 
 
 ## Master
 
-GET/POST collection, GET/PATCH/PUT/DELETE `/{id}` untuk `/users`, `/birds`, `/bird-species`, `/arenas`; serta `/arenas/{arena}/events`, `/categories`, `/gantangan`, `/criteria`, `/rounds`. PATCH dianjurkan untuk perubahan parsial. DELETE users/birds adalah soft delete dan memerlukan query `expected_version`; mutasi master users/birds memerlukan `expected_version` pada body. Burung menggunakan `owner_id`, `bird_species_id`, dan kode burung buatan sistem. Owner tidak diubah melalui PATCH biasa.
+GET/POST collection, GET/PATCH/PUT/DELETE `/{id}` untuk `/users`, `/birds`, `/bird-species`, `/arenas`; serta `/arenas/{arena}/events`, `/categories`, `/gantangan`, `/criteria`, `/rounds`. PATCH dianjurkan untuk perubahan parsial. DELETE event, ronde, dan registrasi memakai flag boolean `is_deleted`. Daftar operasional menyembunyikan data yang dihapus beserta turunan event atau ronde yang dihapus. Relasi dan riwayat tetap tersimpan. DELETE users/birds adalah soft delete dan memerlukan query `expected_version`; mutasi master users/birds memerlukan `expected_version` pada body. Burung menggunakan `owner_id`, `bird_species_id`, dan kode burung buatan sistem. Owner tidak diubah melalui PATCH biasa.
 
 | Resource | Field mutasi |
 |---|---|
@@ -45,7 +45,7 @@ Nama/telepon peserta wajib saat akun dibuat. Akun disimpan dahulu sebelum tiket.
 
 ## Tiket dan pembayaran
 
-GET/POST `/registrations`; GET/PUT `/registrations/{id}`; query `arena_id` untuk baca/aksi. Body tiket: user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee sebagai desimal, payment_method CASH/TRANSFER. Satu tiket untuk satu burung/ronde/gantangan; duplikat menghasilkan 409. Burung harus sesuai spesies ronde; akun/pemilik aktif dan belum dihapus; gantangan/event/kategori harus sesuai arena.
+GET/POST `/registrations`; GET/PUT/DELETE `/registrations/{id}`; query `arena_id` untuk baca/aksi. Body tiket: user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee sebagai desimal, payment_method CASH/TRANSFER. Satu tiket untuk satu burung/ronde/gantangan; duplikat menghasilkan 409. Burung harus sesuai spesies ronde; akun/pemilik aktif dan belum dihapus; gantangan/event/kategori harus sesuai arena.
 
 Edit hanya ketika tiket PENDING_PAYMENT, belum VERIFIED, dan ronde asal/tujuan PREPARED dalam arena sama. Pembatalan memakai POST `/{id}/cancel`, bukan DELETE. Registrasi, pembayaran, dan peserta mempunyai status terpisah.
 

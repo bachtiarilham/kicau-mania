@@ -182,6 +182,10 @@ func (u *CompetitionUsecase) RoundAction(ctx context.Context, arenaID, id, actio
 
 // ---------------- Registrations ----------------
 
+func (u *CompetitionUsecase) DeleteRegistration(ctx context.Context, arenaID, id string) error {
+	return u.regs.Delete(ctx, arenaID, id)
+}
+
 func (u *CompetitionUsecase) GetRegistration(ctx context.Context, arenaID, id string) (*model.RegistrationView, error) {
 	return u.regs.GetByID(ctx, arenaID, id)
 }

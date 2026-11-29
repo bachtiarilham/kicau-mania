@@ -13,6 +13,7 @@ import (
 
 	"kicau.cloud/control/internal/apperror"
 	"kicau.cloud/control/internal/competition/model"
+	core "kicau.cloud/control/internal/core/model"
 	"kicau.cloud/control/internal/delivery/rest/request"
 	"kicau.cloud/control/internal/delivery/rest/response"
 )
@@ -32,6 +33,7 @@ type CompetitionBusiness interface {
 	DeleteRound(ctx context.Context, arenaID, id string) error
 	RoundAction(ctx context.Context, arenaID, id, action, expectedStatus string) (*model.RoundView, error)
 
+	DeleteRegistration(ctx context.Context, arenaID, id string) error
 	GetRegistration(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
 	ListRegistrations(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error)
 	CreateRegistration(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error)
@@ -61,6 +63,24 @@ func result(c *gin.Context, data any, err error) {
 		return
 	}
 	response.Success(c, "success", data)
+}
+
+func (h *Handler) delete(c *gin.Context, arenaID string, remove func(context.Context, string, string) error) {
+	id := c.Param("id")
+	if !core.NumericID(arenaID) || !core.NumericID(id) {
+		result(c, nil, apperror.ErrInvalid)
+		return
+	}
+	ctx := c.Request.Context()
+	if h.ACL == nil {
+		result(c, nil, apperror.ErrForbidden)
+		return
+	}
+	if err := h.ACL.Require(ctx, request.Actor(c), arenaID, "ADMIN", "OPERATOR"); err != nil {
+		result(c, nil, err)
+		return
+	}
+	result(c, nil, remove(ctx, arenaID, id))
 }
 
 func (h *Handler) Routes(g *gin.RouterGroup) {
@@ -108,8 +128,7 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 	}
 
 	g.DELETE("/arenas/:arena/events/:id", func(c *gin.Context) {
-		err := h.Comp.DeleteEvent(c.Request.Context(), c.Param("arena"), c.Param("id"))
-		result(c, nil, err)
+		h.delete(c, c.Param("arena"), h.Comp.DeleteEvent)
 	})
 
 	g.POST("/arenas/:arena/events/:id/rounds/batch", func(c *gin.Context) {
@@ -174,8 +193,7 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 	}
 
 	g.DELETE("/arenas/:arena/rounds/:id", func(c *gin.Context) {
-		err := h.Comp.DeleteRound(c.Request.Context(), c.Param("arena"), c.Param("id"))
-		result(c, nil, err)
+		h.delete(c, c.Param("arena"), h.Comp.DeleteRound)
 	})
 
 	base := "/arenas/:arena/rounds/:id"
@@ -259,6 +277,10 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 	g.GET("/registrations/:id", func(c *gin.Context) {
 		v, err := h.Comp.GetRegistration(c.Request.Context(), c.Query("arena_id"), c.Param("id"))
 		result(c, v, err)
+	})
+
+	g.DELETE("/registrations/:id", func(c *gin.Context) {
+		h.delete(c, c.Query("arena_id"), h.Comp.DeleteRegistration)
 	})
 
 	g.POST("/registrations", func(c *gin.Context) {

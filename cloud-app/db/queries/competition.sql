@@ -29,7 +29,7 @@ UPDATE competition.events SET owner_id=CASE WHEN $3::jsonb ? 'owner_id' THEN ($3
 
 -- name: EventDelete
 -- params: arena_id bigint, id bigint
-DELETE FROM competition.events WHERE arena_id=$1::text::bigint AND id=$2::text::bigint RETURNING jsonb_build_object('id',id);
+UPDATE competition.events SET is_deleted=true,updated_at=CURRENT_TIMESTAMP WHERE arena_id=$1::text::bigint AND id=$2::text::bigint AND NOT is_deleted RETURNING jsonb_build_object('id',id);
 
 -- name: CategoryList
 -- params: arena_id bigint, cursor bigint nullable, limit int
@@ -87,7 +87,7 @@ UPDATE competition.rounds SET event_id=CASE WHEN $3::jsonb ? 'event_id' THEN ($3
 
 -- name: RoundDelete
 -- params: arena_id bigint, id bigint
-DELETE FROM competition.rounds WHERE arena_id=$1::text::bigint AND id=$2::text::bigint RETURNING jsonb_build_object('id',id);
+UPDATE competition.rounds SET is_deleted=true,updated_at=CURRENT_TIMESTAMP WHERE arena_id=$1::text::bigint AND id=$2::text::bigint AND NOT is_deleted RETURNING jsonb_build_object('id',id);
 
 -- name: ArenaLock
 -- params: arena_id bigint
@@ -119,7 +119,7 @@ SELECT jsonb_build_object('id',id,'arena_id',arena_id,'round_id',round_id,'bird_
 
 -- name: RegistrationCreate
 -- params: registrant_id bigint, arena_id bigint, round_id bigint, bird_id bigint, gantangan_id bigint nullable, entry_fee numeric, payment_method text nullable, registration_number text nullable, registration_date date nullable, participant_name text nullable, participant_phone text nullable, owner_name text nullable, owner_phone text nullable
-INSERT INTO competition.registrations(user_id,arena_id,round_id,bird_id,gantangan_id,entry_fee,payment_method,registration_number,registration_date,participant_name,participant_phone,owner_name,owner_phone) SELECT u.id,$2::text::bigint,r.id,b.id,NULLIF($5::text,'')::bigint,$6::numeric,NULLIF($7,''),$8,coalesce($9::date,CURRENT_DATE),$10,$11,$12,$13 FROM iam.users u CROSS JOIN asset.birds b JOIN competition.rounds r ON r.bird_species_id=b.bird_species_id WHERE u.id=$1::text::bigint AND u.deleted_at IS NULL AND u.is_active AND b.id=$4::text::bigint AND b.deleted_at IS NULL AND r.id=$3::text::bigint AND r.arena_id=$2::text::bigint RETURNING jsonb_build_object('id',id);
+INSERT INTO competition.registrations(user_id,arena_id,round_id,bird_id,gantangan_id,entry_fee,payment_method,registration_number,registration_date,participant_name,participant_phone,owner_name,owner_phone) SELECT u.id,$2::text::bigint,r.id,b.id,NULLIF($5::text,'')::bigint,$6::numeric,NULLIF($7,''),$8,coalesce($9::date,CURRENT_DATE),$10,$11,$12,$13 FROM iam.users u CROSS JOIN asset.birds b JOIN cloud_read.v_rounds r ON r.bird_species_id=b.bird_species_id WHERE u.id=$1::text::bigint AND u.deleted_at IS NULL AND u.is_active AND b.id=$4::text::bigint AND b.deleted_at IS NULL AND r.id=$3::text::bigint AND r.arena_id=$2::text::bigint RETURNING jsonb_build_object('id',id);
 
 -- name: RegistrationSetProof
 -- params: arena_id bigint, registration_id bigint, image_bytes bytea, image_mime text

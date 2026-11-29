@@ -23,11 +23,11 @@ DELETE FROM judging.score_criteria WHERE arena_id=$1::text::bigint AND id=$2::te
 
 -- name: RoundJudgeAssign
 -- params: arena_id bigint, round_id bigint, judge_user_id bigint
-INSERT INTO judging.round_judges(round_id,judge_user_id) SELECT r.id,u.id FROM competition.rounds r CROSS JOIN iam.users u WHERE r.id=$2::text::bigint AND r.arena_id=$1::text::bigint AND u.id=$3::text::bigint AND u.deleted_at IS NULL AND u.is_active ON CONFLICT(round_id,judge_user_id) DO NOTHING RETURNING jsonb_build_object('id',id);
+INSERT INTO judging.round_judges(round_id,judge_user_id) SELECT r.id,u.id FROM cloud_read.v_rounds r CROSS JOIN iam.users u WHERE r.id=$2::text::bigint AND r.arena_id=$1::text::bigint AND u.id=$3::text::bigint AND u.deleted_at IS NULL AND u.is_active ON CONFLICT(round_id,judge_user_id) DO NOTHING RETURNING jsonb_build_object('id',id);
 
 -- name: RoundJudgeRemove
 -- params: arena_id bigint, round_id bigint, judge_user_id bigint
-DELETE FROM judging.round_judges j USING competition.rounds r WHERE j.round_id=r.id AND r.arena_id=$1::text::bigint AND r.id=$2::text::bigint AND j.judge_user_id=$3::text::bigint RETURNING jsonb_build_object('id',j.id);
+DELETE FROM judging.round_judges j USING cloud_read.v_rounds r WHERE j.round_id=r.id AND r.arena_id=$1::text::bigint AND r.id=$2::text::bigint AND j.judge_user_id=$3::text::bigint RETURNING jsonb_build_object('id',j.id);
 
 -- name: RoundJudgeList
 -- params: arena_id bigint, round_id bigint
@@ -43,7 +43,7 @@ SELECT to_jsonb(v) FROM cloud_read.v_round_scores v WHERE arena_id=$1::text::big
 
 -- name: ScoreUpsert
 -- params: arena_id bigint, round_id bigint, registration_id bigint, judge_user_id bigint, criterion_id bigint, score numeric
-INSERT INTO judging.round_scores(arena_id,round_id,registration_id,user_id,criteria_id,score_value) SELECT r.arena_id,r.id,t.id,u.id,$5::text::bigint,$6::numeric FROM competition.rounds r JOIN competition.registrations t ON t.round_id=r.id CROSS JOIN iam.users u WHERE r.arena_id=$1::text::bigint AND r.id=$2::text::bigint AND t.id=$3::text::bigint AND u.id=$4::text::bigint AND u.deleted_at IS NULL AND u.is_active AND r.status='JUDGING' AND t.status='CONFIRMED' AND t.payment_status='VERIFIED' AND t.participant_status='ACTIVE' ON CONFLICT(round_id,registration_id,user_id,criteria_id) DO UPDATE SET score_value=excluded.score_value,updated_at=clock_timestamp() RETURNING jsonb_build_object('id',id,'score_value',score_value);
+INSERT INTO judging.round_scores(arena_id,round_id,registration_id,user_id,criteria_id,score_value) SELECT r.arena_id,r.id,t.id,u.id,$5::text::bigint,$6::numeric FROM cloud_read.v_rounds r JOIN cloud_read.v_registrations t ON t.round_id=r.id CROSS JOIN iam.users u WHERE r.arena_id=$1::text::bigint AND r.id=$2::text::bigint AND t.id=$3::text::bigint AND u.id=$4::text::bigint AND u.deleted_at IS NULL AND u.is_active AND r.status='JUDGING' AND t.status='CONFIRMED' AND t.payment_status='VERIFIED' AND t.participant_status='ACTIVE' ON CONFLICT(round_id,registration_id,user_id,criteria_id) DO UPDATE SET score_value=excluded.score_value,updated_at=clock_timestamp() RETURNING jsonb_build_object('id',id,'score_value',score_value);
 
 -- name: RoundLiveSummary
 -- params: arena_id bigint, round_id bigint

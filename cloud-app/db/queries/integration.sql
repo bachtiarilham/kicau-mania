@@ -107,7 +107,7 @@ SELECT to_jsonb(v) FROM cloud_read.v_users v WHERE v.deleted_at IS NULL AND v.is
 
 -- name: UserHasOpenJudging
 -- params: user_id bigint, arena_id bigint nullable
-SELECT jsonb_build_object('assigned',EXISTS(SELECT FROM judging.round_judges j JOIN competition.rounds r ON r.id=j.round_id WHERE j.judge_user_id=$1::text::bigint AND r.status IN ('RUNNING','JUDGING') AND ($2::text::bigint IS NULL OR r.arena_id=$2)));
+SELECT jsonb_build_object('assigned',EXISTS(SELECT FROM judging.round_judges j JOIN cloud_read.v_rounds r ON r.id=j.round_id WHERE j.judge_user_id=$1::text::bigint AND r.status IN ('RUNNING','JUDGING') AND ($2::text::bigint IS NULL OR r.arena_id=$2)));
 
 -- name: BirdFilteredList
 -- params: owner_id bigint nullable, cursor bigint nullable, limit int, search text nullable
