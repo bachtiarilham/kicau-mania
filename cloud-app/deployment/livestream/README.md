@@ -34,7 +34,7 @@ Simpan target di konfigurasi arena, dengan ID channel dan password yang sesuai. 
 }
 ```
 
-Gunakan password acak yang aman untuk URL atau lakukan URL encoding. Restart local-app setelah mengganti konfigurasi. Pastikan feed lokal memakai H.264, AAC bila ada audio, dan keyframe sekitar dua detik. Relay local-app melakukan stream copy.
+Gunakan password acak yang aman untuk URL atau lakukan URL encoding. Restart local-app setelah mengganti konfigurasi. Feed lokal memakai HEVC. Alias `public-<id-kamera>` mengirim H.264 melalui RTMPS, memakai AAC bila ada audio, dan membuat keyframe sekitar dua detik.
 
 Kirim payload berikut ke `POST /api/v1/media/sessions` melalui akses kontrol lokal yang sudah tersedia, atau sebagai payload perintah cloud `media.session.start`. Sesuaikan ID channel sumber dengan konfigurasi local-app.
 
@@ -46,7 +46,7 @@ Kirim payload berikut ke `POST /api/v1/media/sessions` melalui akses kontrol lok
 }
 ```
 
-Mulai sesi dengan payload tersebut untuk pilot. UI desktop saat ini mengirim daftar restream kosong. Tambah kamera kedua dengan path MediaMTX, kredensial, entri katalog, alias target, dan entri restream tersendiri.
+Untuk pilot lewat API, mulai sesi dengan payload tersebut. Desktop mengisi `restreams` untuk kamera yang memiliki alias `public-<id-kamera>` saat opsi **Siaran publik** aktif. Tambah kamera kedua dengan path MediaMTX, kredensial, entri katalog, dan alias target tersendiri.
 
 ## Verifikasi dan rollback
 

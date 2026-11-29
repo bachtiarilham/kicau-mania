@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"strings"
 	"sync"
 
 	"kicau.local/edge/internal/apperror"
@@ -14,7 +15,7 @@ type ChannelRepository interface {
 }
 
 type Restreamer interface {
-	Restream(context.Context, string, string) (media.Process, error)
+	Restream(ctx context.Context, source, target string, public bool) (media.Process, error)
 }
 
 type relay struct {
@@ -101,7 +102,7 @@ func (u *RestreamUseCase) StartRestream(id, target string) error {
 	u.relays[target] = r
 	u.mu.Unlock()
 	if e := u.executor.Launch(target, func(ctx context.Context) (media.Process, error) {
-		return u.restreamer.Restream(ctx, source, dest)
+		return u.restreamer.Restream(ctx, source, dest, strings.HasPrefix(target, "public-"))
 	}, func(running bool) {
 		u.observe(r, running)
 	}); e != nil {

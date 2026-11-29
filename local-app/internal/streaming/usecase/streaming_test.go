@@ -24,7 +24,7 @@ func (p *fakeProcess) Stop()                 { p.once.Do(func() { close(p.done) 
 
 type restreamer struct{ started chan string }
 
-func (f restreamer) Restream(ctx context.Context, source, _ string) (media.Process, error) {
+func (f restreamer) Restream(ctx context.Context, source, _ string, _ bool) (media.Process, error) {
 	p := &fakeProcess{done: make(chan struct{})}
 	f.started <- source
 	go func() {

@@ -13,7 +13,7 @@ Windows, FFmpeg/ffprobe, MediaMTX 1.15.3 dan NVR nyata dibutuhkan. Dari folder l
 
 API http://127.0.0.1:8090; relay rtsp://127.0.0.1:8554/{channel}. Konfigurasi awal boleh kosong. Desktop atau [setup API](docs/setup-api.md) memilih interface dan menguji/menyimpan channel. Probe, startup/restore dan reconnect menolak video non-HEVC. DPAPI memerlukan akun Windows penyimpan credential.
 
-Mode LAN memakai nonce localhost. Mode cloud tetap menyediakan command, heartbeat dan metadata. Pairing/mapping/upload desktop memakai credential media terpisah. DNS/HTTPS dan restream terkonfigurasi tetap tersedia; kontainer transport restream mengikuti target, sedangkan file rekaman selalu MKV.
+Mode LAN memakai nonce localhost. Mode cloud tetap menyediakan command, heartbeat dan metadata. Pairing/mapping/upload desktop memakai credential media terpisah. DNS/HTTPS dan restream terkonfigurasi tetap tersedia. Alias `public-<id-kamera>` memakai RTMPS dengan H.264/AAC dan verifikasi TLS. Relay lain memakai codec sumber. File rekaman selalu MKV.
 
 Stop sesi dan tunggu finalisasi sampai READY. Recording menggunakan stream copy; decode PCM hanya untuk metrik. PTS kosong dapat diisi dari DTS tanpa mengubah encoded payload. Audio yang tidak dapat disimpan menghasilkan error. File/manifest non-MKV ditolak. Upload selalu container mkv dan object key .mkv. File lokal tidak dihapus setelah upload; tanpa mapping, upload menunggu.
 

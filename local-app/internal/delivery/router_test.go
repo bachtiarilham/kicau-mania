@@ -65,7 +65,7 @@ func (f *fakeMedia) start(ctx context.Context, kind, source string) media.Proces
 	}()
 	return p
 }
-func (f *fakeMedia) Restream(ctx context.Context, source, _ string) (media.Process, error) {
+func (f *fakeMedia) Restream(ctx context.Context, source, _ string, _ bool) (media.Process, error) {
 	return f.start(ctx, "streaming", source), nil
 }
 func (f *fakeMedia) RunMedia(ctx context.Context, source, file string, ready func(), write func([]byte)) error {
