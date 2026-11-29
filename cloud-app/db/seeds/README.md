@@ -78,3 +78,13 @@ Ikuti [panduan Insomnia](../../docs/insomnia/README.md). Folder `00 Mock` menyed
 Nilai contoh memakai string desimal sesuai API terkini. Ronde A1 menjadi CLOSED setelah skenario; A2 dan B1 tetap PREPARED. Tidak ada bracket/pemenang otomatis pada kontrak API ini. Request registrasi akun, verifikasi email/reset lengkap memerlukan SMTP pengujian; login Google memerlukan konfigurasi Google asli.
 
 Verifikasi dilakukan pada database sementara: seed berulang, preservasi perubahan master/password/fase, login delapan akun, dan seluruh 39 langkah HTTP. Suite tes Go tidak dijalankan. Import langsung melalui UI Insomnia belum diverifikasi.
+
+## Superadmin lokal untuk desktop
+
+Untuk database pengembangan lokal yang sudah menjalankan migrasi 016, terapkan
+`local_superadmin.sql` dengan opsi `psql -X -1 -v ON_ERROR_STOP=1 -f db/seeds/local_superadmin.sql`.
+Fixture terpisah ini menyiapkan akun `superadmin@mock.kicau.test` dengan role global
+`SUPERADMIN` dan password fixture yang sama dengan akun mock lain.
+
+Pada desktop, simpan alamat API cloud lokal melalui **Server → Ubah**, lalu
+klik **Auto: Superadmin** dan **Masuk ke Sistem**.
