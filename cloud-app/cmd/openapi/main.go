@@ -39,7 +39,7 @@ func main() {
 			v := object{"name": p[1], "in": "path", "required": true, "type": "string"}
 			if p[1] == "role" {
 				v["enum"] = []string{"ADMIN", "OPERATOR", "JURI"}
-			} else {
+			} else if route.Path != "/api/v1/engine/media/livestreams/:session" {
 				v["format"] = "uuid"
 			}
 			params = append(params, v)
@@ -170,6 +170,11 @@ func main() {
 	defs["MediaMapping"] = object{"type": "object", "required": []string{"channel_id", "registration_id", "gantangan_id"}, "properties": object{"channel_id": object{"type": "string"}, "registration_id": object{"type": "string", "format": "uuid"}, "gantangan_id": object{"type": "string", "format": "uuid"}}}
 	defs["MediaIngestion"] = object{"type": "object", "required": []string{"engine_id", "session_id", "round_id", "mappings"}, "properties": object{"engine_id": object{"type": "string", "format": "uuid"}, "session_id": object{"type": "string"}, "round_id": object{"type": "string", "format": "uuid"}, "mappings": object{"type": "array", "minItems": 1, "maxItems": 24, "items": object{"$ref": "#/definitions/MediaMapping"}}}}
 	defs["MediaUpload"] = object{"type": "object", "required": []string{"session_id", "channel_id", "recording_id", "size_bytes", "sha256", "started_at", "ended_at"}, "properties": object{"container": object{"type": "string", "enum": []string{"mkv", "mp4"}, "default": "mp4", "description": "New desktop recordings use mkv; mp4 retained for existing recordings."}, "session_id": object{"type": "string"}, "channel_id": object{"type": "string"}, "recording_id": object{"type": "string"}, "size_bytes": object{"type": "integer", "format": "int64", "minimum": 1, "maximum": 167772160000}, "sha256": object{"type": "string", "pattern": "^[a-f0-9]{64}$"}, "started_at": object{"type": "string", "format": "date-time"}, "ended_at": object{"type": "string", "format": "date-time"}}}
+	defs["LiveRequest"] = object{"type": "object", "required": []string{"session_id", "channels", "duration_seconds"}, "properties": object{
+		"session_id":       object{"type": "string", "maxLength": 64},
+		"channels":         object{"type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true, "items": object{"type": "string"}},
+		"duration_seconds": object{"type": "integer", "minimum": 60, "maximum": 86400},
+	}}
 	defs["MediaPart"] = object{"type": "object", "required": []string{"number", "sha256"}, "properties": object{"number": object{"type": "integer", "minimum": 1, "maximum": 10000}, "sha256": object{"type": "string", "description": "Base64 SHA-256 of this part; signed and verified by object storage."}}}
 	spec := object{"swagger": "2.0", "info": object{"title": "Kicau Mania Cloud API", "version": "011", "description": "Active schema-011 routes. Opaque access tokens: 15 minutes; rotating refresh cookie: maximum 30 days. ADMIN/OPERATOR arena assignments, JURI round roster, PESERTA own reads. No self registration, Google/SMTP, legacy resources ; desktop media uses scoped engine credentials and private object storage. Master writes require expected_version; history is append-only. CRUD and workflow actions commit before success. Lists use {items,next_cursor,has_more}."}, "basePath": "/", "paths": paths, "definitions": defs, "securityDefinitions": object{"EngineAuth": object{"type": "apiKey", "in": "header", "name": "Authorization", "description": "Bearer <paired media-engine credential>; never a user access token."}, "BearerAuth": object{"type": "apiKey", "in": "header", "name": "Authorization", "description": "Bearer <opaque access token>"}}}
 	b, e := json.MarshalIndent(spec, "", "  ")
@@ -185,6 +190,9 @@ func main() {
 	}
 }
 func bodyName(path string) string {
+	if path == "/api/v1/engine/media/livestreams" {
+		return "LiveRequest"
+	}
 	if path == "/api/v1/arenas/:arena/events/:id/rounds/batch" {
 		return "RoundBatch"
 	}

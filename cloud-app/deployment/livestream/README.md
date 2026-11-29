@@ -1,5 +1,21 @@
 # Livestream publik di VPS dev
 
+## Mode multi-arena
+
+1. Deploy cloud-app beserta migrasi 017. Tambahkan `LIVESTREAM_INGEST_URL=rtmps://ingest-dev.megaallstararena.com:1936` dan `LIVESTREAM_INTERNAL_KEY` acak minimal 32 karakter ke konfigurasi environment cloud-app. Deploy ulang atau recreate service cloud-app agar environment dimuat.
+2. Isi `livestream.env` dengan `LIVESTREAM_INTERNAL_KEY` yang sama. Simpan file ini di direktori stack livestream. Pertahankan konfigurasi dan file data pilot lama untuk rollback. Jalankan setelah sesi pilot lama berhenti.
+
+   ```bash
+   docker compose -f compose.yml -f compose.multiarena.yml config --quiet
+   docker compose -f compose.yml -f compose.multiarena.yml up -d --build --force-recreate
+   curl -fsS https://dev.megaallstararena.com/api/v1/public/livestreams
+   ```
+
+3. Pasang Local App dan desktop yang baru pada dua PC arena. Pair masing-masing PC ke arena cloud yang benar, lalu mulai sesi dengan **Siaran publik** dicentang. Kamera yang disertakan sesi muncul setelah MediaMTX menerima video. Tidak perlu menambah entri arena atau akun publisher di VPS.
+4. Deploy frontend dan verifikasi pemilih arena, perpindahan kamera, status offline setelah stop, dan pemutusan publisher setelah pairing dicabut. Untuk rollback, pulihkan frontend pilot dan jalankan `docker compose -f compose.yml up -d --force-recreate`. Volume snapshot tetap tersedia.
+
+## Mode pilot dengan katalog statis
+
 MediaMTX menerima RTMPS dari arena di port TCP 1936. Nginx menyajikan HLS melalui HTTPS. Sidecar Go membaca status MediaMTX dan menjalankan FFmpeg untuk mengambil snapshot. Service ini memiliki deployment terpisah dari cloud-app dan SvelteKit.
 
 ## Siapkan gateway dan ingest

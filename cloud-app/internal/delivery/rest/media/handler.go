@@ -32,7 +32,10 @@ type Business interface {
 	BroadcastRoundWhatsApp(context.Context, string, string, string, string) ([]model.WhatsAppDeliveryResult, error)
 	PublicWatch(context.Context, string) (*model.PublicVideoWatch, error)
 }
-type Handler struct{ UC Business }
+type Handler struct {
+	UC      Business
+	LiveKey string
+}
 
 func send(c *gin.Context, v any, e error) {
 	if e != nil {
@@ -116,6 +119,7 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 		c.Set("media_engine", r)
 		c.Next()
 	})
+	h.liveEngineRoutes(engine)
 	createUpload := func(c *gin.Context) {
 		var b model.Upload
 		if !request.Bind(c, &b) {

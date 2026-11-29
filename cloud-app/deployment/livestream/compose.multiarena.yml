@@ -1,0 +1,10 @@
+services:
+  mediamtx:
+    volumes:
+      - ./mediamtx.multiarena.yml:/mediamtx.yml:ro
+  catalog:
+    env_file: ./livestream.env
+    environment:
+      LIVESTREAM_CLOUD_URL: http://kicau_mania_app:8091
+    volumes: !override
+      - snapshots:/snapshots

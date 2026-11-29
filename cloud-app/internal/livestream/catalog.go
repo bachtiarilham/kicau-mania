@@ -17,8 +17,10 @@ import (
 )
 
 type Camera struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ArenaID   string `json:"arena_id,omitempty"`
+	ArenaName string `json:"arena_name,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
 }
 
 type Stream struct {
@@ -29,6 +31,7 @@ type Stream struct {
 }
 
 type Catalog struct {
+	cloud       *Cloud
 	cameras     []Camera
 	byID        map[string]Camera
 	apiURL      string
@@ -37,14 +40,17 @@ type Catalog struct {
 	client      *http.Client
 	mu          sync.RWMutex
 	ready       map[string]bool
+	unavailable bool
 }
 
 var cameraID = regexp.MustCompile("^[a-z0-9][a-z0-9_-]{0,63}$")
 
+var managedPath = regexp.MustCompile("^a-[0-9]{1,19}-e-[0-9]{1,19}-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
+
 func New(cameras []Camera, apiURL, hlsURL, snapshotDir string) (*Catalog, error) {
 	catalog := &Catalog{
 		cameras: cameras, byID: make(map[string]Camera), apiURL: apiURL,
-		hlsURL: hlsURL, snapshotDir: snapshotDir, client: &http.Client{Timeout: 4 * time.Second},
+		hlsURL: hlsURL, snapshotDir: snapshotDir, client: &http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 	for _, camera := range cameras {
 		if !cameraID.MatchString(camera.ID) || strings.TrimSpace(camera.Name) == "" || catalog.byID[camera.ID].ID != "" {
@@ -58,42 +64,74 @@ func New(cameras []Camera, apiURL, hlsURL, snapshotDir string) (*Catalog, error)
 	return catalog, nil
 }
 
+func (c *Catalog) UseCloud(cloud Cloud) { c.cloud = &cloud; c.unavailable = true }
+
 func (c *Catalog) Run(ctx context.Context) {
 	var workers sync.WaitGroup
 	defer workers.Wait()
-	for _, camera := range c.cameras {
-		workers.Go(func() {
-			timer := time.NewTimer(0)
-			defer timer.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-timer.C:
-					delay := 5 * time.Second
-					if c.isLive(camera.ID) {
-						next := time.Now().Add(30 * time.Second)
-						if err := c.capture(ctx, camera.ID); err != nil && ctx.Err() == nil {
-							log.Printf("snapshot %s: %v", camera.ID, err)
-						}
-						delay = time.Until(next)
-					}
-					timer.Reset(delay)
-				}
-			}
-		})
-	}
-
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
+	captureSlots := make(chan struct{}, 4)
+	next := map[string]time.Time{}
 	for {
-		ready, err := c.readReady(ctx)
+		var ready map[string]bool
+		var err error
+		cameras := c.cameras
+		if c.cloud != nil {
+			cameras, ready, err = c.cloudStatus(ctx)
+		} else {
+			ready, err = c.readReady(ctx)
+		}
 		if err != nil && ctx.Err() == nil {
-			log.Printf("MediaMTX status: %v", err)
+			log.Printf("livestream status: %v", err)
+		}
+		visible := cameras
+		if c.cloud != nil {
+			liveArenas := map[string]bool{}
+			for _, camera := range cameras {
+				if ready[camera.ID] {
+					liveArenas[camera.ArenaID] = true
+				}
+			}
+			visible = make([]Camera, 0, len(cameras))
+			for _, camera := range cameras {
+				if liveArenas[camera.ArenaID] {
+					visible = append(visible, camera)
+				}
+			}
 		}
 		c.mu.Lock()
+		c.cameras = visible
+		clear(c.byID)
+		for _, camera := range visible {
+			c.byID[camera.ID] = camera
+		}
 		c.ready = ready
+		c.unavailable = c.cloud != nil && err != nil
 		c.mu.Unlock()
+		now := time.Now()
+		for id := range next {
+			if !ready[id] {
+				delete(next, id)
+			}
+		}
+		for _, camera := range visible {
+			id := camera.ID
+			if !ready[id] || now.Before(next[id]) {
+				continue
+			}
+			select {
+			case captureSlots <- struct{}{}:
+				next[id] = now.Add(30 * time.Second)
+				workers.Go(func() {
+					defer func() { <-captureSlots }()
+					if err := c.capture(ctx, id); err != nil && ctx.Err() == nil {
+						log.Printf("snapshot %s: %v", id, err)
+					}
+				})
+			default:
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -132,12 +170,6 @@ func (c *Catalog) readReady(ctx context.Context) (map[string]bool, error) {
 	return ready, nil
 }
 
-func (c *Catalog) isLive(id string) bool {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.ready[id]
-}
-
 func (c *Catalog) snapshotPath(id string) string {
 	return filepath.Join(c.snapshotDir, id+".jpg")
 }
@@ -168,9 +200,12 @@ func (c *Catalog) capture(ctx context.Context, id string) error {
 	return os.Rename(temp.Name(), c.snapshotPath(id))
 }
 
-func (c *Catalog) Streams() []Stream {
+func (c *Catalog) Streams() ([]Stream, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	if c.unavailable {
+		return nil, fmt.Errorf("livestream catalog unavailable")
+	}
 	streams := make([]Stream, 0, len(c.cameras))
 	for _, camera := range c.cameras {
 		stream := Stream{Camera: camera, IsLive: c.ready[camera.ID]}
@@ -182,10 +217,12 @@ func (c *Catalog) Streams() []Stream {
 		}
 		streams = append(streams, stream)
 	}
-	return streams
+	return streams, nil
 }
 
 func (c *Catalog) OpenSnapshot(id string) (*os.File, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if _, ok := c.byID[id]; !ok {
 		return nil, os.ErrNotExist
 	}

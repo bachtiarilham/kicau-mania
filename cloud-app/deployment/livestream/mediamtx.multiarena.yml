@@ -1,0 +1,23 @@
+logLevel: warn
+api: true
+rtsp: false
+rtmp: true
+rtmpEncryption: strict
+rtmpsAddress: :1936
+rtmpServerCert: /certs/live/ingest/fullchain.pem
+rtmpServerKey: /certs/live/ingest/privkey.pem
+hls: true
+hlsVariant: fmp4
+hlsAlwaysRemux: true
+webrtc: false
+srt: false
+moq: false
+
+authMethod: http
+authHTTPAddress: http://kicau_livestream_catalog:8092/internal/authorize
+authHTTPExclude:
+  - action: api
+
+paths:
+  "~^a-[0-9]{1,19}-e-[0-9]{1,19}-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$":
+    overridePublisher: false

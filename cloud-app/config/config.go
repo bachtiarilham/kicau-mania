@@ -15,6 +15,7 @@ import (
 )
 
 type Config struct {
+	LiveIngestURL, LiveInternalKey                                           string
 	MediaS3Endpoint, MediaS3Region, MediaS3Bucket, MediaS3Key, MediaS3Secret string
 	WhatsAppEndpoint, WhatsAppAPIKey                                         string
 	HTTPAddress                                                              string
@@ -41,6 +42,16 @@ func Load(path string) (Config, error) {
 	c.MediaS3Secret = env("MEDIA_S3_SECRET_KEY", "")
 	c.WhatsAppEndpoint = env("WHATSAPP_ENDPOINT", "")
 	c.WhatsAppAPIKey = env("WHATSAPP_API_KEY", "")
+	c.LiveIngestURL = env("LIVESTREAM_INGEST_URL", "")
+	c.LiveInternalKey = env("LIVESTREAM_INTERNAL_KEY", "")
+	if c.LiveIngestURL != "" || c.LiveInternalKey != "" {
+		ingest, err := url.Parse(c.LiveIngestURL)
+		if err != nil || ingest.Scheme != "rtmps" || ingest.Hostname() == "" || ingest.User != nil ||
+			(ingest.Path != "" && ingest.Path != "/") || ingest.ForceQuery || ingest.RawQuery != "" || ingest.Fragment != "" ||
+			len(c.LiveInternalKey) < 32 {
+			return c, fmt.Errorf("livestream requires an RTMPS origin and LIVESTREAM_INTERNAL_KEY of at least 32 characters")
+		}
+	}
 	if c.MediaS3Bucket != "" && (c.MediaS3Key == "" || c.MediaS3Secret == "") {
 		return c, fmt.Errorf("MEDIA_S3_ACCESS_KEY and MEDIA_S3_SECRET_KEY are required with MEDIA_S3_BUCKET")
 	}
