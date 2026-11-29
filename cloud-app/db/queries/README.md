@@ -1,8 +1,8 @@
-# Query bisnis cloud-app — ERD 15 November 2026
+# Query bisnis cloud-app
 
-SQL ini mengikuti migrasi **010**, bukan model lama sebelum tiket tunggal. Setiap statement diberi `-- name:` dan komentar parameter sesuai urutan `$1`, `$2`, dst. Package `queries` meng-embed file SQL; ambil dengan `queries.Get(name)` dan bind parameter melalui pgx. Jangan menjalankan seluruh file sebagai script migrasi atau menyisipkan input ke string SQL.
+Setiap statement SQL bernama diberi `-- name:` dan parameter `$1`, `$2`, dan seterusnya. Package `queries` menyematkan file SQL. Repository mengambil statement melalui `queries.Get(name)` dan mengikat parameter melalui pgx.
 
-**Cakupan: skema database dan SQL.** Repository/UseCase/handler, Swagger/Insomnia, bootstrap akun serta layanan token aplikasi lama belum diadaptasi. Query login bukan endpoint login siap pakai. Tidak ada token/hash password tiruan untuk login, pemasangan Redis, seed pengguna atau perubahan VPS pada pekerjaan ini.
+Sejak migrasi 019, pembacaan menggunakan tabel sumber. Lihat query aktual di SQL bernama dan repository domain. Kontrak endpoint aktif ada di [API Cloud](../../docs/API.md). Peta alur berikut berasal dari dokumentasi skema 010 dan memberikan konteks penamaan query.
 
 ## Peta 13 alur
 
@@ -22,14 +22,14 @@ SQL ini mengikuti migrasi **010**, bukan model lama sebelum tiket tunggal. Setia
 | 12. Kategori penilaian | `judging.sql`: `ScoreCriterionCreate/Get/List/Update/Delete`; ini **kriteria skor**, berbeda dari kategori tiket lomba. |
 | 13. Media recording | `media.sql`: `MediaRecordingSave/Get/List/Delivery/Delete`, `MediaRecordingSourceInternal`. Metadata saja, bukan mengaktifkan ingest engine atau pengiriman WhatsApp. |
 
-Master pendukung tersedia: `BirdSpeciesCreate/Get/List/Update/Delete`, master peserta berversi, history master, role global/arena, Google provider dan sesi perangkat. `reporting.sql` menyediakan pembacaan/refresh snapshot materialized view.
+Master pendukung mencakup spesies, peserta berversi, histori master, role global/arena, dan sesi perangkat. `reporting.sql` membaca hasil agregasi dari tabel sumber.
 
 ## Aturan penggunaan bersama
 
 - Handler hanya menangani transport. UseCase memeriksa aktor, hak akses, sintaks bisnis, kelayakan, state dan koordinasi transaksi; repository hanya menjalankan statement. Query bukan pengganti otorisasi pengguna.
-- GET bisnis membaca `cloud_read.v_*`; laporan membaca materialized view. Mutasi menulis tabel sumber, mengembalikan `id`/`version`, kemudian baca view pada transaksi yang sama. Jangan mengandalkan SELECT view dalam satu statement CTE mutasi untuk membaca state baru: gunakan statement berikutnya dalam transaksi tersebut.
+- Query baca dan mutasi menggunakan tabel sumber. Saat mutasi perlu mengembalikan detail terbaru, gunakan hasil mutasi atau baca kembali pada transaksi yang sama sesuai alur repository.
 - Lookup password/provider, sesi, `FOR UPDATE`, bukti transfer, URL sumber rekaman dan URL sertifikat adalah jalur internal terbatas. Hash/URL/kontak privat tidak boleh diteruskan tanpa DTO dan otorisasi yang sesuai. Query `*Internal` bukan endpoint GET publik.
-- Daftar memakai cursor UUID nullable dan ID sebagai penentu urutan terakhir. UseCase membatasi limit 1–100 serta menerjemahkan cursor API. Parameter `NULL` berbeda dari string kosong.
+- Daftar API memakai cursor ID numerik yang dikirim sebagai string. Use case membatasi limit sesuai endpoint. Parameter `NULL` berbeda dari string kosong.
 - Patch JSON hanya menerima field yang tercantum pada statement; UseCase wajib menolak key asing dan memvalidasi tipe/null sebelum repository. `arena_id`, ID, kode burung dan versi tidak dapat dipindahkan melalui patch umum.
 - Mutasi yang tidak mengembalikan baris harus diperiksa. Ini dapat berarti ID/scope tidak cocok, versi usang, state tidak layak, atau operasi idempoten. Jangan selalu menganggapnya sukses; gunakan hasil lock/read untuk memetakan 404/409 atau no-op.
 - Untuk alur yang berbagi data, gunakan urutan lock konsisten: arena untuk konfigurasi, lalu ronde, lalu registrasi; master yang lebih dari satu dikunci dalam urutan UUID. Gunakan transaksi pendek dan klasifikasi konflik/deadlock pada UseCase.
@@ -110,11 +110,11 @@ Dalam satu transaksi, lock ronde lalu registrasi. Verifikasi aktor sebagai juri 
 
 `RoundLiveSummary` membaca rata-rata terkini. `RoundCompleteness` harus menyatakan ada peserta dan seluruh nilai wajib lengkap sebelum UseCase menutup ronde. Gunakan `RoundSetStatus` dalam transaksi yang sama dengan pemeriksaan; jangan memakai snapshot administratif untuk keputusan tersebut. ERD belum menyimpan pengesahan pemenang resmi.
 
-## Media dan materialized view
+## Media dan laporan
 
 `MediaRecordingSave` menyimpan metadata satu rekaman per tiket. `MediaRecordingDelivery` mencatat status/waktu kirim; nomor penerima ditelusuri dari akun pendaftar terkini. UseCase/worker memeriksa akses serta transisi status yang sah. Endpoint ingest engine, uploader dan pengiriman pesan tidak diaktifkan oleh query ini. `MediaRecordingDelete` hanya menghapus metadata, bukan file S3.
 
-`ReportRoundSnapshot` dan `ReportArenaDashboard` membaca snapshot yang dapat tertinggal. Refresh **setelah transaksi bisnis commit**, pada transaksi pemeliharaan tersendiri: `ReportRefreshLock` → catat waktu awal di aplikasi → `ReportRoundRefresh` atau `ReportDashboardRefresh` → `ReportMarkRefreshed` → commit. Gunakan lock 753120 untuk skor dan 753121 untuk dashboard. Pembacaan status snapshot melalui `ReportRefreshStatus`.
+`ReportRoundSnapshot` dan `ReportArenaDashboard` menghitung hasil dari tabel sumber. Nama statement dipertahankan setelah migrasi 019 menghapus materialized view dan query refresh.
 
 ## Pemeriksaan SQL
 

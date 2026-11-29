@@ -11,9 +11,9 @@ Prefix cloud `/api/v1`, envelope `{success,message,data,errors}`. Semua named SQ
 | GET `/engine/media/uploads/{id}` | Credential engine pemilik; status dan parts yang dikonfirmasi storage, termasuk recovery upload kedaluwarsa. |
 | POST `/engine/media/uploads/{id}/parts` | `{number,sha256}`; checksum part dalam Base64. Response `{url,headers}`, berlaku 15 menit. |
 | POST `/engine/media/uploads/{id}/complete` | `{}`; mengambil parts dari storage, menyelesaikan multipart, memeriksa ukuran/content-type/metadata checksum lalu commit UPLOADED. Retry setelah objek selesai tetapi SQL gagal tidak mengunggah file kembali. |
-| GET `/media/recordings` | ADMIN/OPERATOR arena atau akun peserta untuk miliknya. `arena_id` wajib; filter round_id/session_id/channel_id/cursor/limit. |
-| GET `/media/recordings/{id}` | Detail terotorisasi tanpa multipart ID atau path lokal. |
-| GET `/media/recordings/{id}/download` | Akses objek terotorisasi, URL berlaku 60 detik; tidak menyimpan signed URL permanen dalam DB. |
+| GET `/media/recordings` | Superadmin global, Admin/Operator yang berwenang, atau pemilik rekaman. `arena_id` wajib. Filter opsional `round_id`, `session_id`, `channel_id`, `cursor`, dan `limit`. |
+| GET `/media/recordings/{id}` | Akses mengikuti daftar rekaman. Detail tidak memuat multipart ID atau path lokal. |
+| GET `/media/recordings/{id}/download` | Akses mengikuti daftar rekaman. URL unduh berlaku 60 detik. |
 
 Multipart berukuran 16 MiB per part; maksimal 10.000 part. Object key dibuat cloud, bukan input path dari desktop. Storage memverifikasi SHA-256 setiap part yang ditandatangani. Hash file penuh dihitung engine dan dipersistenkan; HEAD memverifikasi ukuran serta metadata hash yang dikaitkan saat inisiasi, bukan menghitung ulang seluruh file di VPS.
 

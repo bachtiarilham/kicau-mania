@@ -1,4 +1,4 @@
-# API aktif schema 011
+# API Cloud
 
 Prefix `/api/v1`. Semua respons JSON memakai `{success,message,data,errors}`; field null opsional dapat tidak disertakan. Daftar CRUD memakai `{items,next_cursor,has_more}`, `limit` 1–100 (default 25). ID database dikirim sebagai string desimal untuk menjaga presisi BIGINT. Cursor adalah ID terakhir; history memakai `after_version`. Error 400 validasi, 401 sesi invalid, 403 hak akses, 404 tidak ditemukan, 409 konflik versi/relasi/status, 429 batas percobaan login, 503 layanan tidak tersedia. Tidak ada konversi error menjadi daftar kosong.
 
@@ -8,7 +8,9 @@ Swagger `/api/docs/` dan [JSON](generated/swagger.json) dihasilkan melalui `go r
 
 | Method/path | Perilaku |
 |---|---|
-| POST `/auth/login` | `{email,password,device_id}`; JSON access_token/expires_in/user, refresh pada cookie HttpOnly. |
+| POST `/auth/login` | `{email,password,device_id}` menghasilkan `pre_auth_token` dan `accessible_scopes`. |
+| POST `/auth/select-scope` | `{pre_auth_token,scope_id,device_id}` menghasilkan access token dan scope aktif. Refresh dikirim melalui cookie HttpOnly. |
+| POST `/auth/switch-scope` | Sesi aktif memilih `scope_id` lain yang ditugaskan ke akun. |
 | POST `/auth/refresh` | Cookie refresh + Origin frontend; pasangan token berotasi atomik. |
 | POST `/auth/logout` | Cookie refresh + Origin; cabut sesi PostgreSQL dan hapus token Redis. Tetap dapat dipanggil saat access token kedaluwarsa. |
 | GET `/auth/me` | Profil aman, role global dan `arena_roles`; tidak berisi password/hash/token. |
@@ -31,7 +33,7 @@ GET/POST collection, GET/PATCH/PUT/DELETE `/{id}` untuk `/users`, `/birds`, `/bi
 | birds | name, owner_id saat baru, bird_species_id, expected_version pada edit |
 | bird-species | name |
 | arenas | name, address, timezone, is_active |
-| events | owner_id akun EO aktif, title, description, event_date, status |
+| events | owner_id, title, description, event_date, status, location, grand_prize, pic_name, min_participants, max_participants |
 | categories | code, name |
 | gantangan | number, description, baris, kolom |
 | criteria | criteria_name; terkunci setelah ronde pertama dimulai |
@@ -63,6 +65,10 @@ GET `/judge/rounds` hanya tugas akun sendiri. GET/PUT `/arenas/{arena}/rounds/{i
 
 ## Media desktop (schema 011)
 
-Pairing/mapping memakai autentikasi pengguna arena, sedangkan `/engine/media/uploads` memakai credential engine khusus. Detail endpoint, payload, multipart, checksum dan akses file ada pada [kontrak media desktop](desktop-media-contract.md). File disimpan pada bucket privat; cloud tidak menerima body MKV/MP4 besar melalui handler JSON. Signed URL tidak disimpan permanen. Daftar/detail/download peserta dibatasi kepemilikan tiket; petugas dibatasi penugasan arena.
+Pairing dan pemetaan sesi memakai autentikasi pengguna arena. `/engine/media/uploads` memakai credential engine khusus. Aset disimpan pada bucket privat. Superadmin global dapat melihat daftar, membuka detail, dan mengunduh arsip. Admin dan Operator tetap mengikuti kewenangan API. Peserta hanya mengakses rekaman miliknya. Lihat [kontrak media desktop](desktop-media-contract.md).
 
 Migrasi 011 bersifat additif dan wajib diterapkan secara eksplisit sebelum menjalankan release baru; `/readyz` memeriksa tabel ingestion. Konfigurasi `MEDIA_S3_ENDPOINT`, `MEDIA_S3_REGION`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY` hanya di server cloud. Tanpa konfigurasi storage, CRUD lama tetap berjalan tetapi operasi upload/download media menghasilkan 503. Mode desktop tidak memerlukan endpoint command/heartbeat/WHEP cloud lama.
+
+## Siaran publik
+
+`GET /public/livestreams` menyajikan katalog arena dan kamera untuk halaman publik web. Gateway menyajikan HLS dan snapshot melalui `/live/`. Lihat [deployment livestream](../deployment/livestream/README.md).
