@@ -17,6 +17,7 @@ services:
         max-size: "10m"
         max-file: "3"
   catalog:
+    image: ${LIVESTREAM_IMAGE:-kicau-livestream:local}
     build:
       context: ../..
       dockerfile: deployment/livestream/Dockerfile

@@ -1,0 +1,156 @@
+name: Livestream CI/CD
+on:
+  pull_request:
+    paths:
+      - 'cloud-app/cmd/livestream/**'
+      - 'cloud-app/internal/livestream/**'
+      - 'cloud-app/deployment/livestream/**'
+      - 'cloud-app/go.mod'
+      - '.github/workflows/livestream.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'cloud-app/cmd/livestream/**'
+      - 'cloud-app/internal/livestream/**'
+      - 'cloud-app/deployment/livestream/**'
+      - 'cloud-app/go.mod'
+      - '.github/workflows/livestream.yml'
+permissions:
+  contents: read
+concurrency:
+  group: livestream-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; Node.js 24
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0; Node.js 24
+        with:
+          go-version-file: cloud-app/go.mod
+          cache-dependency-path: cloud-app/go.sum
+      - name: Build, vet, and test livestream
+        working-directory: cloud-app
+        run: |
+          go build ./cmd/livestream ./internal/livestream/...
+          go vet ./cmd/livestream ./internal/livestream/...
+          go test ./internal/livestream/...
+      - name: Validate workflow
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= .github/workflows/livestream.yml
+      - name: Validate shell and Compose configuration
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+          shellcheck -x -P SCRIPTDIR cloud-app/deployment/livestream/deploy.sh
+          bash -n cloud-app/deployment/livestream/deploy.sh
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          cp cloud-app/deployment/livestream/compose.yml "$work/"
+          cp cloud-app/deployment/livestream/compose.multiarena.yml "$work/"
+          cp cloud-app/deployment/livestream/mediamtx.multiarena.yml "$work/"
+          cp cloud-app/deployment/livestream/livestream.env.example "$work/livestream.env"
+          printf 'INGEST_HOST=ingest-dev.example.com\nLIVESTREAM_IMAGE=ghcr.io/bachtiarilham/kicau-mania-livestream@sha256:%064d\n' 0 > "$work/.env"
+          docker compose --project-directory "$work" -f "$work/compose.yml" -f "$work/compose.multiarena.yml" --env-file "$work/.env" config --quiet
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build livestream image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: cloud-app
+          file: cloud-app/deployment/livestream/Dockerfile
+          load: true
+          tags: kicau-livestream-check:${{ github.sha }}
+          cache-from: type=gha,scope=livestream-check
+          cache-to: type=gha,mode=max,scope=livestream-check
+  image:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; Node.js 24
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build both architectures; publish only from main
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: cloud-app
+          file: cloud-app/deployment/livestream/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ghcr.io/bachtiarilham/kicau-mania-livestream:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/bachtiarilham/kicau-mania
+          cache-from: type=gha,scope=livestream-multiarch
+          cache-to: type=gha,mode=max,scope=livestream-multiarch
+      - name: Require private package visibility
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility=$(gh api /users/bachtiarilham/packages/container/kicau-mania-livestream --jq .visibility)
+          test "$visibility" = private || { echo 'Registry package must be private'; exit 1; }
+  deploy:
+    if: github.event_name == 'push'
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: development
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; Node.js 24
+        with:
+          persist-credentials: false
+      - name: Deploy livestream stack
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for required_secret in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            [[ -n ${!required_secret:-} ]] || { echo "::error::Missing $required_secret in GitHub Environment development"; exit 1; }
+          done
+          [[ $VPS_HOST =~ ^[a-zA-Z0-9.-]+$ ]] || { echo '::error::VPS_HOST must contain only a hostname or IPv4 address'; exit 1; }
+          [[ $VPS_USER =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo '::error::VPS_USER must contain only the Linux SSH username'; exit 1; }
+          VPS_PORT=${VPS_PORT:-22}
+          [[ $VPS_PORT =~ ^[0-9]{1,5}$ ]] && (( 10#$VPS_PORT >= 1 && 10#$VPS_PORT <= 65535 )) || { echo '::error::VPS_PORT must be 1..65535'; exit 1; }
+          [[ $IMAGE_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || { echo '::error::Image job did not return a valid digest'; exit 1; }
+          keys=$(mktemp -d)
+          trap 'rm -rf -- "$keys"' EXIT
+          umask 077
+          printf '%s\n' "$VPS_SSH_KEY" | sed 's/\r$//' > "$keys/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | sed 's/\r$//' > "$keys/known_hosts"
+          if ! grep -Eq '^-----BEGIN (OPENSSH |RSA |EC )?PRIVATE KEY-----$' "$keys/key"; then
+            echo '::error::VPS_SSH_KEY must be the complete private key, including BEGIN/END lines; not a .pub key, path, fingerprint, or literal \n text'
+            exit 1
+          fi
+          if ! ssh-keygen -y -P '' -f "$keys/key" >/dev/null 2>&1; then
+            echo '::error::VPS_SSH_KEY is malformed or requires a passphrase. This workflow requires a complete, unencrypted deployment key. Key contents are not logged.'
+            exit 1
+          fi
+          opts=(-i "$keys/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keys/known_hosts" -o ConnectTimeout=10)
+          bundle="$RUNNER_TEMP/livestream-release.tgz"
+          tar -czf "$bundle" -C cloud-app/deployment/livestream compose.yml compose.multiarena.yml mediamtx.multiarena.yml deploy.sh
+          remote="/opt/apps/kicau-livestream/incoming/$GITHUB_SHA"
+          ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "mkdir -p '$remote'"
+          scp "${opts[@]}" -P "$VPS_PORT" "$bundle" "$VPS_USER@$VPS_HOST:$remote/release.tgz"
+          ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "tar -xzf '$remote/release.tgz' -C '$remote' && bash '$remote/deploy.sh' '$remote' 'ghcr.io/bachtiarilham/kicau-mania-livestream@$IMAGE_DIGEST' '$GITHUB_SHA' '/opt/apps/kicau-livestream'"
