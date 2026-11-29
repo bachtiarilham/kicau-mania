@@ -2,7 +2,7 @@
 [CmdletBinding()]param([string]$Settings='.env.lan')
 $ErrorActionPreference='Stop'
 $appRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$configBinary=Join-Path $appRoot 'bin/lan-config.exe'
+$configBinary=Join-Path $appRoot 'runtime/tools/lan-config.exe'
 $appBinary=Join-Path $appRoot 'bin/local-server.exe'
 foreach($binary in @($configBinary,$appBinary)){if(-not(Test-Path -LiteralPath $binary)){throw 'Run scripts/build-local.ps1 before starting the media engine.'}}
 function Launch([string]$Binary,[string[]]$Arguments){

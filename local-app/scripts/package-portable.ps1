@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $appRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-if (!$OutputDirectory) { $OutputDirectory = Join-Path $appRoot ("bin/portable-" + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+if (!$OutputDirectory) { $OutputDirectory = Join-Path $appRoot ("runtime/portable-" + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
 foreach ($file in @($FFmpegPath,$FFprobePath,$MediaMTXPath)) { if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing binary: $file" } }
 if (!(Test-Path -LiteralPath $FFmpegLicenseDirectory -PathType Container)) { throw 'Provide the FFmpeg build license/source-notice directory.' }

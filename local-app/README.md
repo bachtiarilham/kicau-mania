@@ -4,12 +4,14 @@ Engine desktop CCTV: setup ONVIF/RTSP, MediaMTX RTSP/TCP, metrik, sesi, MKV dan 
 
 ## Menjalankan
 
-Windows, FFmpeg/ffprobe, MediaMTX 1.15.3 dan NVR nyata dibutuhkan. Dari folder local-app:
+Windows, FFmpeg/ffprobe, MediaMTX 1.15.3, dan NVR nyata dibutuhkan. Siapkan `.env` dari `.env.example` bila belum ada. Letakkan alat media di `runtime/tools` atau isi `FFMPEG_BIN`, `FFPROBE_BIN`, dan `MEDIAMTX_BIN` dengan jalur instalasinya. Dari folder `local-app`, jalankan:
 
 ```powershell
 ./scripts/build-local.ps1
-./bin/local-server.exe -env .env.portable.example
+./bin/local-server.exe -env .env
 ```
+
+`bin/local-server.exe` adalah executable Local App. `build-local.ps1` menempatkan alat konfigurasi LAN di `runtime/tools/lan-config.exe`.
 
 API http://127.0.0.1:8090; relay rtsp://127.0.0.1:8554/{channel}. Konfigurasi awal boleh kosong. Desktop atau [setup API](docs/setup-api.md) memilih interface dan menguji/menyimpan channel. Probe, startup/restore dan reconnect menolak video non-HEVC. DPAPI memerlukan akun Windows penyimpan credential.
 

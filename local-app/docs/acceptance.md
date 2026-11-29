@@ -4,7 +4,7 @@ Unit test logika, metadata, keamanan, antrean dan lifecycle: `go test ./...`. Pe
 
 ```powershell
 cd D:/ilham/workdir/wails/kicau-mania-desktop
-./scripts/test-native.ps1 -NVRRTSPURL 'rtsp://127.0.0.1:8554/gantangan01' -FFmpeg 'D:/ilham/app/ffmpeg/bin/ffmpeg.exe' -MediaMTX 'D:/ilham/workdir/go/kicau-mania/local-app/bin/mediamtx.exe'
+./scripts/test-native.ps1 -NVRRTSPURL 'rtsp://127.0.0.1:8554/gantangan01' -FFmpeg 'D:/ilham/app/ffmpeg/bin/ffmpeg.exe' -MediaMTX 'D:/ilham/workdir/go/kicau-mania/local-app/runtime/tools/mediamtx.exe'
 ```
 
 Sumber dapat langsung dari NVR atau relay NVR aktif. Gunakan environment KICAU_TEST_NVR_RTSP_URL untuk menghindari credential dalam riwayat command. Tes hanya membaca NVR. Recording memakai port/direktori sementara; pemutusan/restart hanya pada relay pengujian. Tidak mengunggah ke cloud.
