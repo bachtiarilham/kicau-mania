@@ -1,0 +1,30 @@
+logLevel: warn
+api: true
+rtsp: false
+rtmp: true
+rtmpEncryption: strict
+rtmpsAddress: :1936
+rtmpServerCert: /certs/live/ingest/fullchain.pem
+rtmpServerKey: /certs/live/ingest/privkey.pem
+hls: true
+hlsVariant: fmp4
+hlsAlwaysRemux: true
+webrtc: false
+srt: false
+moq: false
+
+authMethod: internal
+authInternalUsers:
+  - user: publisher_gantangan01
+    pass: REPLACE_WITH_RANDOM_PASSWORD
+    permissions:
+      - action: publish
+        path: gantangan01
+  - user: any
+    permissions:
+      - action: read
+      - action: api
+
+paths:
+  gantangan01:
+    overridePublisher: false

@@ -1,0 +1,38 @@
+name: kicau-livestream
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4
+    container_name: kicau_mediamtx
+    restart: unless-stopped
+    ports:
+      - "${RTMPS_BIND_HOST:-0.0.0.0}:1936:1936/tcp"
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - ${CERT_ROOT:-/opt/infra/certs}/live/${INGEST_HOST:?Set INGEST_HOST}:/certs/live/ingest:ro
+      - ${CERT_ROOT:-/opt/infra/certs}/archive/${INGEST_HOST:?Set INGEST_HOST}:/certs/archive/${INGEST_HOST:?Set INGEST_HOST}:ro
+    networks: [web_gateway]
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  catalog:
+    build:
+      context: ../..
+      dockerfile: deployment/livestream/Dockerfile
+    container_name: kicau_livestream_catalog
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./cameras.json:/config/cameras.json:ro
+      - snapshots:/snapshots
+    networks: [web_gateway]
+    logging: *logs
+networks:
+  web_gateway:
+    name: ${GATEWAY_NETWORK:-web_gateway}
+    external: true
+volumes:
+  snapshots:

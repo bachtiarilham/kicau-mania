@@ -1,0 +1,55 @@
+# Livestream publik di VPS dev
+
+MediaMTX menerima RTMPS dari arena di port TCP 1936. Nginx menyajikan HLS melalui HTTPS. Sidecar Go membaca status MediaMTX dan menjalankan FFmpeg untuk mengambil snapshot. Service ini memiliki deployment terpisah dari cloud-app dan SvelteKit.
+
+## Siapkan gateway dan ingest
+
+1. Arahkan DNS-only `ingest-dev.megaallstararena.com` ke VPS dan buka TCP 1936. Simpan salinan konfigurasi gateway, lalu pasang perubahan `nginx.conf` dan `frontends.conf` dari repo, lalu jalankan `docker exec global_reverse_proxy nginx -t` dan reload Nginx.
+2. Terbitkan sertifikat untuk ingest dari direktori `/opt/infra`. Isi email operasional jika Certbot memintanya.
+
+   ```bash
+   docker compose --profile tools run --rm certbot-tool certonly --webroot \
+     -w /var/www/acme -d ingest-dev.megaallstararena.com
+   ```
+
+3. Tempatkan source cloud-app pada VPS. Dari `cloud-app/deployment/livestream`, salin `cameras.json.example` ke `cameras.json` dan `mediamtx.yml.example` ke `mediamtx.yml`. Pada Compose `.env`, set `INGEST_HOST=ingest-dev.megaallstararena.com`. Isi kredensial publisher acak yang berbeda untuk setiap channel. Pertahankan urutan kamera yang diinginkan pada `cameras.json`. Volume Docker `snapshots` menyimpan JPEG terakhir.
+4. Jalankan Compose dan cek katalog sebelum merilis frontend.
+
+   ```bash
+   docker compose config --quiet
+   docker compose up -d --build
+   docker compose logs --tail 50
+   curl -fsS https://dev.megaallstararena.com/api/v1/public/livestreams
+   ```
+
+Port HLS dan Control API MediaMTX hanya di jaringan Docker. Untuk sertifikat ingest yang diperbarui, restart service `mediamtx` di luar jam siaran agar memakai sertifikat baru.
+
+## Sambungkan local-app
+
+Simpan target di konfigurasi arena, dengan ID channel dan password yang sesuai. Contoh bentuk nilai `RESTREAM_TARGETS_JSON`:
+
+```json
+{
+  "public-gantangan01": "rtmps://ingest-dev.megaallstararena.com:1936/gantangan01?user=publisher_gantangan01&pass=PASSWORD"
+}
+```
+
+Gunakan password acak yang aman untuk URL atau lakukan URL encoding. Restart local-app setelah mengganti konfigurasi. Pastikan feed lokal memakai H.264, AAC bila ada audio, dan keyframe sekitar dua detik. Relay local-app melakukan stream copy.
+
+Kirim payload berikut ke `POST /api/v1/media/sessions` melalui akses kontrol lokal yang sudah tersedia, atau sebagai payload perintah cloud `media.session.start`. Sesuaikan ID channel sumber dengan konfigurasi local-app.
+
+```json
+{
+  "id": "pilot-01",
+  "channels": ["gantangan01"],
+  "restreams": [{"channel_id": "gantangan01", "target": "public-gantangan01"}]
+}
+```
+
+Mulai sesi dengan payload tersebut untuk pilot. UI desktop saat ini mengirim daftar restream kosong. Tambah kamera kedua dengan path MediaMTX, kredensial, entri katalog, alias target, dan entri restream tersendiri.
+
+## Verifikasi dan rollback
+
+- Dari jaringan seluler, cek putar otomatis tanpa suara di Safari dan Chrome. Pilih kamera kedua dan pastikan permintaan playlist serta segmen kamera lama berhenti. Kamera lain hanya memuat JPEG. Hentikan lalu mulai kembali sesi dan cek bahwa pilihan kamera tetap, foto bertahan ketika offline, dan video pulih.
+- Uji kredensial salah pada pilot. Periksa snapshot lagi setelah restart katalog. Saat uji beban, catat bandwidth keluar, CPU, RAM, serta latensi API. Sebagai patokan, 100 penonton pada 3 Mbps memakai sekitar 300 Mbps atau 135 GB per jam sebelum overhead.
+- Untuk rollback, pulihkan frontend dan konfigurasi gateway sebelumnya, jalankan tes konfigurasi dan reload Nginx, lalu jalankan `docker compose down` dari direktori livestream untuk menghentikan stack. Pertahankan volume snapshot.
