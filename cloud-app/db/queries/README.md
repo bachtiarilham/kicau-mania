@@ -13,7 +13,7 @@ Sejak migrasi 019, pembacaan menggunakan tabel sumber. Lihat query aktual di SQL
 | 3. Diskualifikasi peserta | `competition.sql`: `RegistrationLock`, `ParticipantDisqualify`, `RegistrationGet`. |
 | 4. Bikin event lomba | `competition.sql`: `EventCreate/Get/List/Update/Delete`, `EOArenaHistory`. |
 | 5. Tambah peserta ke lomba | `competition.sql`: `RegistrationCreate`, `RegistrationSetProof`, `RegistrationVerifyPayment`, `RegistrationGet`. Satu tiket = satu burung di satu ronde/gantangan. |
-| 6. CRUD burung, owner dan achievement | `asset.sql`: `BirdCreate/Get/List/Update/SoftDelete`, `BirdTransferOwner`, `BirdOwnershipHistory`, `BirdMasterHistory`, `BirdAwardCreate/Get/List/Update/Delete`. |
+| 6. CRUD burung, owner dan achievement | `asset.sql`: `BirdCreate/Get/List/Update/SoftDelete`, `BirdTransferOwner`, `BirdOwnershipHistory`, `BirdAwardCreate/Get/List/Update/Delete`. |
 | 7. Kategori lomba | `competition.sql`: `CategoryCreate/Get/List/Update/Delete`, lingkup arena. |
 | 8. CRUD gantangan | `asset.sql`: `GantanganCreate/Get/List/Update/Delete`, termasuk `baris` dan `kolom`. |
 | 9. CRUD arena | `asset.sql`: `ArenaCreate/Get/List/Update/Delete`. |
@@ -22,7 +22,7 @@ Sejak migrasi 019, pembacaan menggunakan tabel sumber. Lihat query aktual di SQL
 | 12. Kategori penilaian | `judging.sql`: `ScoreCriterionCreate/Get/List/Update/Delete`; ini **kriteria skor**, berbeda dari kategori tiket lomba. |
 | 13. Media recording | `media.sql`: `MediaRecordingSave/Get/List/Delivery/Delete`, `MediaRecordingSourceInternal`. Metadata saja, bukan mengaktifkan ingest engine atau pengiriman WhatsApp. |
 
-Master pendukung mencakup spesies, peserta berversi, histori master, role global/arena, dan sesi perangkat. `reporting.sql` membaca hasil agregasi dari tabel sumber.
+Master pendukung mencakup spesies, peserta berversi, role global/arena, dan sesi perangkat. `reporting.sql` membaca hasil agregasi dari tabel sumber.
 
 ## Aturan penggunaan bersama
 
@@ -34,7 +34,7 @@ Master pendukung mencakup spesies, peserta berversi, histori master, role global
 - Mutasi yang tidak mengembalikan baris harus diperiksa. Ini dapat berarti ID/scope tidak cocok, versi usang, state tidak layak, atau operasi idempoten. Jangan selalu menganggapnya sukses; gunakan hasil lock/read untuk memetakan 404/409 atau no-op.
 - Untuk alur yang berbagi data, gunakan urutan lock konsisten: arena untuk konfigurasi, lalu ronde, lalu registrasi; master yang lebih dari satu dikunci dalam urutan UUID. Gunakan transaksi pendek dan klasifikasi konflik/deadlock pada UseCase.
 
-## Master peserta/burung dan history otomatis
+## Master peserta/burung dan versioning
 
 Setiap transaksi yang membuat/mengubah/soft-delete master dimulai dengan `SetMutationContext(actor_id, arena_id nullable)` di dalam `Store.Do`. Nilai context berasal dari aktor yang telah diverifikasi UseCase, bukan field actor/arena sembarang pada body browser. `set_config(..., true)` hanya berlaku sampai akhir transaksi; pemanggilan terpisah di luar transaksi tidak cukup.
 
@@ -48,7 +48,7 @@ BEGIN
 COMMIT
 ```
 
-Trigger mengelola `version`, `updated_at`, dan snapshot allowlist. Request tidak menulis history atau menetapkan versi baru secara langsung. Create menghasilkan versi 1. Update isi identik mempertahankan versi/waktu/history. Perubahan A → B → A menghasilkan versi berurutan. Expected version usang harus ditolak, termasuk ketika isi request kebetulan sama. Kolom autentikasi bukan bagian snapshot identitas; perubahan password/verifikasi email tidak menambah history/versi master.
+Trigger mengelola `version` dan `updated_at`. Create menghasilkan versi 1. Update identik mempertahankan versi dan waktu perubahan. Perubahan A → B → A menghasilkan versi berurutan. Expected version usang harus ditolak, termasuk ketika isi request kebetulan sama. Perubahan kata sandi dan verifikasi email tidak menambah versi master.
 
 `ParticipantCreate` menerima UUID yang dialokasikan aplikasi. Untuk pendaftaran mandiri yang diizinkan, aktor CREATE dapat memakai UUID akun baru itu sendiri; untuk pencatatan oleh petugas, aktornya adalah akun petugas. Kebijakan pendaftaran publik tetap di UseCase. Pembuatan ADMIN pertama memerlukan prosedur bootstrap baru/DBA; script Go bootstrap lama belum kompatibel.
 
@@ -92,7 +92,7 @@ Diskualifikasi memakai `RegistrationLock` dan `ParticipantDisqualify` setelah iz
 
 Create memakai `BirdCreate`; kode stabil dibuat database, snapshot awal dan histori owner awal disimpan atomik. Edit umum hanya mengubah nama/spesies. Perubahan spesies pada burung yang sudah digunakan memerlukan keputusan bisnis UseCase; FK saja tidak mengaturnya.
 
-Transfer harus memakai `BirdTransferOwner`, bukan patch `owner_id` langsung. UseCase memeriksa hak petugas dan owner tujuan yang aktif/tidak terhapus. Query memakai expected version, memperbarui owner, menulis histori kepemilikan dan memicu snapshot master pada transaksi yang sama. Owner tujuan sama tidak menambah versi/history. Kode burung tidak berubah.
+Transfer memakai aksi khusus dengan expected version. Use case memperbarui pemilik dan menulis histori kepemilikan dalam transaksi yang sama. Kode burung tetap sama.
 
 Penghargaan internal mengisi `registration_id` dan burung yang sama dengan tiket; eksternal memakai `registration_id=NULL`, nama event dan tanggal. Gunakan `BirdAward*` untuk metadata. UseCase menolak penghargaan internal bagi peserta diskualifikasi serta mengatur file sertifikat; query tidak mengunggah atau menerbitkan file.
 
@@ -118,11 +118,11 @@ Dalam satu transaksi, lock ronde lalu registrasi. Verifikasi aktor sebagai juri 
 
 ## Pemeriksaan SQL
 
-Seluruh query berparameter diperiksa dengan PREPARE oleh PostgreSQL, bukan hanya pencarian teks. Dua perintah REFRESH adalah utility tanpa parameter dan diuji melalui eksekusi. Skenario PostgreSQL menggunakan grup aplikasi terbatas dan rollback fixture; suite tes Go tidak dijalankan.
+Skenario migrasi 020 menguji perilaku trigger melalui role aplikasi pada database sementara.
 
 ```powershell
-# Gunakan database sementara yang sudah sampai migrasi 010, bukan DB aplikasi.
+# Gunakan database pengujian yang sudah menerima migrasi 020.
 python cloud-app/db/verification/run_business_flows.py --database NAMA_DATABASE_PENGUJIAN
 ```
 
-Runner mengambil statement aktual dari file SQL, sehingga tidak menduplikasi body query dalam fixture. Pemeriksaan meliputi perubahan/no-op/konflik versi, transfer, pembayaran, scoring/revisi, diskualifikasi, media, soft delete, pencabutan sesi, privilege history dan rollback ketika history gagal ditulis. Pemeriksaan query tidak berarti endpoint/API aplikasi lama sudah kompatibel.
+Pemeriksaan mencakup perubahan versi, edit identik, soft delete akun, pencabutan sesi, serta penulisan gantangan dan histori kepemilikan. Fixture di-rollback setelah pemeriksaan.

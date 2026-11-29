@@ -3,7 +3,7 @@
 -- Fictional accounts share KicauMock2026!; Argon2id hashes match the application.
 DO $schema$
 BEGIN
- IF to_regclass('migration_ids.legacy') IS NULL OR to_regclass('iam.user_master_history') IS NULL OR to_regclass('asset.bird_master_history') IS NULL
+ IF to_regclass('migration_ids.legacy') IS NULL
  OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iam' AND table_name='users' AND column_name='nickname')
  OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='competition' AND table_name='registrations' AND column_name='registration_number')
  OR EXISTS(SELECT FROM unnest(ARRAY['ADMIN','OPERATOR','JURI','PESERTA']) role(name) WHERE NOT EXISTS(SELECT FROM iam.roles r WHERE r.name=role.name)) THEN

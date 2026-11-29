@@ -1,6 +1,6 @@
 # Koleksi Insomnia — schema 010
 
-Import [cloud-app-mock.json](cloud-app-mock.json). Koleksi berisi **146 request**: 39 langkah mock berurutan serta katalog endpoint untuk pengujian manual. Akun dan master fixture dijelaskan pada [panduan seed](../../db/seeds/README.md).
+Import [cloud-app-mock.json](cloud-app-mock.json) untuk 39 langkah mock dan katalog endpoint pengujian manual. Akun dan master fixture dijelaskan pada [panduan seed](../../db/seeds/README.md).
 
 ## Import dan environment
 
@@ -17,7 +17,7 @@ HTTPS memakai refresh cookie Secure/HttpOnly. Jika hasil import masih menampilka
 Jalankan request satu per satu menurut nomor **01–39**. Jangan menjalankan seluruh workspace dengan **Run All**, karena katalog manual juga memuat edit, pembatalan, pencabutan sesi, dan penghapusan.
 
 - 01–14: health/readiness, login delapan role, profil, serta penolakan tanpa token dan akses salah arena.
-- 15–22: baca burung/history, daftar dua peserta, verifikasi pembayaran CASH, dan tetapkan dua juri.
+- 15–22. Baca detail burung dan histori kepemilikan, daftar dua peserta, verifikasi pembayaran CASH, dan tetapkan dua juri.
 - 23–31: mulai ronde dan penjurian, uji penutupan sebelum lengkap, isi tiga kriteria untuk kedua peserta dari kedua juri, revisi, lalu baca rekap.
 - 32–39: diskualifikasi/requalify, pembatasan pembacaan tiket, tutup ronde lengkap, dan tolak revisi setelah CLOSED.
 

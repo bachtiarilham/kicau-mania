@@ -1,6 +1,6 @@
 # Kicau Mania Cloud
 
-API Go/Gin untuk autentikasi, lomba, rekaman, dan katalog siaran publik. Kode dibagi ke domain `internal/identity`, `internal/asset`, `internal/competition`, dan `internal/media`. SQL bernama berada di `db/queries`. Kode saat ini mencakup migrasi sampai `019`, yang menghapus schema `cloud_read`. Terapkan migrasi secara eksplisit sesuai [panduan database](db/README.md).
+API Go/Gin untuk autentikasi, lomba, rekaman, dan katalog siaran publik. Kode dibagi ke domain `internal/identity`, `internal/asset`, `internal/competition`, dan `internal/media`. SQL bernama berada di `db/queries`. Migrasi `020` menghapus tabel histori profil dan histori master burung. Terapkan migrasi secara eksplisit sesuai [panduan database](db/README.md).
 
 ## Konfigurasi dan menjalankan
 

@@ -24,8 +24,8 @@ Semua akun aktif dan terverifikasi, dengan password **`KicauMock2026!`**. Jangan
 ## Isi seed
 
 Seluruh 18 tabel pada schema `asset`, `competition`, dan `iam` (ditambah `judging.score_criteria`) terisi dengan data realistis:
-- **IAM**: 12 akun lengkap (`nickname`, `address`, `position`), 4 role (`ADMIN`, `OPERATOR`, `JURI`, `PESERTA`), 5 role global, 11 penugasan arena, 4 tautan Google OAuth (`user_auth_providers`), 4 sesi perangkat aktif (`user_sessions`), dan 12 catatan `user_master_history` (via trigger).
-- **Asset**: 2 arena (`Gantangan Mega Allstar Kemang` & `Gantangan Taman Impian Bandung`), 48 gantangan (4×6 per arena), 5 spesies (`Murai Batu`, `Cucak Ijo`, `Kacer`, `Lovebird`, `Kenari`), 8 burung juara (`BRD-000001`..`BRD-000008`), 9 catatan kepemilikan (termasuk histori take-over), 8 catatan `bird_master_history` (via trigger), dan 6 sertifikat penghargaan internal & eksternal (`bird_award_certificate_history`).
+- **IAM** memiliki 12 akun lengkap, 4 role dalam fixture, 5 role global, 11 penugasan arena, 4 tautan Google OAuth, dan 4 sesi perangkat.
+- **Asset** memiliki 2 arena, 48 gantangan, 5 spesies, 8 burung, 9 catatan kepemilikan, dan 6 sertifikat penghargaan.
 - **Competition**: 2 event (`Piala Walikota Jakarta Selatan 2026` & `Latpres Akhir Bulan Bandung`), 4 kategori (`EKS`, `BTG`, `VIP`, `REG`), 5 ronde (`PREPARED`, `RUNNING`, `JUDGING`, `CLOSED` lengkap dengan jadwal & susunan juri), serta 10 registrasi tiket (`CASH`/`TRANSFER`, `VERIFIED`/`PENDING`, `ACTIVE`/`DISQUALIFIED`). Ronde A1 tetap `PREPARED` tanpa registrasi agar skenario Insomnia `00 Mock` tetap dapat dijalankan.
 
 ## Menjalankan

@@ -1,20 +1,20 @@
 # Database dan SQL cloud-app
 
-Repo memuat migrasi sampai **019**. Pembacaan aplikasi memakai query ke tabel sumber setelah schema lama dihapus. Aplikasi menerapkan migrasi dan seed secara terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
+Repo memuat migrasi sampai **020**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
 
 ## Skema yang berlaku
 
 | Schema | Tabel |
 | --- | --- |
-| `iam` | `users`, `user_master_history`, `roles`, `user_roles`, `arena_user_roles`, `user_sessions`, `user_auth_providers` |
-| `asset` | `arenas`, `gantangan`, `bird_species`, `birds`, `bird_master_history`, `bird_ownership_history`, `bird_award_certificate_history` |
+| `iam` | `users`, `roles`, `user_roles`, `arena_user_roles`, `user_sessions`, `user_auth_providers` |
+| `asset` | `arenas`, `gantangan`, `bird_species`, `birds`, `bird_ownership_history`, `bird_award_certificate_history` |
 | `competition` | `events`, `categories`, `rounds`, `registrations` |
 | `judging` | `score_criteria`, `round_judges`, `round_scores` |
 | `media` | Rekaman ronde, metadata aset desktop, pairing, pemetaan sesi, dan siaran publik |
 
 EO adalah akun dengan `is_eo=true`, terpisah dari role/hak akses. Pemilik burung dan pendaftar mengacu ke akun; spesies memakai master bersama. Satu tiket mewakili satu burung pada satu ronde/gantangan. Pembayaran/BYTEA bukti transfer ada pada tiket; diskualifikasi terpisah dari pembayaran. Skor 1–10 mendukung desimal dan revisi langsung UPDATE. Ronde mandiri tidak menyimpan bracket otomatis atau pengesahan pemenang resmi.
 
-`iam.user_master_history` dan `asset.bird_master_history` berbeda dari histori kepemilikan, achievement serta histori skor lama. Histori skor/ledger/assessment, tabel owner, item/pembayaran perantara, account_tokens PostgreSQL, engine/perangkat dan membership lama tetap tidak ada. Tidak ada shadow table kompatibilitas untuk query lama.
+`asset.gantangan` menyediakan slot registrasi dan pemetaan rekaman. `asset.bird_ownership_history` mencatat kepemilikan dengan tanggal dan catatan transfer. Penghargaan disimpan pada tabel sertifikat burung.
 
 ## Migrasi
 
@@ -31,20 +31,21 @@ EO adalah akun dengan `is_eo=true`, terpisah dari role/hak akses. Pemilik burung
 | 017 | Katalog dan integrasi siaran publik. |
 | 018 | Soft delete event, ronde, dan registrasi dengan flag is_deleted. |
 | 019 | Menghapus schema cloud_read beserta view dan materialized view. Query aplikasi membaca tabel sumber. |
+| 020 | Menghapus `iam.user_master_history` dan `asset.bird_master_history`. Versi, soft delete, dan pencabutan sesi akun tetap berlaku. |
 
 Periksa versi database tujuan sebelum menerapkan migrasi. Jalankan hanya file yang belum diterapkan, berurutan, sesuai [runbook](../deployment/devops_runbook.md). Migrasi 008 adalah reset destruktif untuk skema lama. Untuk tes CRUD, gunakan database terpisah dan ikuti [panduan seed](seeds/README.md).
 
-## History, context dan optimistic concurrency
+Migrasi 020 menghapus isi dua tabel histori secara permanen. Ambil backup sebelum menerapkannya jika histori tersebut perlu disimpan. Deploy versi aplikasi yang sudah tidak memeriksa tabel histori pada readiness sebelum menerapkan 020.
 
-Setiap master mempunyai `version` positif dan `deleted_at`. Migrasi mencatat BASELINE versi 1 untuk master yang sudah ada; data baru menghasilkan CREATE versi 1. Snapshot hanya berisi field identitas allowlist, bukan password, provider ID, sesi, role atau token. Nilai null disimpan eksplisit.
+## Context mutasi dan optimistic concurrency
+
+Master akun dan burung mempunyai `version` positif dan `deleted_at`. Baris baru dimulai pada versi 1.
 
 Sebelum mutasi master, UseCase memulai transaksi, memverifikasi hak aktor, lalu repository menjalankan `SetMutationContext(actor_id, arena_id nullable)`. Context memakai `set_config(..., true)` dan habis ketika transaksi selesai. Aktor diambil dari auth/context yang telah diverifikasi; bukan dipercaya dari body browser. Context ini untuk audit, bukan mekanisme authorization database.
 
-Trigger membandingkan snapshot bisnis. Isi identik tidak menaikkan versi/waktu/history; perubahan A → B → A tetap menghasilkan versi berurutan. Query update/delete menyertakan `expected_version`. Versi usang harus menjadi konflik, termasuk jika isinya sama. ID, kode burung dan versi dikelola sistem. Kolom autentikasi di luar snapshot tidak menambah versi identitas.
+Trigger membandingkan field yang dipakai untuk versioning. Isi identik mempertahankan versi dan waktu perubahan. Query update/delete tetap menyertakan `expected_version`. Versi usang menghasilkan konflik. ID, kode burung, dan versi dikelola sistem.
 
-History otomatis ditulis oleh fungsi trigger security-definer dengan `search_path` tetap. Grup aplikasi hanya SELECT; INSERT/UPDATE/DELETE/TRUNCATE history ditolak. Kegagalan history membatalkan master juga. DBA/pemilik objek tetap dapat mengelola objek tersebut.
-
-Soft delete akun menonaktifkan akun dan mencabut sesi PostgreSQL atomik. Soft delete tidak menghapus tiket/skor/rekaman/history atau membebaskan phone/email/kode burung. Query login/list master/registrasi baru menolak master terhapus; relasi historis tetap dapat dibaca. Tidak ada restore otomatis. Transfer owner menggunakan query khusus yang menggabungkan update owner, histori kepemilikan dan snapshot master dalam satu transaksi.
+Soft delete akun menonaktifkan akun dan mencabut sesi PostgreSQL dalam satu transaksi. Tiket, skor, rekaman, dan histori kepemilikan tetap tersimpan. Transfer pemilik memperbarui master burung dan menulis histori kepemilikan dalam transaksi yang sama.
 
 ## Query baca dan riwayat
 
@@ -54,7 +55,7 @@ Rekap ronde dihitung dari penilaian pada tiket yang memenuhi syarat. Snapshot ma
 
 ## Hak akses dan aturan UseCase
 
-Role layanan Cloud memakai hak database untuk tabel bisnis. Riwayat master ditulis oleh trigger dalam transaksi mutasi dan dapat dibaca melalui API yang berwenang.
+Role layanan Cloud memakai hak database untuk tabel bisnis. Database membatasi mutasi histori kepemilikan.
 
 Database memeriksa FK/arena/roster, keunikan tiket/gantangan, bukti/MIME, status diskualifikasi, kecocokan burung penghargaan, skor 1–10 dan fee finite/nonnegatif. Kode burung memakai sequence yang aman untuk pembuatan bersamaan, dapat memiliki celah setelah rollback, dan tetap sama ketika nama/owner berubah.
 
@@ -64,15 +65,17 @@ Database memeriksa FK/arena/roster, keunikan tiket/gantangan, bukti/MIME, status
 
 - PostgreSQL 18.6 sementara: restore baseline dan migrasi 001–010; master lama menjadi BASELINE dan dua role admin lama bergabung tanpa kehilangan penugasan.
 - Semua query berparameter diprepare oleh PostgreSQL dengan role aplikasi; utility REFRESH dieksekusi dalam skenario.
-- [Skenario bisnis SQL](verification/010_business_flows.sql) menggunakan statement aktual melalui [runner](verification/run_business_flows.py), lalu me-rollback fixture. Tidak menduplikasi body query pada fixture.
+- [Skenario bisnis SQL 010](verification/010_business_flows.sql) adalah catatan pengujian skema lama.
 - Skenario mencakup create/no-op/update/A→B→A, konflik versi, transfer/no-op transfer, tiket/pembayaran, skor/revisi desimal, diskualifikasi, media, soft delete/pencabutan sesi, privilege history dan pembatalan master ketika history gagal.
 - Dua koneksi editor bersamaan: satu update berhasil, satu tidak mendapatkan row karena versi usang; tepat satu history baru ditulis.
 - Target lokal menerima 010 tanpa reset data. Tidak ada akun contoh/superadmin yang dibuat, tidak ada build/deploy VPS atau instalasi Redis. Suite tes Go tidak dijalankan.
 
-Jalankan pemeriksaan pada database sementara yang telah menerima 010:
+## Verifikasi migrasi 020
+
+Jalankan [pemeriksaan versi, sesi, dan tabel yang dipertahankan](verification/020_remove_master_history.sql) pada database pengujian yang telah menerima 020:
 
 ```powershell
 python cloud-app/db/verification/run_business_flows.py --database NAMA_DATABASE_PENGUJIAN
 ```
 
-Runner memakai koneksi host/port/user dari `.env`, tetapi mewajibkan nama database terpisah dan menolak DB aplikasi yang dikonfigurasi. Script verifikasi 009 hanya untuk schema sebelum 010; periksa cakupan runner sebelum memakainya untuk schema aktif.
+Runner memakai koneksi dari `.env` dan mewajibkan nama database pengujian terpisah. Fixture dibuat dalam transaksi yang di-rollback setelah pemeriksaan.

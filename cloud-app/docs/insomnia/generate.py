@@ -20,7 +20,7 @@ variables = dict(base_url='https://dev.megaallstararena.com', frontend_origin='h
                  bird_id='', species_id='', event_id='', category_id='', round_id='',
                  gantangan_id='', criterion_id='', criterion_2_id='', registration_id='',
                  award_id='', session_id='', user_version=1, bird_version=1,
-                 cursor='', search='', history_after_version=0,
+                 cursor='', search='',
                  event_date='2026-11-15', new_password='')
 def fixture(group, number):
     return f'6d6f636b-{group:04x}-4000-8000-{number:012d}'
@@ -186,11 +186,10 @@ def add(path, method, op, title=None, payload=None, capture=None, suffix=''):
         if p['in'] != 'query': continue
         key = p['name']; value = ref(key) if key in variables else ''
         if key == 'limit': value = '25'
-        if key == 'after_version': value = ref('history_after_version')
         if key == 'q': value = ref('search')
         if key == 'expected_version': value = ref('user_version' if '/users/' in path else 'bird_version')
         parameters.append(dict(id='param_' + key, name=key, value=value,
-                               disabled=not (p.get('required') or key in ['limit', 'after_version'] or key == 'arena_id')))
+                               disabled=not (p.get('required') or key in ('limit', 'arena_id'))))
     capture = capture or capture_for(path, method)
     if path=='/api/v1/engine/media/uploads' and method=='POST': capture='media_upload_id'
     version = ('user_version' if path in ['/api/v1/users', '/api/v1/users/{id}'] else
@@ -295,7 +294,7 @@ mock_request('12 Daftar arena','/api/v1/arenas')
 mock_request('13 Tanpa token ditolak','/api/v1/auth/me',actor=None,status=401)
 mock_request('14 Operator A tidak boleh arena B','/api/v1/arenas/{arena}',values=dict(arena=fixture(2,2)),actor='operator_a',status=403)
 mock_request('15 Detail burung peserta 1','/api/v1/birds/{id}',values=dict(id=fixture(9,1)))
-mock_request('16 History master burung','/api/v1/birds/{id}/history',values=dict(id=fixture(9,1)))
+mock_request('16 Histori kepemilikan burung','/api/v1/birds/{id}/ownership',values=dict(id=fixture(9,1)))
 for num,participant,bird,gantangan in [(17,7,1,1),(18,8,3,2)]:
     mock_request(f'{num:02d} Daftarkan peserta {num-16}','/api/v1/registrations','POST',
                  payload=dict(arena_id=fixture(2,1),user_id=fixture(1,participant),round_id=fixture(6,1),

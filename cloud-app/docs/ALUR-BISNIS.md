@@ -2,7 +2,7 @@
 
 1. Bootstrap ADMIN pertama melalui CLI, login, lalu buat arena. Pembuat arena mendapat ADMIN hanya di arena itu.
 2. ADMIN membuat akun operator/juri, menugaskan role arena, lalu menetapkan password awal. Petugas mengganti password melalui profil.
-3. Petugas membuat atau mencari peserta, spesies dan burung. Peserta biasa tidak otomatis mendapat login. Master bersama dapat diedit petugas; setiap edit/arsip memakai expected_version dan context actor. Trigger menulis snapshot berbeda saja; history tidak dapat diubah melalui API.
+3. Petugas membuat atau mencari peserta, spesies, dan burung. Peserta biasa tidak otomatis mendapat login. Edit dan arsip master memakai `expected_version` dan konteks aktor.
 4. Buat EO (akun is_eo), event, kategori tiket, gantangan dan konfigurasi ronde.
 5. Daftarkan akun dan burung ke ronde. Nomor gantangan dapat diisi saat tersedia.
 6. Verifikasi pembayaran tunai atau unggah bukti transfer. Tiket confirmed/verified menjadi peserta ronde. Pembatalan adalah perubahan status. Aksi hapus menyembunyikan registrasi, ronde, atau event dari daftar operasional dan mempertahankan riwayat.
@@ -10,7 +10,7 @@
 8. Mulai penjurian. JURI hanya mengirim nilai untuk peserta eligible pada ronde tugasnya; seluruh kriteria disimpan atomik. Revisi mendukung desimal.
 9. Diskualifikasi membutuhkan alasan dan hanya memengaruhi tiket pada ronde itu. Pemulihan tersedia sebelum CLOSED/CANCELLED. Pembayaran tetap utuh.
 10. Tutup ronde setelah rekap langsung menyatakan semua nilai lengkap. Penutupan dan submit memakai round lock yang sama. Tidak ada pemenang atau bracket disimpan.
-11. Transfer burung melalui tindakan khusus dan expected_version; catat history kepemilikan dan master. Penghargaan internal mengacu tiket yang sah, eksternal menyimpan nama event/penyelenggara.
+11. Transfer burung melalui tindakan khusus dengan `expected_version`. Aksi itu mencatat histori kepemilikan. Penghargaan internal mengacu ke tiket yang sah. Penghargaan eksternal menyimpan nama event dan penyelenggara.
 
 ## Lapisan aktif
 

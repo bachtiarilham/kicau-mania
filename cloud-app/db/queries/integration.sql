@@ -1,7 +1,7 @@
 -- Additional application contracts for schema 010. No DDL or legacy aliases.
 
 -- name: SchemaReady
-SELECT jsonb_build_object('ready',true) WHERE NOT EXISTS(SELECT FROM unnest(ARRAY['migration_ids.legacy','iam.user_master_history','asset.bird_master_history','iam.users','asset.birds','competition.registrations','judging.round_scores','media.ingest_engines','media.ingest_sessions','media.ingest_mappings','media.recording_assets']) x(name) WHERE to_regclass(x.name) IS NULL) AND (SELECT count(*) FROM iam.roles WHERE name IN ('ADMIN','OPERATOR','JURI','PESERTA'))=4;
+SELECT jsonb_build_object('ready',true) WHERE NOT EXISTS(SELECT FROM unnest(ARRAY['migration_ids.legacy','iam.users','asset.birds','asset.gantangan','asset.bird_ownership_history','competition.registrations','judging.round_scores','media.ingest_engines','media.ingest_sessions','media.ingest_mappings','media.recording_assets']) x(name) WHERE to_regclass(x.name) IS NULL) AND (SELECT count(*) FROM iam.roles WHERE name IN ('ADMIN','OPERATOR','JURI','PESERTA'))=4;
 
 -- name: ActorProfile
 -- params: user_id bigint

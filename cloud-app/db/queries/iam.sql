@@ -48,10 +48,6 @@ UPDATE iam.users SET name=CASE WHEN $3::jsonb ? 'name' THEN ($3::jsonb->>'name')
 -- params: user_id bigint, expected_version int
 UPDATE iam.users SET deleted_at=coalesce(deleted_at,CURRENT_TIMESTAMP) WHERE id=$1::text::bigint AND version=$2::int RETURNING jsonb_build_object('id',id,'version',version);
 
--- name: MasterUserHistory
--- params: user_id bigint, after_version int, limit int
-SELECT jsonb_build_object('id',h.id,'user_id',h.user_id,'version',h.version,'snapshot',h.snapshot,'change_type',h.change_type,'actor_id',h.actor_id,'arena_id',h.arena_id,'recorded_at',h.recorded_at,'actor_name',u.name) FROM iam.user_master_history h LEFT JOIN iam.users u ON u.id=h.actor_id WHERE h.user_id=$1::text::bigint AND h.version>$2::int ORDER BY h.version,h.id LIMIT $3::int;
-
 -- name: AssignArenaRole
 -- params: user_id bigint, arena_id bigint, role_name text
 INSERT INTO iam.arena_user_roles(user_id,arena_id,role_id) SELECT u.id,$2::text::bigint,r.id FROM iam.users u CROSS JOIN iam.roles r WHERE u.id=$1::text::bigint AND u.deleted_at IS NULL AND u.is_active AND r.name=$3 ON CONFLICT(arena_id,user_id,role_id) DO NOTHING RETURNING jsonb_build_object('id',id);

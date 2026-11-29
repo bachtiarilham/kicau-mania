@@ -1,5 +1,7 @@
 # Rancangan ERD Lengkap Kicau Mania (Multi-Arena & EO)
 
+> **Skema aktif setelah migrasi 020.** `iam.user_master_history` dan `asset.bird_master_history` telah dihapus dari rancangan aktif. `asset.gantangan` dan `asset.bird_ownership_history` tetap dipakai. Diagram di bawah adalah snapshot rancangan 011. Lihat [panduan database aktif](README.md).
+
 > **Status — RANCANGAN SCHEMA 011, HISTORY MASTER, SOFT DELETE DAN MEDIA DESKTOP**
 >
 > Tanggal revisi: 15 November 2026. Rancangan mencakup migrasi 008–011. Penerapan pada database dilakukan terpisah; perubahan media desktop ini tidak mereset atau memigrasikan database operasional/VPS otomatis.

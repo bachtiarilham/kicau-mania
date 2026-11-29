@@ -51,7 +51,6 @@
         "bird_version": 1,
         "cursor": "",
         "search": "",
-        "history_after_version": 0,
         "event_date": "2026-11-15",
         "new_password": "",
         "engine_id": "6d6f636b-000f-4000-8000-000000000001",
@@ -3081,50 +3080,6 @@
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
     },
     {
-      "_id": "req_24469a51386aad42ff83dfb3",
-      "_type": "request",
-      "parentId": "fld_2c24c0cf8b3824c4818f",
-      "name": "GET /birds/{id}/history",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/birds/{{ _.bird_id }}/history",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [
-        {
-          "id": "param_after_version",
-          "name": "after_version",
-          "value": "{{ _.history_after_version }}",
-          "disabled": false
-        },
-        {
-          "id": "param_limit",
-          "name": "limit",
-          "value": "25",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 94,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
       "_id": "req_7c54de70543a36d24e4a0870",
       "_type": "request",
       "parentId": "fld_2c24c0cf8b3824c4818f",
@@ -4431,50 +4386,6 @@
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (Number.isInteger(body.data?.version)) insomnia.environment.set('user_version', body.data.version);\n }\n}\n"
     },
     {
-      "_id": "req_0b41acae6493f74c0ce297ea",
-      "_type": "request",
-      "parentId": "fld_57ddf888a84a732a6a89",
-      "name": "GET /users/{id}/history",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/users/{{ _.user_id }}/history",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [
-        {
-          "id": "param_after_version",
-          "name": "after_version",
-          "value": "{{ _.history_after_version }}",
-          "disabled": false
-        },
-        {
-          "id": "param_limit",
-          "name": "limit",
-          "value": "25",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 129,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
       "_id": "req_848a3cd950674f15f2ffa97a",
       "_type": "request",
       "parentId": "fld_57ddf888a84a732a6a89",
@@ -5256,9 +5167,9 @@
       "_id": "req_a43e8de898d054cffadfcdac",
       "_type": "request",
       "parentId": "fld_7f08abd37cc49a8f94fa",
-      "name": "16 History master burung",
+      "name": "16 Histori kepemilikan burung",
       "description": "Skenario mock schema 010. Jalankan sesuai nomor setelah seed. Token terpisah per role; cookie refresh tetap satu jar. Expected HTTP 200.",
-      "url": "{{ _.base_url }}/api/v1/birds/6d6f636b-0009-4000-8000-000000000001/history",
+      "url": "{{ _.base_url }}/api/v1/birds/6d6f636b-0009-4000-8000-000000000001/ownership",
       "method": "GET",
       "headers": [
         {

@@ -89,9 +89,6 @@ func main() {
 		if route.Method == "GET" && !strings.Contains(route.Path, "/:id") && !strings.HasSuffix(route.Path, "/me") && !strings.HasSuffix(route.Path, "/sessions") {
 			params = append(params, object{"in": "query", "name": "cursor", "type": "string"}, object{"in": "query", "name": "limit", "type": "integer", "minimum": 1, "maximum": 100})
 		}
-		if strings.HasSuffix(route.Path, "/history") {
-			params = append(params, object{"in": "query", "name": "after_version", "type": "integer", "minimum": 0}, object{"in": "query", "name": "limit", "type": "integer", "minimum": 1, "maximum": 100})
-		}
 		if route.Method == "GET" && strings.HasSuffix(route.Path, "/rounds") && strings.Contains(route.Path, "/arenas/") {
 			params = append(params, object{"in": "query", "name": "event_id", "type": "string", "format": "uuid"})
 		}

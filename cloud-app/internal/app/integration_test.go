@@ -60,34 +60,38 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	}
 	defer db.Close(ctx)
 	scaffold := `DO $$ DECLARE n text; BEGIN FOREACH n IN ARRAY ARRAY['kicau_cloud_app','kicau_cloud_reader','kicau_cloud_admin_reader','kicau_cloud_recap_maintainer'] LOOP IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname=n) THEN EXECUTE format('CREATE ROLE %I NOLOGIN',n); END IF; END LOOP; END $$;
- CREATE SCHEMA iam;CREATE SCHEMA asset;CREATE SCHEMA competition;CREATE SCHEMA judging;CREATE SCHEMA media;CREATE SCHEMA member;CREATE TABLE judging.participant_assessments(id int);`
+	 CREATE SCHEMA iam;CREATE SCHEMA asset;CREATE SCHEMA competition;CREATE SCHEMA judging;CREATE SCHEMA media;CREATE SCHEMA member;CREATE TABLE judging.participant_assessments(id int);
+	 CREATE SCHEMA cloud_read;CREATE TABLE cloud_read.refresh_status(id int);`
 	if _, e = db.Exec(ctx, scaffold); e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"008_simplified_erd_reset.up.sql", "009_simplified_cloud_read.up.sql", "010_master_history_and_soft_delete.up.sql", "011_desktop_media.up.sql", "019_drop_cloud_read_views.up.sql"} {
-		b, e := os.ReadFile(filepath.Join("../../db/migrations", name))
+	migrations, e := filepath.Glob("../../db/migrations/*.up.sql")
+	if e != nil || len(migrations) == 0 {
+		t.Fatal("could not locate schema migrations", e)
+	}
+	for _, migration := range migrations {
+		name := filepath.Base(migration)
+		if name < "008_" {
+			continue
+		}
+		b, e := os.ReadFile(migration)
 		if e != nil {
 			t.Fatal(e)
 		}
-		if _, e = db.Exec(ctx, "BEGIN;"+string(b)+"COMMIT;"); e != nil {
+		if _, e = db.Exec(ctx, string(b)); e != nil {
 			t.Fatalf("%s: %v", name, e)
 		}
 	}
-	// Prepare every query as the actual application role; run rollback scenarios.
-	var prepared strings.Builder
-	for _, name := range queries.Names() {
-		fmt.Fprintf(&prepared, "PREPARE %s AS %s\n", strings.ToLower(name), queries.Get(name))
+	var readiness map[string]bool
+	if e = db.QueryRow(ctx, queries.Get("SchemaReady")).Scan(&readiness); e != nil || !readiness["ready"] {
+		t.Fatalf("readiness failed after migration: %v", e)
 	}
-	scenario, e := os.ReadFile("../../db/verification/010_business_flows.sql")
+	scenario, e := os.ReadFile("../../db/verification/020_remove_master_history.sql")
 	if e != nil {
 		t.Fatal(e)
 	}
-	sql := strings.Replace(string(scenario), "SET LOCAL ROLE kicau_cloud_app;", "SET LOCAL ROLE kicau_cloud_app;\n"+prepared.String(), 1)
-	sql = regexp.MustCompile(`(?m)^SELECT set_config\('flow\.\w+',:'\w+',true\);\r?$`).ReplaceAllString(sql, "")
-	sql = regexp.MustCompile(`(?m)^SELECT id AS (\w+) FROM (.*?) \\gset\r?$`).ReplaceAllString(sql, "SELECT set_config('flow.$1',id::text,true) FROM $2;")
-	sql = regexp.MustCompile(`:'(\w+)'`).ReplaceAllString(sql, "current_setting('flow.$1')::uuid")
-	if _, e = db.Exec(ctx, sql); e != nil {
-		t.Fatalf("named SQL/scenarios: %v", e)
+	if _, e = db.Exec(ctx, string(scenario)); e != nil {
+		t.Fatalf("master version and session revocation scenario: %v", e)
 	}
 	dbURL, _ := url.Parse(base)
 	dbURL.Path = "/" + dbname
@@ -407,13 +411,12 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	if e = db.QueryRow(ctx, "SELECT version FROM asset.birds WHERE id=$1", bird["id"]).Scan(&version); e != nil || version != 2 {
 		t.Fatal("no-op transfer changed version", e)
 	}
+	var ownershipCount int
+	if e = db.QueryRow(ctx, "SELECT count(*) FROM asset.bird_ownership_history WHERE bird_id=$1 AND user_id=$2 AND notes='Terjual'", bird["id"], opID).Scan(&ownershipCount); e != nil || ownershipCount != 1 {
+		t.Fatal("transfer did not preserve ownership history", e)
+	}
 	call("DELETE", "/birds/"+bird["id"].(string)+"?expected_version=2", nil, 200)
 	call("GET", "/birds/"+bird["id"].(string), nil, 404)
-	call("GET", "/birds/"+bird["id"].(string)+"/history", nil, 200)
-	if _, e = db.Exec(ctx, "SET ROLE kicau_cloud_app; UPDATE asset.bird_master_history SET version=999"); e == nil {
-		t.Fatal("history was writable")
-	}
-	_, _ = db.Exec(ctx, "RESET ROLE")
 	for _, device := range []string{"test-device-02", "test-device-03", "test-device-04"} {
 		loginScoped("admin@example.test", "test-password-admin-010", device, 200)
 	}

@@ -100,10 +100,6 @@ WITH old AS (SELECT id,owner_id,version FROM asset.birds WHERE id=$1::text::bigi
 -- params: bird_id bigint, expected_version int
 UPDATE asset.birds SET deleted_at=coalesce(deleted_at,CURRENT_TIMESTAMP) WHERE id=$1::text::bigint AND version=$2::int RETURNING jsonb_build_object('id',id,'version',version);
 
--- name: BirdMasterHistory
--- params: bird_id bigint, after_version int, limit int
-SELECT jsonb_build_object('id',h.id,'bird_id',h.bird_id,'version',h.version,'snapshot',h.snapshot,'change_type',h.change_type,'actor_id',h.actor_id,'arena_id',h.arena_id,'recorded_at',h.recorded_at,'actor_name',u.name) FROM asset.bird_master_history h LEFT JOIN iam.users u ON u.id=h.actor_id WHERE h.bird_id=$1::text::bigint AND h.version>$2::int ORDER BY h.version,h.id LIMIT $3::int;
-
 -- name: BirdOwnershipHistory
 -- params: bird_id bigint
 SELECT jsonb_build_object('id',h.id,'bird_id',h.bird_id,'bird_code',b.bird_code,'bird_name',b.name,'user_id',h.user_id,'owner_name',u.name,'ownership_date',h.ownership_date,'notes',h.notes) FROM asset.bird_ownership_history h JOIN asset.birds b ON b.id=h.bird_id JOIN iam.users u ON u.id=h.user_id WHERE h.bird_id=$1::text::bigint ORDER BY h.ownership_date,h.id;

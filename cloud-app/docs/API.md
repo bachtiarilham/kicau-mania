@@ -1,6 +1,6 @@
 # API Cloud
 
-Prefix `/api/v1`. Semua respons JSON memakai `{success,message,data,errors}`; field null opsional dapat tidak disertakan. Daftar CRUD memakai `{items,next_cursor,has_more}`, `limit` 1–100 (default 25). ID database dikirim sebagai string desimal untuk menjaga presisi BIGINT. Cursor adalah ID terakhir; history memakai `after_version`. Error 400 validasi, 401 sesi invalid, 403 hak akses, 404 tidak ditemukan, 409 konflik versi/relasi/status, 429 batas percobaan login, 503 layanan tidak tersedia. Tidak ada konversi error menjadi daftar kosong.
+Prefix `/api/v1`. Semua respons JSON memakai `{success,message,data,errors}`; field null opsional dapat tidak disertakan. Daftar CRUD memakai `{items,next_cursor,has_more}`, `limit` 1–100 (default 25). ID database dikirim sebagai string desimal untuk menjaga presisi BIGINT. Cursor adalah ID terakhir. Error 400 validasi, 401 sesi invalid, 403 hak akses, 404 tidak ditemukan, 409 konflik versi/relasi/status, 429 batas percobaan login, 503 layanan tidak tersedia. Tidak ada konversi error menjadi daftar kosong.
 
 Swagger `/api/docs/` dan [JSON](generated/swagger.json) dihasilkan melalui `go run ./cmd/openapi docs/generated/swagger.json`. Query SQL bukan endpoint tersendiri. Media desktop ditambahkan melalui migrasi 011. Tidak ada resource inventory owners/engines/devices lama, signup, Google atau reset email.
 
@@ -41,7 +41,7 @@ GET/POST collection, GET/PATCH/PUT/DELETE `/{id}` untuk `/users`, `/birds`, `/bi
 
 Nama/telepon peserta wajib saat akun dibuat. Akun disimpan dahulu sebelum tiket. `GET /users?q=...` mencari nama/telepon/email, filter `is_eo` dan `role`; `GET /birds?q=...` mencari nama/kode/pemilik/spesies, filter `owner_id`. Lookup arena mengikuti penugasan/peserta, kategori/gantangan/event mengikuti arena. Jenis burung tidak dapat diubah setelah burung digunakan pada tiket.
 
-`GET /users/{id}/history` dan `/birds/{id}/history`: history read-only, snapshot allowlist, actor_id/actor_name, waktu, change_type, version; tetap tersedia bagi petugas setelah master diarsipkan. Trigger menulis history dalam transaksi dan tidak menambah versi untuk snapshot identik. Tidak tersedia endpoint update/delete/rollback history.
+Edit master akun dan burung tetap memakai `expected_version` untuk menolak perubahan dari form yang sudah usang. Saat akun dihapus, sesi aktif dicabut dalam transaksi yang sama.
 
 `POST /birds/{id}/transfer` memakai `{owner_id,notes,expected_version}`; no-op tidak menambah history kepemilikan. `GET /birds/{id}/ownership` untuk history kepemilikan. `/birds/{id}/awards`: GET daftar, POST baru, GET/PATCH/DELETE `/{award}`. Field: registration_id opsional, award_name, event_name/organizer_name eksternal, rank, awarded_at, certificate_url. Penghargaan internal memerlukan tiket burung yang confirmed/verified/ACTIVE dan akses arena, lewat query `arena_id`. Hubungan tiket tidak dapat dipindah saat edit. URL sertifikat tidak disertakan pada daftar; GET `/{award}/certificate` mengembalikan URL setelah otorisasi. Penyimpanan URL eksternal bukan penyimpanan objek privat; izin unduh objek juga perlu diterapkan oleh penyedia berkas.
 
