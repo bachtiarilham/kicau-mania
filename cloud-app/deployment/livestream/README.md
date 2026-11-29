@@ -2,8 +2,19 @@
 
 ## Mode multi-arena
 
-1. Deploy cloud-app beserta migrasi 017. Tambahkan `LIVESTREAM_INGEST_URL=rtmps://ingest-dev.megaallstararena.com:1936` dan `LIVESTREAM_INTERNAL_KEY` acak minimal 32 karakter ke konfigurasi environment cloud-app. Deploy ulang atau recreate service cloud-app agar environment dimuat.
-2. Isi `livestream.env` dengan `LIVESTREAM_INTERNAL_KEY` yang sama. Simpan file ini di direktori stack livestream. Pertahankan konfigurasi dan file data pilot lama untuk rollback. Jalankan setelah sesi pilot lama berhenti.
+1. Siapkan migrasi `017_public_livestream.up.sql` sesuai [runbook VPS](../devops_runbook.md). Tambahkan `LIVESTREAM_INGEST_URL=rtmps://ingest-dev.megaallstararena.com:1936` dan `LIVESTREAM_INTERNAL_KEY` acak minimal 32 karakter ke `/opt/apps/kicau-mania/app.env`. Deploy rilis cloud-app yang mendukung multi-arena agar konfigurasi disalin ke rilis aktif. Dari VPS, uji endpoint internal sebelum mengganti stack pilot.
+
+   ```bash
+   docker exec kicau_mania_app sh -ec '
+     test -n "$LIVESTREAM_INGEST_URL"
+     test "${#LIVESTREAM_INTERNAL_KEY}" -ge 32
+     wget -q -O /dev/null \
+       --header="X-Livestream-Key: $LIVESTREAM_INTERNAL_KEY" \
+       http://127.0.0.1:8091/internal/livestream/cameras
+   '
+   ```
+
+2. Isi `livestream.env` dengan `LIVESTREAM_INTERNAL_KEY` yang sama. Simpan file ini di direktori stack livestream. Pertahankan `.env`, konfigurasi, dan file data pilot untuk rollback. Jalankan dari direktori stack setelah sesi pilot lama berhenti.
 
    ```bash
    docker compose -f compose.yml -f compose.multiarena.yml config --quiet
@@ -11,8 +22,18 @@
    curl -fsS https://dev.megaallstararena.com/api/v1/public/livestreams
    ```
 
-3. Pasang Local App dan desktop yang baru pada dua PC arena. Pair masing-masing PC ke arena cloud yang benar, lalu mulai sesi dengan **Siaran publik** dicentang. Kamera yang disertakan sesi muncul setelah MediaMTX menerima video. Tidak perlu menambah entri arena atau akun publisher di VPS.
-4. Deploy frontend dan verifikasi pemilih arena, perpindahan kamera, status offline setelah stop, dan pemutusan publisher setelah pairing dicabut. Untuk rollback, pulihkan frontend pilot dan jalankan `docker compose -f compose.yml up -d --force-recreate`. Volume snapshot tetap tersedia.
+   Katalog multi-arena mengembalikan `{"success":true,"data":[]}` saat tidak ada arena yang sedang live. Entri statis seperti `gantangan01` tanpa `arena_id` menandakan stack pilot masih melayani request. HTTP 503 berarti katalog gagal membaca cloud-app atau MediaMTX. Cek `docker compose -f compose.yml -f compose.multiarena.yml logs --tail 50 catalog`.
+
+3. Pasang Local App dan Desktop yang mendukung multi-arena. Pair satu PC operator ke arena cloud dev untuk uji awal. Pastikan kamera bisa dipratinjau di Desktop, centang **Siaran publik**, lalu mulai sesi. Tunggu sampai Desktop menampilkan minimal satu relay publik aktif.
+4. Baca katalog lagi. Pilih entri dengan `is_live: true` dan gunakan nilai `stream_url` dari respons.
+
+   ```bash
+   stream_url='/live/a-1-e-2-gantangan01/index.m3u8' # Ganti dengan nilai dari katalog.
+   curl -fsSL "https://dev.megaallstararena.com$stream_url"
+   ```
+
+   Playlist harus diawali `#EXTM3U`. Buka beranda web dan pastikan video bergerak. Setelah stop, pastikan arena hilang dari katalog. Ulangi dengan PC arena kedua untuk memeriksa pemilih arena dan perpindahan kamera.
+5. Untuk rollback, pulihkan frontend pilot dan jalankan `docker compose -f compose.yml up -d --force-recreate`. Volume snapshot tetap tersedia.
 
 ## Mode pilot dengan katalog statis
 
