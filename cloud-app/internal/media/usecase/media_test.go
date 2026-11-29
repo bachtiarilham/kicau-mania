@@ -2,9 +2,14 @@ package usecase_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"kicau.cloud/control/internal/apperror"
 	core "kicau.cloud/control/internal/core/model"
+	identityContract "kicau.cloud/control/internal/identity/contract"
+	identityModel "kicau.cloud/control/internal/identity/model"
+	identityUsecase "kicau.cloud/control/internal/identity/usecase"
 	mediaModel "kicau.cloud/control/internal/media/model"
 	"kicau.cloud/control/internal/media/usecase"
 )
@@ -44,6 +49,51 @@ type mockACL struct{}
 
 func (m *mockACL) Require(context.Context, string, string, ...string) error {
 	return nil
+}
+
+type archiveUserRepository struct {
+	identityContract.UserRepository
+	profile identityModel.UserProfile
+}
+
+func (r archiveUserRepository) GetProfile(context.Context, string) (*identityModel.UserProfile, error) {
+	return &r.profile, nil
+}
+
+func TestSuperadminArchiveAccess(t *testing.T) {
+	ctx := context.Background()
+	var ownerFilter any
+	db := &mockData{
+		oneFn: func(context.Context, string, ...any) (core.Record, error) {
+			return core.Record{"user_id": "2", "arena_id": "3", "state": "UPLOADED"}, nil
+		},
+		manyFn: func(_ context.Context, _ string, args ...any) ([]core.Record, error) {
+			ownerFilter = args[len(args)-1]
+			return nil, nil
+		},
+	}
+	users := &archiveUserRepository{profile: identityModel.UserProfile{Roles: []string{"SUPERADMIN"}}}
+	uc := &usecase.UseCase{
+		DB:      db,
+		ACL:     identityUsecase.NewUserUsecase(nil, users, nil),
+		Objects: &mockObjects{downloadURL: "https://storage.test/archive.mp4"},
+	}
+	if _, err := uc.List(ctx, "1", "3", "", "", "", "", 25); err != nil || ownerFilter != nil {
+		t.Fatalf("Superadmin archive list filtered by owner: %v, %v", ownerFilter, err)
+	}
+	if url, err := uc.Download(ctx, "1", "4"); err != nil || url == "" {
+		t.Fatalf("Superadmin download failed: %q, %v", url, err)
+	}
+	if _, err := uc.DeliverWhatsApp(ctx, "1", "4", ""); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("expected archive access to exclude sending another user's recording: %v", err)
+	}
+	users.profile.Roles = []string{"JURI"}
+	if _, err := uc.List(ctx, "1", "3", "", "", "", "", 25); err != nil || ownerFilter != "1" {
+		t.Fatalf("Juri archive list must be filtered by owner: %v, %v", ownerFilter, err)
+	}
+	if _, err := uc.Download(ctx, "1", "4"); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("expected download to reject a Juri who does not own the recording: %v", err)
+	}
 }
 
 type mockObjects struct {

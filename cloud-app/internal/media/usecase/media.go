@@ -356,6 +356,10 @@ func (u *UseCase) Complete(c context.Context, engine core.Record, id string) (ou
 	return
 }
 func (u *UseCase) Read(c context.Context, actor, id string) (core.Record, error) {
+	return u.read(c, actor, id, "ADMIN", "OPERATOR", "SUPERADMIN")
+}
+
+func (u *UseCase) read(c context.Context, actor, id string, roles ...string) (core.Record, error) {
 	if !core.NumericID(id) {
 		return nil, apperror.ErrInvalid
 	}
@@ -364,7 +368,7 @@ func (u *UseCase) Read(c context.Context, actor, id string) (core.Record, error)
 		return nil, e
 	}
 	if text(r, "user_id") != actor {
-		if e = u.ACL.Require(c, actor, text(r, "arena_id"), "ADMIN", "OPERATOR"); e != nil {
+		if e = u.ACL.Require(c, actor, text(r, "arena_id"), roles...); e != nil {
 			return nil, e
 		}
 	}
@@ -376,7 +380,7 @@ func (u *UseCase) List(c context.Context, actor, arena, round, session, channel,
 		return nil, apperror.ErrInvalid
 	}
 	var own any
-	if e := u.ACL.Require(c, actor, arena, "ADMIN", "OPERATOR"); e != nil {
+	if e := u.ACL.Require(c, actor, arena, "ADMIN", "OPERATOR", "SUPERADMIN"); e != nil {
 		if !errors.Is(e, apperror.ErrForbidden) {
 			return nil, e
 		}
@@ -410,7 +414,7 @@ func (u *UseCase) DeliverWhatsApp(c context.Context, actor, assetID, baseURL str
 	if !core.NumericID(assetID) {
 		return nil, apperror.ErrInvalid
 	}
-	r, err := u.Read(c, actor, assetID)
+	r, err := u.read(c, actor, assetID, "ADMIN", "OPERATOR")
 	if err != nil {
 		return nil, err
 	}

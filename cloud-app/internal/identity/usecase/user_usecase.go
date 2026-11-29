@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"net/mail"
+	"slices"
 	"strings"
 
 	"kicau.cloud/control/internal/apperror"
@@ -123,14 +124,14 @@ func (u *UserUsecase) Require(ctx context.Context, actorID, arenaID string, role
 		return err
 	}
 	for _, r := range profile.Roles {
-		if r == "ADMIN" {
+		if r == "ADMIN" || (r == "SUPERADMIN" && slices.Contains(roles, r)) {
 			return nil
 		}
 	}
 	for _, ar := range profile.ArenaRoles {
 		if ar.ArenaID == arenaID {
 			for _, r := range roles {
-				if ar.Role == r {
+				if ar.Role == r && r != "SUPERADMIN" {
 					return nil
 				}
 			}
