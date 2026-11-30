@@ -27,6 +27,7 @@ type UserRepository interface {
 	AdminExists(ctx context.Context) (bool, error)
 	VerifyEmail(ctx context.Context, id string) error
 	AssignGlobalRole(ctx context.Context, id, role string) error
+	RevokeGlobalRole(ctx context.Context, id, role string) error
 }
 
 type SessionRepository interface {

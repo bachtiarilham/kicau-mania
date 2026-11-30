@@ -12,6 +12,7 @@ type UserView struct {
 	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at,omitempty"`
 	IsActive        bool       `db:"is_active" json:"is_active"`
 	IsEO            bool       `db:"is_eo" json:"is_eo"`
+	IsJuri          bool       `db:"is_juri" json:"is_juri"`
 	HasPassword     bool       `db:"has_password" json:"has_password"`
 	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
@@ -45,6 +46,7 @@ type CreateUserRequest struct {
 	Address  *string `json:"address,omitempty"`
 	Position *string `json:"position,omitempty"`
 	IsEO     bool    `json:"is_eo"`
+	IsJuri   bool    `json:"is_juri"`
 	IsActive bool    `json:"is_active"`
 }
 
@@ -58,6 +60,7 @@ type UpdateUserRequest struct {
 	Address         *string `json:"address,omitempty"`
 	Position        *string `json:"position,omitempty"`
 	IsEO            *bool   `json:"is_eo,omitempty"`
+	IsJuri          *bool   `json:"is_juri,omitempty"`
 	IsActive        *bool   `json:"is_active,omitempty"`
 }
 

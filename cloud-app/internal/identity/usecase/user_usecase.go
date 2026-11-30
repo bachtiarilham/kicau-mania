@@ -68,6 +68,15 @@ func (u *UserUsecase) Create(ctx context.Context, actorID string, req *model.Cre
 		if err != nil {
 			return err
 		}
+		if req.IsJuri {
+			if err := u.users.AssignGlobalRole(txCtx, id, "JURI"); err != nil {
+				return err
+			}
+			c, err = u.users.GetByID(txCtx, id)
+			if err != nil {
+				return err
+			}
+		}
 		created = c
 		return nil
 	})
@@ -98,6 +107,20 @@ func (u *UserUsecase) Update(ctx context.Context, actorID, targetID string, req 
 		uView, err := u.users.Update(txCtx, targetID, req)
 		if err != nil {
 			return err
+		}
+		if req.IsJuri != nil {
+			if *req.IsJuri {
+				err = u.users.AssignGlobalRole(txCtx, targetID, "JURI")
+			} else {
+				err = u.users.RevokeGlobalRole(txCtx, targetID, "JURI")
+			}
+			if err != nil {
+				return err
+			}
+			uView, err = u.users.GetByID(txCtx, targetID)
+			if err != nil {
+				return err
+			}
 		}
 		updated = uView
 		return nil

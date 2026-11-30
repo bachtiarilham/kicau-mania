@@ -61,24 +61,31 @@ func (r *userRepositoryImpl) AssignGlobalRole(ctx context.Context, id, role stri
 	return r.store.ExecSQL(ctx, query, id, role)
 }
 
+func (r *userRepositoryImpl) RevokeGlobalRole(ctx context.Context, id, role string) error {
+	query := `DELETE FROM iam.user_roles USING iam.roles WHERE iam.user_roles.role_id = iam.roles.id AND iam.user_roles.user_id = $1::text::bigint AND iam.roles.name = $2`
+	return r.store.ExecSQL(ctx, query, id, role)
+}
+
 func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.UserView, error) {
 	query := `
-		SELECT id, name, phone, email, email_verified_at, is_active, is_eo,
-		       password_hash IS NOT NULL AS has_password, created_at, updated_at, version, deleted_at,
-		       nickname, address, position
-		FROM iam.users
-		WHERE id = $1::text::bigint AND deleted_at IS NULL
+		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active, v.is_eo,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name = 'JURI') AS is_juri,
+		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
+		       v.nickname, v.address, v.position
+		FROM iam.users v
+		WHERE v.id = $1::text::bigint AND v.deleted_at IS NULL
 	`
 	return postgres.QueryOne[model.UserView](ctx, r.store, query, id)
 }
 
 func (r *userRepositoryImpl) GetByEmail(ctx context.Context, email string) (*model.UserView, error) {
 	query := `
-		SELECT id, name, phone, email, email_verified_at, is_active, is_eo,
-		       password_hash IS NOT NULL AS has_password, created_at, updated_at, version, deleted_at,
-		       nickname, address, position
-		FROM iam.users
-		WHERE lower(btrim(email)) = lower(btrim($1)) AND deleted_at IS NULL
+		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active, v.is_eo,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name = 'JURI') AS is_juri,
+		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
+		       v.nickname, v.address, v.position
+		FROM iam.users v
+		WHERE lower(btrim(v.email)) = lower(btrim($1)) AND v.deleted_at IS NULL
 	`
 	return postgres.QueryOne[model.UserView](ctx, r.store, query, email)
 }
@@ -131,6 +138,7 @@ func (r *userRepositoryImpl) GetProfile(ctx context.Context, id string) (*model.
 func (r *userRepositoryImpl) List(ctx context.Context, filter model.UserFilter) ([]model.UserView, error) {
 	query := `
 		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active, v.is_eo,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name = 'JURI') AS is_juri,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
 		       v.nickname, v.address, v.position
 		FROM iam.users v
