@@ -68,6 +68,15 @@ func (u *UserUsecase) Create(ctx context.Context, actorID string, req *model.Cre
 		if err != nil {
 			return err
 		}
+		if hash != nil && req.Email != nil && *req.Email != "" {
+			if err := u.users.VerifyEmail(txCtx, id); err != nil {
+				return err
+			}
+			c, err = u.users.GetByID(txCtx, id)
+			if err != nil {
+				return err
+			}
+		}
 		if req.IsJuri {
 			if err := u.users.AssignGlobalRole(txCtx, id, "JURI"); err != nil {
 				return err
@@ -120,6 +129,11 @@ func (u *UserUsecase) Update(ctx context.Context, actorID, targetID string, req 
 		if hash != nil {
 			if err := u.users.UpdatePassword(txCtx, targetID, *hash); err != nil {
 				return err
+			}
+			if uView.Email != nil && *uView.Email != "" && uView.EmailVerifiedAt == nil {
+				if err := u.users.VerifyEmail(txCtx, targetID); err != nil {
+					return err
+				}
 			}
 		}
 		if req.IsJuri != nil {
