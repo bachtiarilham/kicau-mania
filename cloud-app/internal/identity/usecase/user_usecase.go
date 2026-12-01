@@ -99,6 +99,15 @@ func (u *UserUsecase) Update(ctx context.Context, actorID, targetID string, req 
 		req.Email = &trimmed
 	}
 
+	var hash *string
+	if req.Password != nil && *req.Password != "" {
+		h, err := u.passwords.Hash(ctx, *req.Password)
+		if err != nil {
+			return nil, err
+		}
+		hash = &h
+	}
+
 	var updated *model.UserView
 	err := u.tx.Do(ctx, func(txCtx context.Context) error {
 		if err := u.users.SetMutationContext(txCtx, actorID, nil); err != nil {
@@ -107,6 +116,11 @@ func (u *UserUsecase) Update(ctx context.Context, actorID, targetID string, req 
 		uView, err := u.users.Update(txCtx, targetID, req)
 		if err != nil {
 			return err
+		}
+		if hash != nil {
+			if err := u.users.UpdatePassword(txCtx, targetID, *hash); err != nil {
+				return err
+			}
 		}
 		if req.IsJuri != nil {
 			if *req.IsJuri {
@@ -117,6 +131,8 @@ func (u *UserUsecase) Update(ctx context.Context, actorID, targetID string, req 
 			if err != nil {
 				return err
 			}
+		}
+		if hash != nil || req.IsJuri != nil {
 			uView, err = u.users.GetByID(txCtx, targetID)
 			if err != nil {
 				return err
