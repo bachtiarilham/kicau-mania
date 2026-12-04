@@ -1,0 +1,29 @@
+name: kicau-seaweedfs
+
+services:
+  seaweedfs:
+    image: ${SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:latest}
+    container_name: kicau_seaweedfs
+    restart: unless-stopped
+    command: >
+      server -dir=/data -ip=kicau_seaweedfs
+      -master.volumeSizeLimitMB=1024
+      -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - seaweedfs_data:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+    networks:
+      - web_gateway
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  seaweedfs_data:
+
+networks:
+  web_gateway:
+    name: ${GATEWAY_NETWORK:-web_gateway}
+    external: true
