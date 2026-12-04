@@ -30,7 +30,11 @@ func (p *process) Stop() {
 		default:
 		}
 		// FFmpeg flushes its MP4 trailer on q, on Windows as well as Linux.
-		_, _ = io.WriteString(p.stdin, "q\n")
+		if p.stdin != nil {
+			_, _ = io.WriteString(p.stdin, "q\n")
+		} else {
+			_ = p.cmd.Process.Kill()
+		}
 		select {
 		case <-p.done:
 		case <-time.After(15 * time.Second):
@@ -41,20 +45,24 @@ func (p *process) Stop() {
 }
 
 func Start(ctx context.Context, binary string, args []string, stdout io.Writer) (media.Process, error) {
-	return start(ctx, binary, args, stdout, nil, false)
+	return start(ctx, binary, args, stdout, nil, nil, false)
 }
 
 // StartWithDiagnostics sends stderr to a bounded parser, never a logger.
 func StartWithDiagnostics(ctx context.Context, binary string, args []string, stdout, stderr io.Writer) (media.Process, error) {
-	return start(ctx, binary, args, stdout, stderr, false)
+	return start(ctx, binary, args, stdout, stderr, nil, false)
 }
 
 // StartMediaServer requests a graceful MediaMTX shutdown on supported platforms.
 func StartMediaServer(ctx context.Context, binary string, args []string, stdout io.Writer) (media.Process, error) {
-	return start(ctx, binary, args, stdout, nil, true)
+	return start(ctx, binary, args, stdout, nil, nil, true)
 }
 
-func start(ctx context.Context, binary string, args []string, stdout, stderr io.Writer, mediaServer bool) (media.Process, error) {
+func StartWithInput(ctx context.Context, binary string, args []string, stdin io.Reader, stderr io.Writer) (media.Process, error) {
+	return start(ctx, binary, args, nil, stderr, stdin, false)
+}
+
+func start(ctx context.Context, binary string, args []string, stdout, stderr io.Writer, stdin io.Reader, mediaServer bool) (media.Process, error) {
 	cmd := exec.CommandContext(ctx, binary, args...)
 	if mediaServer {
 		cmd.Cancel = func() error { return stopMediaServer(cmd.Process) }
@@ -69,9 +77,21 @@ func start(ctx context.Context, binary string, args []string, stdout, stderr io.
 	if mediaServer && stdout != nil {
 		cmd.Stderr = stdout
 	}
-	in, e := cmd.StdinPipe()
-	if e != nil {
-		return nil, e
+	var in io.WriteCloser
+	if stdin == nil {
+		var err error
+		in, err = cmd.StdinPipe()
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		cmd.Stdin = stdin
+		cmd.WaitDelay = time.Second
+	}
+	closeInput := func() {
+		if in != nil {
+			_ = in.Close()
+		}
 	}
 	p := &process{cmd: cmd, stdin: in, done: make(chan struct{})}
 	launched := make(chan error, 1)
@@ -84,13 +104,13 @@ func start(ctx context.Context, binary string, args []string, stdout, stderr io.
 		}
 		attach, release, err := protectProcess(cmd)
 		if err != nil {
-			in.Close()
+			closeInput()
 			launched <- err
 			return
 		}
 		if err = cmd.Start(); err != nil {
 			release()
-			in.Close()
+			closeInput()
 			launched <- err
 			return
 		}
@@ -98,14 +118,14 @@ func start(ctx context.Context, binary string, args []string, stdout, stderr io.
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
 			release()
-			in.Close()
+			closeInput()
 			launched <- err
 			return
 		}
 		launched <- nil
 		p.err = cmd.Wait()
 		release()
-		in.Close()
+		closeInput()
 		close(p.done)
 	}()
 	if err := <-launched; err != nil {

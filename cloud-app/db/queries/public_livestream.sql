@@ -12,7 +12,7 @@ WHERE engine_id = $1::text::bigint AND session_id = $2 ORDER BY channel_id COLLA
 
 -- name: LiveClosePrevious
 UPDATE media.live_grants SET closed_at = NOW()
-WHERE engine_id = $1::text::bigint AND session_id <> $2 AND closed_at IS NULL;
+WHERE engine_id = $1::text::bigint AND session_id <> $2 AND closed_at IS NULL AND channel_id NOT LIKE 'web-grid-%';
 
 -- name: LiveInsertGrant
 INSERT INTO media.live_grants (engine_id, session_id, channel_id, path, credential_hash, pairing_hash, expires_at)

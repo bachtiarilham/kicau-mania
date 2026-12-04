@@ -1,5 +1,12 @@
 # Livestream publik di VPS dev
 
+## Siaran web dengan iklan
+
+1. Deploy cloud-app dengan migrasi `021_livestream_program.up.sql`, image yang menyertakan `ffprobe`, dan ukuran tmpfs dari Compose terbaru. Bucket media perlu izin PutObject, GetObject, dan DeleteObject pada prefiks `livestream-ads/`.
+2. Perbarui stack katalog multi-arena dan konfigurasi Nginx. Jalankan `nginx -t` sebelum reload. Pastikan `/api/v1/public/livestream-programs` mengembalikan `{"success":true,"data":[]}` ketika siaran OFF. Endpoint katalog kamera lama masih dapat digunakan selama rollout.
+3. Rilis web, Local App, dan desktop dari versi yang kompatibel. Setelah pairing, buka **Kelola Iklan** di sidebar Operator dan tambahkan MP4 H.264 dengan audio AAC jika ada. Maksimum 128 MiB per video dan 24 video per arena. Sakelar **Siaran web** berada di panel Operator dan kembali OFF setelah Local App restart.
+4. Uji iklan, putar satu ronde, cek playlist HLS grid, lalu pastikan iklan kembali saat ronde selesai. Matikan siaran saat ronde lain masih merekam dan pastikan tayangan publik berhenti. Periksa autoplay di Chrome dan Safari, serta CPU Local App saat 24 kamera merekam dan masuk ke grid bersamaan.
+
 ## Mode multi-arena
 
 1. Siapkan migrasi `017_public_livestream.up.sql` sesuai [runbook VPS](../devops_runbook.md). Tambahkan `LIVESTREAM_INGEST_URL=rtmps://ingest-dev.megaallstararena.com:1936` dan `LIVESTREAM_INTERNAL_KEY` acak minimal 32 karakter ke `/opt/apps/kicau-mania/app.env`. Deploy rilis cloud-app yang mendukung multi-arena agar konfigurasi disalin ke rilis aktif. Dari VPS, uji endpoint internal sebelum mengganti stack pilot.

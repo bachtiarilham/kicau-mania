@@ -32,6 +32,7 @@ type Handlers struct {
 	Recording *recordingDelivery.Handler
 	Streaming *streamingDelivery.Handler
 	Rounds    *competitionDelivery.Handler
+	Program   *streamingDelivery.ProgramHandler
 }
 
 // Router godoc
@@ -80,6 +81,9 @@ func Router(c config.Config, handlers Handlers) *gin.Engine {
 		r.GET("/readyz", func(ctx *gin.Context) { response.JSON(ctx, 503, false, "Engine setup required", nil, nil) })
 	}
 	g := r.Group("/api/v1", middleware.Operator(c.Token, c.LocalControlToken, c.AccessMode == "lan", c.Origins))
+	if handlers.Program != nil && c.AccessMode == "lan" {
+		handlers.Program.Routes(r.Group("/api/v1", middleware.LocalControl(c.LocalControlToken, c.Origins)))
+	}
 	if handlers.Desktop != nil && c.AccessMode == "lan" {
 		handlers.Desktop.Routes(r.Group("/api/v1", middleware.LocalControl(c.LocalControlToken, c.Origins)))
 	}

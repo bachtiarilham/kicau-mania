@@ -52,6 +52,12 @@ func (h *Handler) InternalLiveRoutes(r *gin.Engine) {
 		}
 		c.Header("Cache-Control", "no-store")
 	})
+	if programs, ok := h.UC.(programBusiness); ok {
+		g.GET("/programs", func(c *gin.Context) {
+			rows, err := programs.LivePrograms(c.Request.Context())
+			send(c, rows, err)
+		})
+	}
 	g.GET("/cameras", func(c *gin.Context) {
 		rows, err := uc.LiveCameras(c.Request.Context())
 		send(c, rows, err)

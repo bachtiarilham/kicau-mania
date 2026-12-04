@@ -26,6 +26,9 @@ import (
 	"kicau.local/edge/internal/infra/ffmpeg"
 	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/infra/network"
+	streamingDelivery "kicau.local/edge/internal/streaming/delivery"
+	streamingUsecase "kicau.local/edge/internal/streaming/usecase"
+	streamingWorker "kicau.local/edge/internal/streaming/worker"
 )
 
 type Coordinator struct {
@@ -41,6 +44,7 @@ type Coordinator struct {
 	arenaMu    sync.Mutex
 	rounds     *competitionDelivery.Handler
 	roundClock *competitionUsecase.Rounds
+	bridge     *cloudMedia.Bridge
 }
 
 func NewCoordinator(ctx context.Context, c config.Config) (*Coordinator, error) {
@@ -60,7 +64,8 @@ func NewCoordinator(ctx context.Context, c config.Config) (*Coordinator, error) 
 	if e != nil {
 		return nil, e
 	}
-	m.shell = delivery.Router(c, delivery.Handlers{Setup: m.setup, Desktop: &desktopDelivery.Handler{Cloud: bridge}, Rounds: m.rounds})
+	m.bridge = bridge
+	m.shell = delivery.Router(c, delivery.Handlers{Setup: m.setup, Desktop: &desktopDelivery.Handler{Cloud: bridge}, Rounds: m.rounds, Program: &streamingDelivery.ProgramHandler{Ads: bridge}})
 	return m, nil
 }
 
@@ -106,6 +111,34 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 	}
 	r.container.Handlers.Setup = m.setup
 	r.container.Handlers.Rounds = m.rounds
+	var sources []string
+	var audioSource string
+	var hasExplicitAudio bool
+	for _, camera := range c.Channels {
+		if camera.ID == config.ArenaCameraID {
+			continue
+		}
+		source, err := r.container.ChannelCatalog.HubRTSP(camera.ID)
+		if err != nil {
+			continue
+		}
+		sources = append(sources, source)
+		if camera.HasAudio != nil && !*camera.HasAudio {
+			continue
+		}
+		if audioSource == "" || !hasExplicitAudio && camera.HasAudio != nil {
+			audioSource = source
+			hasExplicitAudio = camera.HasAudio != nil
+		}
+	}
+	runningRound := func() (arenaID, runID string) {
+		if snapshot := m.roundClock.Current(); snapshot != nil && snapshot.State == "RUNNING" {
+			return snapshot.ArenaID, snapshot.RunID
+		}
+		return "", ""
+	}
+	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources)
+	r.container.Handlers.Program = &streamingDelivery.ProgramHandler{Program: r.program, Ads: m.bridge}
 	r.container.Sessions.SetCompetitionCompletion(m.roundClock.Completed)
 	r.handler = delivery.Router(c, r.container.Handlers)
 	return r, nil
@@ -223,7 +256,8 @@ func (m *Coordinator) Cancel(id string) error {
 }
 
 func (m *Coordinator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "GET" && r.Method != "HEAD" && !strings.HasPrefix(r.URL.Path, "/api/v1/setup/") {
+	if r.Method != "GET" && r.Method != "HEAD" && !strings.HasPrefix(r.URL.Path, "/api/v1/setup/") &&
+		r.URL.Path != "/api/v1/desktop/livestream/ads/upload" && r.URL.Path != "/api/v1/desktop/livestream/ads/edit" {
 		m.ops.Lock()
 		defer m.ops.Unlock()
 	}
@@ -264,6 +298,7 @@ type engineRuntime struct {
 	cancel    context.CancelFunc
 	mediaDone chan struct{}
 	started   []interface{ Close() }
+	program   *streamingUsecase.Program
 }
 
 func startRuntime(parent context.Context, c config.Config) (*engineRuntime, error) {
@@ -330,6 +365,9 @@ func startRuntime(parent context.Context, c config.Config) (*engineRuntime, erro
 }
 
 func (r *engineRuntime) close() {
+	if r.program != nil {
+		r.program.Close()
+	}
 	r.container.Background.Close()
 	r.container.Sessions.Close()
 	r.container.Handlers.Streaming.Close()

@@ -1,0 +1,38 @@
+package livestream
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestProgramsOnlyExposeHLSWhenGridIsReady(t *testing.T) {
+	const grid = "a-2-e-9-web-grid-0123456789abcdef0123456789abcdef"
+	const ad = "abcdef0123456789abcdef0123456789"
+	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/livestream/programs" || r.Header.Get("X-Livestream-Key") != "test-key" {
+			t.Error("wrong upstream request")
+		}
+		fmt.Fprintf(w, `{"success":true,"data":[{"arena_id":"1","arena_name":"First","mode":"ADS","revision":1,"ads":[{"id":"%s","name":"Sponsor.mp4"}]},{"arena_id":"2","arena_name":"Second","mode":"ROUND","revision":0,"ads":[],"path":"%s"}]}`, ad, grid)
+	}))
+	defer cloud.Close()
+	catalog, err := New(nil, "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog.UseCloud(Cloud{Base: cloud.URL, Key: "test-key"})
+
+	waiting, err := catalog.Programs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(waiting) != 2 || waiting[0].Ads[0].URL != "/api/v1/public/livestream-ads/1/"+ad || waiting[1].StreamURL != "" {
+		t.Fatalf("unexpected catalog before ready: %+v", waiting)
+	}
+	catalog.ready = map[string]bool{grid: true}
+	playing, err := catalog.Programs(t.Context())
+	if err != nil || playing[1].StreamURL != "/live/"+grid+"/index.m3u8" {
+		t.Fatalf("unexpected catalog after ready: %+v, %v", playing, err)
+	}
+}

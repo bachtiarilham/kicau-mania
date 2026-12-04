@@ -1,0 +1,80 @@
+package usecase
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"kicau.cloud/control/internal/apperror"
+	core "kicau.cloud/control/internal/core/model"
+	"kicau.cloud/control/internal/media/model"
+)
+
+const gridPrefix = "web-grid-"
+
+var programID = regexp.MustCompile("^[a-f0-9]{32}$")
+
+func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token string, in model.ProgramRequest) (model.LiveGrant, error) {
+	var grant model.LiveGrant
+	if !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != "ADS" && in.Mode != "ROUND") ||
+		(in.Mode == "ROUND" && !programID.MatchString(in.RunID)) || (in.Mode != "ROUND" && in.RunID != "") {
+		return grant, apperror.ErrInvalid
+	}
+	arena, engineID, pairing := text(engine, "arena_id"), text(engine, "id"), hash(token)
+	err := u.DB.Do(ctx, func(tx context.Context) error {
+		if _, err := u.DB.One(tx, "LiveProgramLockArena", arena); err != nil {
+			return err
+		}
+		if _, err := u.DB.One(tx, "LiveLockEngine", engineID, pairing); err != nil {
+			return err
+		}
+		prior, err := u.DB.One(tx, "LiveProgramGet", arena)
+		if err != nil && !errors.Is(err, apperror.ErrNotFound) {
+			return err
+		}
+		owns := text(prior, "instance") == in.Instance && text(prior, "engine_id") == engineID && text(prior, "pairing_hash") == pairing
+		if in.Mode == "OFF" && !owns {
+			return nil
+		}
+		if core.Flag(prior, "active") && !owns {
+			return apperror.ErrConflict
+		}
+		if run := text(prior, "run_id"); run != "" && (run != in.RunID || !owns) {
+			if err := u.DB.Exec(tx, "LiveCloseSession", text(prior, "engine_id"), run, text(prior, "pairing_hash")); err != nil {
+				return err
+			}
+		}
+		if in.Mode == "OFF" {
+			return u.DB.Exec(tx, "LiveProgramDelete", arena, engineID, in.Instance)
+		}
+		if in.Mode == "ROUND" {
+			origin, err := url.Parse(u.LiveIngestURL)
+			if err != nil || origin.Scheme != "rtmps" || origin.Hostname() == "" || origin.User != nil ||
+				(origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || len(u.LiveKey) < 32 {
+				return apperror.ErrUnavailable
+			}
+			channel := gridPrefix + in.RunID
+			path := "a-" + arena + "-e-" + engineID + "-" + channel
+			mac := hmac.New(sha256.New, []byte(u.LiveKey))
+			mac.Write([]byte(strings.Join([]string{"live/program", pairing, in.Instance, path}, "\x00")))
+			password := hex.EncodeToString(mac.Sum(nil))
+			origin.Path = "/" + path
+			origin.RawQuery = url.Values{"user": {"publisher"}, "pass": {password}}.Encode()
+			if err := u.DB.Exec(tx, "LiveProgramUpsertGrant", engineID, in.RunID, channel, path, hash(password), pairing); err != nil {
+				return err
+			}
+			grant = model.LiveGrant{ChannelID: channel, URL: origin.String()}
+		}
+		return u.DB.Exec(tx, "LiveProgramPut", arena, engineID, pairing, in.Instance, in.Mode, in.RunID)
+	})
+	return grant, err
+}
+
+func (u *UseCase) LivePrograms(ctx context.Context) ([]core.Record, error) {
+	return u.DB.Many(ctx, "LiveProgramCatalog")
+}

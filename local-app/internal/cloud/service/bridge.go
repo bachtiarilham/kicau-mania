@@ -236,6 +236,12 @@ func (b *Bridge) call(c context.Context, p Pairing, method, path string, body an
 	if res.StatusCode == 401 || res.StatusCode == 403 {
 		return apperror.ErrForbidden
 	}
+	if (path == adsPath || path == "/livestream/program") && res.StatusCode == http.StatusConflict {
+		return apperror.ErrConflict
+	}
+	if (path == adsPath || path == "/livestream/program") && res.StatusCode == http.StatusBadRequest {
+		return apperror.ErrInvalid
+	}
 	if res.StatusCode == http.StatusNotFound && path == "/uploads/named" {
 		return apperror.ErrNotFound
 	}

@@ -62,6 +62,19 @@ func main() {
 			log.Print(err)
 		}
 	})
+	mux.HandleFunc("GET /api/v1/public/livestream-programs", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		programs, err := catalog.Programs(r.Context())
+		if err != nil {
+			http.Error(w, "Livestream catalog unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(struct {
+			Success bool                 `json:"success"`
+			Data    []livestream.Program `json:"data"`
+		}{true, programs})
+	})
 	mux.HandleFunc("GET /live/snapshots/{filename}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := strings.CutSuffix(r.PathValue("filename"), ".jpg")
 		if !ok {

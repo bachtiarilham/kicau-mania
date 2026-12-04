@@ -1,0 +1,70 @@
+package livestream
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+
+	"kicau.cloud/control/internal/media/model"
+)
+
+type ProgramAd struct {
+	model.Ad
+	URL string `json:"url"`
+}
+
+type Program struct {
+	ArenaID   string      `json:"arena_id"`
+	ArenaName string      `json:"arena_name"`
+	Mode      string      `json:"mode"`
+	Revision  int64       `json:"revision"`
+	Ads       []ProgramAd `json:"ads"`
+	StreamURL string      `json:"stream_url,omitempty"`
+}
+
+func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
+	programs := []Program{}
+	if c.cloud == nil {
+		return programs, nil
+	}
+	req, err := c.cloud.request(ctx, http.MethodGet, "/programs", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("cloud programs: HTTP %d", resp.StatusCode)
+	}
+	var out struct {
+		Success bool `json:"success"`
+		Data    []struct {
+			Program
+			Path string `json:"path"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&out); err != nil {
+		return nil, err
+	}
+	if !out.Success {
+		return nil, fmt.Errorf("cloud programs unavailable")
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	for _, row := range out.Data {
+		p := row.Program
+		for i := range p.Ads {
+			p.Ads[i].URL = "/api/v1/public/livestream-ads/" + p.ArenaID + "/" + p.Ads[i].ID
+		}
+		if p.Mode == "ROUND" && managedPath.MatchString(row.Path) && c.ready[row.Path] {
+			p.StreamURL = "/live/" + row.Path + "/index.m3u8"
+		}
+		programs = append(programs, p)
+	}
+	return programs, nil
+}

@@ -89,13 +89,13 @@ func (c *Catalog) Run(ctx context.Context) {
 		if c.cloud != nil {
 			liveArenas := map[string]bool{}
 			for _, camera := range cameras {
-				if ready[camera.ID] {
+				if ready[camera.ID] && !strings.HasPrefix(camera.Name, "web-grid-") {
 					liveArenas[camera.ArenaID] = true
 				}
 			}
 			visible = make([]Camera, 0, len(cameras))
 			for _, camera := range cameras {
-				if liveArenas[camera.ArenaID] {
+				if liveArenas[camera.ArenaID] && !strings.HasPrefix(camera.Name, "web-grid-") {
 					visible = append(visible, camera)
 				}
 			}

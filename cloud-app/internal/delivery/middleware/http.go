@@ -17,6 +17,7 @@ import (
 	"kicau.cloud/control/internal/core/model"
 	"kicau.cloud/control/internal/delivery/rest/response"
 	"kicau.cloud/control/internal/infra/logger"
+	mediaModel "kicau.cloud/control/internal/media/model"
 )
 
 var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -61,11 +62,19 @@ func Recover() gin.HandlerFunc {
 func Limits(timeout time.Duration) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		limit := int64(2 * 1024 * 1024)
+		requestTimeout := timeout
 		if strings.HasSuffix(c.Request.URL.Path, "/proof") {
 			limit = 6 * 1024 * 1024
 		}
+		if c.Request.Method == http.MethodPost && c.Request.URL.Path == "/api/v1/engine/media/livestream/ads" {
+			limit = mediaModel.MaxAdSize
+			requestTimeout = 4 * time.Minute
+			controller := http.NewResponseController(c.Writer)
+			_ = controller.SetReadDeadline(time.Now().Add(requestTimeout))
+			_ = controller.SetWriteDeadline(time.Now().Add(requestTimeout + time.Second))
+		}
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
-		ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
+		ctx, cancel := context.WithTimeout(c.Request.Context(), requestTimeout)
 		defer cancel()
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
