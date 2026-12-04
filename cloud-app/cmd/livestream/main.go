@@ -46,7 +46,7 @@ func main() {
 		catalog.UseCloud(cloud)
 		mux.HandleFunc("POST /internal/authorize", catalog.Authorize)
 	}
-	mux.HandleFunc("GET /api/v1/public/livestreams", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET "+livestream.PublicStreamsPath, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		streams, err := catalog.Streams()
@@ -54,15 +54,12 @@ func main() {
 			http.Error(w, "Livestream catalog unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		err = json.NewEncoder(w).Encode(struct {
-			Success bool                `json:"success"`
-			Data    []livestream.Stream `json:"data"`
-		}{true, streams})
+		err = json.NewEncoder(w).Encode(livestream.PublicCatalog[livestream.Stream]{Success: true, Data: streams})
 		if err != nil {
 			log.Print(err)
 		}
 	})
-	mux.HandleFunc("GET /api/v1/public/livestream-programs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET "+livestream.PublicProgramsPath, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		programs, err := catalog.Programs(r.Context())
@@ -70,10 +67,7 @@ func main() {
 			http.Error(w, "Livestream catalog unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(struct {
-			Success bool                 `json:"success"`
-			Data    []livestream.Program `json:"data"`
-		}{true, programs})
+		_ = json.NewEncoder(w).Encode(livestream.PublicCatalog[livestream.Program]{Success: true, Data: programs})
 	})
 	mux.HandleFunc("GET /live/snapshots/{filename}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := strings.CutSuffix(r.PathValue("filename"), ".jpg")

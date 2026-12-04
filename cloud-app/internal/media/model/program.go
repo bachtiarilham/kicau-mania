@@ -7,6 +7,12 @@ import (
 
 const MaxAdSize = 128 << 20
 
+const (
+	PublicAdPrefix   = "/api/v1/public/livestream-ads/"
+	ProgramModeAds   = "ADS"
+	ProgramModeRound = "ROUND"
+)
+
 type ProgramRequest struct {
 	Instance string `json:"instance"`
 	Mode     string `json:"mode"`

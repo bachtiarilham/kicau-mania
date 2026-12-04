@@ -16,6 +16,18 @@ import (
 	"time"
 )
 
+const (
+	PublicStreamsPath  = "/api/v1/public/livestreams"
+	PublicProgramsPath = "/api/v1/public/livestream-programs"
+	PublicHLSPrefix    = "/live/"
+	HLSPlaylistSuffix  = "/index.m3u8"
+)
+
+type PublicCatalog[T any] struct {
+	Success bool `json:"success"`
+	Data    []T  `json:"data"`
+}
+
 type Camera struct {
 	ArenaID   string `json:"arena_id,omitempty"`
 	ArenaName string `json:"arena_name,omitempty"`
@@ -185,7 +197,7 @@ func (c *Catalog) capture(ctx context.Context, id string) error {
 	defer os.Remove(temp.Name())
 
 	err = exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-		"-threads", "1", "-i", c.hlsURL+"/"+id+"/index.m3u8", "-an", "-frames:v", "1",
+		"-threads", "1", "-i", c.hlsURL+"/"+id+HLSPlaylistSuffix, "-an", "-frames:v", "1",
 		"-vf", "scale=640:-2", "-filter_threads", "1", "-threads", "1", "-q:v", "4", "-y", temp.Name()).Run()
 	if err != nil {
 		return err
@@ -210,7 +222,7 @@ func (c *Catalog) Streams() ([]Stream, error) {
 	for _, camera := range c.cameras {
 		stream := Stream{Camera: camera, IsLive: c.ready[camera.ID]}
 		if stream.IsLive {
-			stream.StreamURL = "/live/" + camera.ID + "/index.m3u8"
+			stream.StreamURL = PublicHLSPrefix + camera.ID + HLSPlaylistSuffix
 		}
 		if info, err := os.Stat(c.snapshotPath(camera.ID)); err == nil {
 			stream.SnapshotURL = "/live/snapshots/" + camera.ID + ".jpg?v=" + strconv.FormatInt(info.ModTime().UnixNano(), 10)

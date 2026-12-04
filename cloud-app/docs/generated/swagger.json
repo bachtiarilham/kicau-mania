@@ -183,6 +183,124 @@
       ],
       "type": "object"
     },
+    "LivestreamCameraCatalog": {
+      "properties": {
+        "data": {
+          "items": {
+            "properties": {
+              "arena_id": {
+                "type": "string"
+              },
+              "arena_name": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "is_live": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "snapshot_url": {
+                "type": "string"
+              },
+              "stream_url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "is_live"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "type": "object"
+    },
+    "LivestreamProgramCatalog": {
+      "properties": {
+        "data": {
+          "items": {
+            "properties": {
+              "ads": {
+                "description": "Ordered ad playlist. Resolve each ad URL against the gateway origin.",
+                "items": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "url"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "arena_id": {
+                "type": "string"
+              },
+              "arena_name": {
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "ADS",
+                  "ROUND"
+                ],
+                "type": "string"
+              },
+              "revision": {
+                "description": "Ad playlist revision. Reload the playlist when this value changes.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "stream_url": {
+                "description": "Gateway-relative HLS playlist URL. Present only in ROUND when the stream is ready.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "arena_id",
+              "arena_name",
+              "mode",
+              "revision",
+              "ads"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "type": "object"
+    },
     "Login": {
       "additionalProperties": false,
       "properties": {
@@ -8239,83 +8357,109 @@
     },
     "/api/v1/public/livestream-ads/{arena}/{id}": {
       "get": {
+        "description": "Use the ad URL returned by the program catalog. Follow the redirect to the MP4. Fetch the original URL again when playback needs a fresh redirect.",
         "parameters": [
           {
-            "format": "uuid",
             "in": "path",
             "name": "arena",
+            "pattern": "^[1-9][0-9]*$",
             "required": true,
             "type": "string"
           },
           {
-            "format": "uuid",
             "in": "path",
             "name": "id",
+            "pattern": "^[a-f0-9]{32}$",
             "required": true,
             "type": "string"
           }
         ],
         "produces": [
+          "text/html",
           "application/json"
         ],
         "responses": {
-          "200": {
-            "description": "Success after commit",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "400": {
-            "description": "Invalid fields or business values",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Invalid or revoked session",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "403": {
-            "description": "Role/arena/roster access denied",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
+          "307": {
+            "description": "Temporary redirect to the MP4",
+            "headers": {
+              "Location": {
+                "type": "string"
+              }
             }
           },
           "404": {
-            "description": "Resource not found",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "409": {
-            "description": "Version, relationship or workflow conflict",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "429": {
-            "description": "Login attempt limit",
+            "description": "Ad is unavailable",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
           },
           "503": {
-            "description": "PostgreSQL/schema/Redis unavailable",
+            "description": "Ad storage is unavailable",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
           }
         },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "GET /api/v1/public/livestream-ads/{arena}/{id}",
+        "security": [],
+        "summary": "Open a public livestream ad",
         "tags": [
-          "public"
+          "Livestream viewer"
+        ]
+      }
+    },
+    "/api/v1/public/livestream-programs": {
+      "get": {
+        "description": "Mobile and web viewer flow:\n\n1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect.\n3. In ROUND, play stream_url using an HLS player when the URL appears. Keep playing available ads while the stream is unavailable or starting.\n4. Resolve stream_url and ads[].url against the same HTTPS origin as this catalog. The HLS player fetches playlists and segments through the gateway.",
+        "produces": [
+          "application/json",
+          "text/plain"
+        ],
+        "responses": {
+          "200": {
+            "description": "Current catalog",
+            "schema": {
+              "$ref": "#/definitions/LivestreamProgramCatalog"
+            }
+          },
+          "503": {
+            "description": "Catalog unavailable",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "security": [],
+        "summary": "Get arena livestream programs",
+        "tags": [
+          "Livestream viewer"
+        ]
+      }
+    },
+    "/api/v1/public/livestreams": {
+      "get": {
+        "description": "Camera-level catalog for existing viewers. Use /api/v1/public/livestream-programs for the arena program shown by the web and mobile viewer.",
+        "produces": [
+          "application/json",
+          "text/plain"
+        ],
+        "responses": {
+          "200": {
+            "description": "Current catalog",
+            "schema": {
+              "$ref": "#/definitions/LivestreamCameraCatalog"
+            }
+          },
+          "503": {
+            "description": "Catalog unavailable",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "security": [],
+        "summary": "Get the camera catalog",
+        "tags": [
+          "Livestream viewer"
         ]
       }
     },
@@ -9959,6 +10103,39 @@
         "summary": "PATCH /api/v1/users/{id}",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/live/{stream}/index.m3u8": {
+      "get": {
+        "description": "Open the exact stream_url from the program catalog. Let the HLS player follow the URLs for any additional playlists and segments.",
+        "parameters": [
+          {
+            "description": "Stream path component supplied in stream_url",
+            "in": "path",
+            "name": "stream",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/vnd.apple.mpegurl"
+        ],
+        "responses": {
+          "200": {
+            "description": "HLS playlist",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "404": {
+            "description": "Stream is unavailable"
+          }
+        },
+        "security": [],
+        "summary": "Play the HLS stream",
+        "tags": [
+          "Livestream viewer"
         ]
       }
     }

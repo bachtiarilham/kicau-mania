@@ -71,7 +71,7 @@ func (h *Handler) programRoutes(engine *gin.RouterGroup) {
 
 func (h *Handler) publicAdRoutes(r *gin.Engine) {
 	if uc, ok := h.UC.(programBusiness); ok {
-		r.GET("/api/v1/public/livestream-ads/:arena/:id", func(c *gin.Context) {
+		r.GET(model.PublicAdPrefix+":arena/:id", func(c *gin.Context) {
 			c.Header("Cache-Control", "no-store")
 			url, err := uc.PublicLiveAd(c.Request.Context(), c.Param("arena"), c.Param("id"))
 			if err != nil {

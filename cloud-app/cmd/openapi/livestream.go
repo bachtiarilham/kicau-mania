@@ -1,0 +1,116 @@
+package main
+
+import (
+	"reflect"
+	"strings"
+
+	"kicau.cloud/control/internal/livestream"
+	"kicau.cloud/control/internal/media/model"
+)
+
+func addPublicLivestream(paths, definitions object) {
+	program := catalogSchema(reflect.TypeFor[livestream.PublicCatalog[livestream.Program]]())
+	fields := program["properties"].(object)["data"].(object)["items"].(object)["properties"].(object)
+	fields["mode"].(object)["enum"] = []string{model.ProgramModeAds, model.ProgramModeRound}
+	fields["revision"].(object)["description"] = "Ad playlist revision. Reload the playlist when this value changes."
+	fields["ads"].(object)["description"] = "Ordered ad playlist. Resolve each ad URL against the gateway origin."
+	fields["stream_url"].(object)["description"] = "Gateway-relative HLS playlist URL. Present only in ROUND when the stream is ready."
+	definitions["LivestreamProgramCatalog"] = program
+	definitions["LivestreamCameraCatalog"] = catalogSchema(reflect.TypeFor[livestream.PublicCatalog[livestream.Stream]]())
+
+	paths[livestream.PublicProgramsPath] = publicLivestreamGet("Get arena livestream programs",
+		"Mobile and web viewer flow:\n\n"+
+			"1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n"+
+			"2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect.\n"+
+			"3. In ROUND, play stream_url using an HLS player when the URL appears. Keep playing available ads while the stream is unavailable or starting.\n"+
+			"4. Resolve stream_url and ads[].url against the same HTTPS origin as this catalog. The HLS player fetches playlists and segments through the gateway.",
+		[]string{"application/json", "text/plain"}, nil, catalogResponses("LivestreamProgramCatalog"))
+	paths[livestream.PublicStreamsPath] = publicLivestreamGet("Get the camera catalog",
+		"Camera-level catalog for existing viewers. Use "+livestream.PublicProgramsPath+" for the arena program shown by the web and mobile viewer.",
+		[]string{"application/json", "text/plain"}, nil, catalogResponses("LivestreamCameraCatalog"))
+	paths[model.PublicAdPrefix+"{arena}/{id}"] = publicLivestreamGet("Open a public livestream ad",
+		"Use the ad URL returned by the program catalog. Follow the redirect to the MP4. Fetch the original URL again when playback needs a fresh redirect.",
+		[]string{"text/html", "application/json"}, []object{
+			{"name": "arena", "in": "path", "type": "string", "required": true, "pattern": "^[1-9][0-9]*$"},
+			{"name": "id", "in": "path", "type": "string", "required": true, "pattern": "^[a-f0-9]{32}$"},
+		}, object{
+			"307": object{"description": "Temporary redirect to the MP4", "headers": object{"Location": object{"type": "string"}}},
+			"404": object{"description": "Ad is unavailable", "schema": object{"$ref": "#/definitions/Envelope"}},
+			"503": object{"description": "Ad storage is unavailable", "schema": object{"$ref": "#/definitions/Envelope"}},
+		})
+	paths[livestream.PublicHLSPrefix+"{stream}"+livestream.HLSPlaylistSuffix] = publicLivestreamGet("Play the HLS stream",
+		"Open the exact stream_url from the program catalog. Let the HLS player follow the URLs for any additional playlists and segments.",
+		[]string{"application/vnd.apple.mpegurl"}, []object{
+			{"name": "stream", "in": "path", "type": "string", "required": true, "description": "Stream path component supplied in stream_url"},
+		}, object{
+			"200": object{"description": "HLS playlist", "schema": object{"type": "string"}},
+			"404": object{"description": "Stream is unavailable"},
+		})
+}
+
+func publicLivestreamGet(summary, description string, produces []string, parameters []object, responses object) object {
+	get := object{
+		"summary": summary, "description": description, "tags": []string{"Livestream viewer"},
+		"security": []object{}, "produces": produces, "responses": responses,
+	}
+	if len(parameters) > 0 {
+		get["parameters"] = parameters
+	}
+	return object{"get": get}
+}
+
+func catalogResponses(definition string) object {
+	return object{
+		"200": object{"description": "Current catalog", "schema": object{"$ref": "#/definitions/" + definition}},
+		"503": object{"description": "Catalog unavailable", "schema": object{"type": "string"}},
+	}
+}
+
+func catalogSchema(value reflect.Type) object {
+	switch value.Kind() {
+	case reflect.String:
+		return object{"type": "string"}
+	case reflect.Bool:
+		return object{"type": "boolean"}
+	case reflect.Int64:
+		return object{"type": "integer", "format": "int64"}
+	case reflect.Slice:
+		return object{"type": "array", "items": catalogSchema(value.Elem())}
+	case reflect.Struct:
+		properties := object{}
+		var required []string
+		for field := range value.Fields() {
+			tag := field.Tag.Get("json")
+			if !field.IsExported() {
+				continue
+			}
+			if field.Anonymous && tag == "" && field.Type.Kind() == reflect.Struct {
+				embedded := catalogSchema(field.Type)
+				for key, schema := range embedded["properties"].(object) {
+					properties[key] = schema
+				}
+				embeddedRequired, _ := embedded["required"].([]string)
+				required = append(required, embeddedRequired...)
+				continue
+			}
+			name, options, _ := strings.Cut(tag, ",")
+			if name == "-" {
+				continue
+			}
+			if name == "" {
+				name = field.Name
+			}
+			properties[name] = catalogSchema(field.Type)
+			if !strings.Contains(options, "omitempty") && !strings.Contains(options, "omitzero") {
+				required = append(required, name)
+			}
+		}
+		schema := object{"type": "object", "properties": properties}
+		if len(required) > 0 {
+			schema["required"] = required
+		}
+		return schema
+	default:
+		panic("unsupported public catalog field type: " + value.String())
+	}
+}

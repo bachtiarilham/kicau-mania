@@ -21,8 +21,8 @@ var programID = regexp.MustCompile("^[a-f0-9]{32}$")
 
 func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token string, in model.ProgramRequest) (model.LiveGrant, error) {
 	var grant model.LiveGrant
-	if !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != "ADS" && in.Mode != "ROUND") ||
-		(in.Mode == "ROUND" && !programID.MatchString(in.RunID)) || (in.Mode != "ROUND" && in.RunID != "") {
+	if !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != model.ProgramModeAds && in.Mode != model.ProgramModeRound) ||
+		(in.Mode == model.ProgramModeRound && !programID.MatchString(in.RunID)) || (in.Mode != model.ProgramModeRound && in.RunID != "") {
 		return grant, apperror.ErrInvalid
 	}
 	arena, engineID, pairing := text(engine, "arena_id"), text(engine, "id"), hash(token)
@@ -52,7 +52,7 @@ func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token stri
 		if in.Mode == "OFF" {
 			return u.DB.Exec(tx, "LiveProgramDelete", arena, engineID, in.Instance)
 		}
-		if in.Mode == "ROUND" {
+		if in.Mode == model.ProgramModeRound {
 			origin, err := url.Parse(u.LiveIngestURL)
 			if err != nil || origin.Scheme != "rtmps" || origin.Hostname() == "" || origin.User != nil ||
 				(origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || len(u.LiveKey) < 32 {

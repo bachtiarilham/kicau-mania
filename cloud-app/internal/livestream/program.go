@@ -59,10 +59,10 @@ func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
 	for _, row := range out.Data {
 		p := row.Program
 		for i := range p.Ads {
-			p.Ads[i].URL = "/api/v1/public/livestream-ads/" + p.ArenaID + "/" + p.Ads[i].ID
+			p.Ads[i].URL = model.PublicAdPrefix + p.ArenaID + "/" + p.Ads[i].ID
 		}
-		if p.Mode == "ROUND" && managedPath.MatchString(row.Path) && c.ready[row.Path] {
-			p.StreamURL = "/live/" + row.Path + "/index.m3u8"
+		if p.Mode == model.ProgramModeRound && managedPath.MatchString(row.Path) && c.ready[row.Path] {
+			p.StreamURL = PublicHLSPrefix + row.Path + HLSPlaylistSuffix
 		}
 		programs = append(programs, p)
 	}
