@@ -4,9 +4,10 @@ FROM asset.arenas WHERE id = $1::text::bigint AND is_active FOR UPDATE;
 
 -- name: LiveProgramGet
 SELECT jsonb_build_object('instance', p.instance_id, 'engine_id', p.engine_id::text,
-    'pairing_hash', p.pairing_hash, 'run_id', p.run_id,
-    'active', p.expires_at > now() AND e.revoked_at IS NULL AND e.token_hash = p.pairing_hash)
+    'pairing_hash', p.pairing_hash, 'run_id', p.run_id, 'mode', p.mode,
+    'active', a.is_active AND p.expires_at > now() AND e.revoked_at IS NULL AND e.token_hash = p.pairing_hash)
 FROM media.live_programs p JOIN media.ingest_engines e ON e.id = p.engine_id
+JOIN asset.arenas a ON a.id = p.arena_id
 WHERE p.arena_id = $1::text::bigint;
 
 -- name: LiveProgramPut
@@ -26,7 +27,7 @@ ON CONFLICT (engine_id, session_id, channel_id) DO UPDATE SET expires_at = exclu
 
 -- name: LiveProgramCatalog
 SELECT jsonb_build_object('arena_id', a.id::text, 'arena_name', a.name, 'mode', p.mode,
-    'path', coalesce(g.path, ''), 'revision', coalesce(l.revision, 0), 'ads', coalesce(l.ads, '[]'::jsonb))
+    'path', coalesce(g.path, ''), 'run_id', p.run_id, 'revision', coalesce(l.revision, 0), 'ads', coalesce(l.ads, '[]'::jsonb))
 FROM media.live_programs p
 JOIN asset.arenas a ON a.id = p.arena_id
 JOIN media.ingest_engines e ON e.id = p.engine_id AND e.arena_id = p.arena_id AND e.token_hash = p.pairing_hash

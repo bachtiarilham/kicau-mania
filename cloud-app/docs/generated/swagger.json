@@ -198,6 +198,139 @@
       ],
       "type": "object"
     },
+    "LivestreamAudioMetricBatch": {
+      "example": {
+        "run_id": "b76f15f42ad443338c2c354ddb499335e",
+        "cameras": [
+          {
+            "channel_id": "lapak01",
+            "name": "Lapak 01"
+          }
+        ],
+        "samples": [
+          {
+            "channel_id": "lapak01",
+            "at_ms": 1796385600200,
+            "peak_dbfs": -20.1,
+            "rms_dbfs": -28.5
+          }
+        ]
+      },
+      "properties": {
+        "cameras": {
+          "items": {
+            "properties": {
+              "channel_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "channel_id",
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "samples": {
+          "items": {
+            "properties": {
+              "at_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "channel_id": {
+                "type": "string"
+              },
+              "peak_dbfs": {
+                "format": "double",
+                "type": "number"
+              },
+              "rms_dbfs": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "channel_id",
+              "at_ms",
+              "peak_dbfs",
+              "rms_dbfs"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "run_id",
+        "cameras",
+        "samples"
+      ],
+      "type": "object"
+    },
+    "LivestreamAudioMetricHistory": {
+      "properties": {
+        "cameras": {
+          "items": {
+            "properties": {
+              "channel_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "samples": {
+                "items": {
+                  "properties": {
+                    "at_ms": {
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "peak_dbfs": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "rms_dbfs": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "at_ms",
+                    "peak_dbfs",
+                    "rms_dbfs"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "channel_id",
+              "name",
+              "samples"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "run_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "cameras"
+      ],
+      "type": "object"
+    },
     "LivestreamCameraCatalog": {
       "properties": {
         "data": {
@@ -330,6 +463,10 @@
                 "type": "string"
               },
               "arena_name": {
+                "type": "string"
+              },
+              "audio_metrics_url": {
+                "description": "Gateway-relative history endpoint including run_id. Present when the ROUND stream and the camera roster are ready. Append from_ms and to_ms in Unix milliseconds.",
                 "type": "string"
               },
               "mode": {
@@ -7613,6 +7750,87 @@
         ]
       }
     },
+    "/api/v1/media/livestream-programs/current/audio-metrics": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "The paired owner of the current ROUND sends one batch per second. Use Unix milliseconds and keep the camera order from the live video grid. Each sample contains timestamped peak and RMS levels.",
+        "operationId": "postLivestreamAudioMetrics",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LivestreamAudioMetricBatch"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success after commit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [
+          {
+            "EngineAuth": []
+          }
+        ],
+        "summary": "Publish per-camera audio measurements",
+        "tags": [
+          "Livestream Audio Metrics"
+        ]
+      }
+    },
     "/api/v1/media/livestream-programs/{arena}/ads/{id}": {
       "get": {
         "description": "Use the ad URL returned by the program catalog. Follow the redirect to the MP4. Fetch the original URL again when playback needs a fresh redirect.",
@@ -7663,6 +7881,149 @@
         "summary": "Open a public livestream ad",
         "tags": [
           "Livestream Ads"
+        ]
+      }
+    },
+    "/api/v1/media/livestream-programs/{arena}/audio-metrics": {
+      "get": {
+        "description": "Use audio_metrics_url from the program catalog and append the inclusive bounds in Unix milliseconds from the HLS playback timeline. The maximum range is 12 seconds. Empty sample arrays mean the camera has no measurements in range.",
+        "operationId": "getLivestreamAudioMetrics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "arena",
+            "pattern": "^[1-9][0-9]*$",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "maximum": 100,
+            "minimum": 1,
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Use the run from audio_metrics_url.",
+            "in": "query",
+            "name": "run_id",
+            "pattern": "^[a-f0-9]{32}$",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "format": "int64",
+            "in": "query",
+            "minimum": 1,
+            "name": "from_ms",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "format": "int64",
+            "in": "query",
+            "minimum": 1,
+            "name": "to_ms",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Camera roster and timestamped audio levels",
+            "examples": {
+              "application/json": {
+                "data": {
+                  "run_id": "b76f15f42ad443338c2c354ddb499335e",
+                  "cameras": [
+                    {
+                      "channel_id": "lapak01",
+                      "name": "Lapak 01",
+                      "samples": [
+                        {
+                          "at_ms": 1796385600200,
+                          "peak_dbfs": -20.1,
+                          "rms_dbfs": -28.5
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "message": "Berhasil",
+                "success": true
+              }
+            },
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/LivestreamAudioMetricHistory"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [],
+        "summary": "Get per-camera audio history for live playback",
+        "tags": [
+          "Livestream Audio Metrics"
         ]
       }
     },

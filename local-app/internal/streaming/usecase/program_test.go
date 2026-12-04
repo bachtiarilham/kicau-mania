@@ -43,7 +43,7 @@ func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 	var round atomic.Value
 	round.Store("")
 	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "42", round.Load().(string) },
-		grid, worker.ProgramWorker{}, []string{"rtsp://camera"})
+		grid, worker.ProgramWorker{}, []string{"rtsp://camera"}, nil)
 	defer p.Close()
 
 	if p.Status().Enabled {
@@ -93,7 +93,7 @@ func TestProgramReportsCloudFailureUntilItCanSync(t *testing.T) {
 	cloud := &programCloud{updates: make(chan model.ProgramRequest, 10)}
 	cloud.reject.Store(true)
 	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "", "" },
-		testGrid{}, worker.ProgramWorker{}, nil)
+		testGrid{}, worker.ProgramWorker{}, nil, nil)
 	defer p.Close()
 	if _, err := p.Set(true); err != nil {
 		t.Fatal(err)

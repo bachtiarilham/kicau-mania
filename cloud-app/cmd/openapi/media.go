@@ -9,6 +9,10 @@ import (
 
 func operationAccess(path string) (tag, auth string) {
 	switch path {
+	case model.LivestreamProgramsPath + "/current" + model.AudioMetricsSuffix:
+		return "Livestream Audio Metrics", "EngineAuth"
+	case model.LivestreamProgramsPath + "/:arena" + model.AudioMetricsSuffix:
+		return "Livestream Audio Metrics", ""
 	case "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout":
 		return "auth", ""
 	case model.LivestreamProgramsPath + "/current":
@@ -77,6 +81,7 @@ func addMediaSchemas(paths, definitions object) {
 	definitions["LivestreamPlaylist"] = catalogSchema(reflect.TypeFor[model.Playlist]())
 	definitions["LiveGrant"] = catalogSchema(reflect.TypeFor[model.LiveGrant]())
 	definitions["SharedRecording"] = catalogSchema(reflect.TypeFor[model.PublicVideoWatch]())
+	addAudioMetricSchemas(paths, definitions)
 
 	describe := func(path, method, summary, description, successSchema string, array bool) {
 		operation := paths[path].(object)[method].(object)
@@ -109,4 +114,42 @@ func addMediaSchemas(paths, definitions object) {
 	for _, status := range []string{"401", "403", "409"} {
 		delete(paths[shared].(object)["get"].(object)["responses"].(object), status)
 	}
+}
+
+func addAudioMetricSchemas(paths, definitions object) {
+	const run = "b76f15f42ad443338c2c354ddb499335e"
+	camera := model.AudioMetricCamera{ChannelID: "lapak01", Name: "Lapak 01"}
+	point := model.AudioMetricPoint{AtMS: 1796385600200, PeakDBFS: -20.1, RMSDBFS: -28.5}
+	batch := catalogSchema(reflect.TypeFor[model.AudioMetricBatch]())
+	batch["example"] = model.AudioMetricBatch{
+		RunID: run, Cameras: []model.AudioMetricCamera{camera},
+		Samples: []model.AudioMetricSample{{ChannelID: camera.ChannelID, AudioMetricPoint: point}},
+	}
+	definitions["LivestreamAudioMetricBatch"] = batch
+	history := catalogSchema(reflect.TypeFor[model.AudioMetricHistory]())
+	definitions["LivestreamAudioMetricHistory"] = history
+	get := paths[model.LivestreamProgramsPath+"/{arena}"+model.AudioMetricsSuffix].(object)["get"].(object)
+	get["summary"] = "Get per-camera audio history for live playback"
+	get["operationId"] = "getLivestreamAudioMetrics"
+	get["description"] = "Use audio_metrics_url from the program catalog and append the inclusive bounds in Unix milliseconds from the HLS playback timeline. The maximum range is 12 seconds. Empty sample arrays mean the camera has no measurements in range."
+	get["parameters"] = append(get["parameters"].([]any),
+		object{"name": "run_id", "in": "query", "type": "string", "required": true, "pattern": "^[a-f0-9]{32}$", "description": "Use the run from audio_metrics_url."},
+		object{"name": "from_ms", "in": "query", "type": "integer", "format": "int64", "required": true, "minimum": 1},
+		object{"name": "to_ms", "in": "query", "type": "integer", "format": "int64", "required": true, "minimum": 1})
+	get["responses"].(object)["200"] = object{
+		"description": "Camera roster and timestamped audio levels",
+		"schema": object{"allOf": []object{
+			{"$ref": "#/definitions/Envelope"},
+			{"type": "object", "properties": object{"data": object{"$ref": "#/definitions/LivestreamAudioMetricHistory"}}},
+		}},
+		"examples": object{"application/json": object{"success": true, "message": "Berhasil",
+			"data": model.AudioMetricHistory{RunID: run, Cameras: []model.AudioMetricSeries{
+				{AudioMetricCamera: camera, Samples: []model.AudioMetricPoint{point}},
+			}},
+		}},
+	}
+	post := paths[model.LivestreamProgramsPath+"/current"+model.AudioMetricsSuffix].(object)["post"].(object)
+	post["summary"] = "Publish per-camera audio measurements"
+	post["operationId"] = "postLivestreamAudioMetrics"
+	post["description"] = "The paired owner of the current ROUND sends one batch per second. Use Unix milliseconds and keep the camera order from the live video grid. Each sample contains timestamped peak and RMS levels."
 }

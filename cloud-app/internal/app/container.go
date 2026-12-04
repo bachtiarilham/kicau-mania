@@ -24,6 +24,7 @@ import (
 	"kicau.cloud/control/internal/infra/postgres"
 	redisInfra "kicau.cloud/control/internal/infra/redis"
 	mediaModel "kicau.cloud/control/internal/media/model"
+	mediaRepo "kicau.cloud/control/internal/media/repository"
 	mediaService "kicau.cloud/control/internal/media/service"
 	mediaUC "kicau.cloud/control/internal/media/usecase"
 )
@@ -120,10 +121,11 @@ func New(ctx context.Context, cfg config.Config) (*Container, error) {
 	liveKey := cfg.LiveInternalKey
 	mh := &mediaDelivery.Handler{LiveKey: liveKey,
 		UC: &mediaUC.UseCase{LiveKey: liveKey, LiveIngestURL: cfg.LiveIngestURL,
-			DB:       db,
-			ACL:      c.User,
-			Objects:  objects,
-			WhatsApp: waSender,
+			DB:           db,
+			ACL:          c.User,
+			Objects:      objects,
+			AudioMetrics: mediaRepo.AudioMetrics{Client: r.Client},
+			WhatsApp:     waSender,
 		},
 	}
 

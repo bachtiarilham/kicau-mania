@@ -121,6 +121,7 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 	})
 	h.liveEngineRoutes(engine)
 	h.programRoutes(engine)
+	h.engineAudioRoutes(engine)
 	createUpload := func(c *gin.Context) {
 		var b model.Upload
 		if !request.Bind(c, &b) {
@@ -150,6 +151,7 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 
 func (h *Handler) PublicRoutes(r *gin.Engine) {
 	h.publicAdRoutes(r)
+	h.publicAudioRoutes(r)
 	r.GET("/v/:id", func(c *gin.Context) {
 		id := c.Param("id")
 		w, err := h.UC.PublicWatch(c.Request.Context(), id)

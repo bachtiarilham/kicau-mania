@@ -27,6 +27,7 @@ import (
 	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/infra/network"
 	streamingDelivery "kicau.local/edge/internal/streaming/delivery"
+	streamingModel "kicau.local/edge/internal/streaming/model"
 	streamingUsecase "kicau.local/edge/internal/streaming/usecase"
 	streamingWorker "kicau.local/edge/internal/streaming/worker"
 )
@@ -112,6 +113,7 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 	r.container.Handlers.Setup = m.setup
 	r.container.Handlers.Rounds = m.rounds
 	var sources []string
+	var cameras []streamingModel.ProgramAudioCamera
 	var audioSource string
 	var hasExplicitAudio bool
 	for _, camera := range c.Channels {
@@ -123,6 +125,7 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 			continue
 		}
 		sources = append(sources, source)
+		cameras = append(cameras, streamingModel.ProgramAudioCamera{ChannelID: camera.ID, Name: camera.ID})
 		if camera.HasAudio != nil && !*camera.HasAudio {
 			continue
 		}
@@ -137,7 +140,10 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 		}
 		return "", ""
 	}
-	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources)
+	audio := &streamingUsecase.ProgramAudio{
+		Cameras: cameras, Subscribe: r.container.Audio.SubscribePreviewMetrics, Send: m.bridge.SendProgramAudio,
+	}
+	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources, audio)
 	r.container.Handlers.Program = &streamingDelivery.ProgramHandler{Program: r.program, Ads: m.bridge}
 	r.container.Sessions.SetCompetitionCompletion(m.roundClock.Completed)
 	r.handler = delivery.Router(c, r.container.Handlers)

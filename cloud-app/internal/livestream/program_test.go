@@ -14,7 +14,7 @@ func TestProgramsOnlyExposeHLSWhenGridIsReady(t *testing.T) {
 		if r.URL.Path != "/internal/livestream/programs" || r.Header.Get("X-Livestream-Key") != "test-key" {
 			t.Error("wrong upstream request")
 		}
-		fmt.Fprintf(w, `{"success":true,"data":[{"arena_id":"1","arena_name":"First","mode":"ADS","revision":1,"ads":[{"id":"%s","name":"Sponsor.mp4"}]},{"arena_id":"2","arena_name":"Second","mode":"ROUND","revision":0,"ads":[],"path":"%s"}]}`, ad, grid)
+		fmt.Fprintf(w, `{"success":true,"data":[{"arena_id":"1","arena_name":"First","mode":"ADS","revision":1,"ads":[{"id":"%s","name":"Sponsor.mp4"}]},{"arena_id":"2","arena_name":"Second","mode":"ROUND","revision":0,"ads":[],"path":"%s","run_id":"0123456789abcdef0123456789abcdef","audio_metrics_available":true}]}`, ad, grid)
 	}))
 	defer cloud.Close()
 	catalog, err := New(nil, "", "", t.TempDir())
@@ -27,12 +27,14 @@ func TestProgramsOnlyExposeHLSWhenGridIsReady(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(waiting) != 2 || waiting[0].Ads[0].URL != "/api/v1/media/livestream-programs/1/ads/"+ad || waiting[1].StreamURL != "" {
+	if len(waiting) != 2 || waiting[0].Ads[0].URL != "/api/v1/media/livestream-programs/1/ads/"+ad ||
+		waiting[1].StreamURL != "" || waiting[1].AudioMetricsURL != "" {
 		t.Fatalf("unexpected catalog before ready: %+v", waiting)
 	}
 	catalog.ready = map[string]bool{grid: true}
 	playing, err := catalog.Programs(t.Context())
-	if err != nil || playing[1].StreamURL != "/live/"+grid+"/index.m3u8" {
+	if err != nil || playing[1].StreamURL != "/live/"+grid+"/index.m3u8" ||
+		playing[1].AudioMetricsURL != "/api/v1/media/livestream-programs/2/audio-metrics?run_id=0123456789abcdef0123456789abcdef" {
 		t.Fatalf("unexpected catalog after ready: %+v, %v", playing, err)
 	}
 }

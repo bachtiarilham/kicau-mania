@@ -6,6 +6,14 @@ Swagger tersedia di `/api/docs/` dan [JSON hasil generasi](generated/swagger.jso
 
 Bagian **Livestream Programs** di Swagger memuat alur publik untuk web dan mobile. Mulai dari `GET /api/v1/media/livestream-programs`, lalu gunakan URL iklan atau HLS yang diberikan katalog. Swagger mencantumkan autentikasi per operasi media.
 
+### Grafik audio per kamera
+
+Ketika katalog menyertakan `audio_metrics_url`, gunakan URL relatif itu dari origin gateway dan pertahankan `run_id` pada query. Tambahkan `from_ms` dan `to_ms` sebagai waktu Unix UTC dalam milidetik. Keduanya inklusif dengan rentang paling panjang 12 detik. Respons memuat daftar kamera berurutan dan sampel `at_ms`, `peak_dbfs`, serta `rms_dbfs`. Kamera tanpa data memiliki `samples: []`. Setelah ronde berganti, URL lama untuk ronde tersebut mengembalikan 404.
+
+Ambil waktu tayang dari timeline HLS. Untuk iOS, gunakan `AVPlayerItem.currentDate()`. Untuk Android Media3, gunakan awal live window ditambah posisi pemutaran ketika anchor tersedia. Ambil 10 detik riwayat saat mulai dan minta tambahan setiap detik dengan sedikit tumpang tindih. Tampilkan maksimal 50 titik hingga waktu yang sedang tayang. Bekukan grafik saat buffering atau pause. Ambil ulang riwayat setelah seek dan hentikan polling saat layar masuk latar belakang atau tayangan kembali ke iklan.
+
+Sebelum merilis grafik, uji `EXT-X-PROGRAM-DATE-TIME` pada media playlist dev dan bandingkan momen suara pada dua kamera dengan momen yang terlihat di video. Target selisih maksimal 1 detik pada web, iOS, dan Android.
+
 Query SQL bukan endpoint tersendiri. Media desktop ditambahkan melalui migrasi 011. Tidak ada resource inventory owners/engines/devices lama, signup, Google atau reset email.
 
 ## Auth dan petugas

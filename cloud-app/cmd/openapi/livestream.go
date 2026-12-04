@@ -15,6 +15,7 @@ func addPublicLivestream(paths, definitions object) {
 	fields["revision"].(object)["description"] = "Ad playlist revision. Reload the playlist when this value changes."
 	fields["ads"].(object)["description"] = "Ordered ad playlist. Resolve each ad URL against the gateway origin."
 	fields["stream_url"].(object)["description"] = "Gateway-relative HLS playlist URL. Present only in ROUND when the stream is ready."
+	fields["audio_metrics_url"].(object)["description"] = "Gateway-relative history endpoint including run_id. Present when the ROUND stream and the camera roster are ready. Append from_ms and to_ms in Unix milliseconds."
 	definitions["LivestreamProgramCatalog"] = program
 	definitions["LivestreamCameraCatalog"] = catalogSchema(reflect.TypeFor[livestream.PublicCatalog[livestream.Stream]]())
 
@@ -74,6 +75,8 @@ func catalogSchema(value reflect.Type) object {
 		return object{"type": "boolean"}
 	case reflect.Int64:
 		return object{"type": "integer", "format": "int64"}
+	case reflect.Float64:
+		return object{"type": "number", "format": "double"}
 	case reflect.Slice:
 		return object{"type": "array", "items": catalogSchema(value.Elem())}
 	case reflect.Struct:

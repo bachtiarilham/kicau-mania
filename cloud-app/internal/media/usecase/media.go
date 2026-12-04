@@ -37,6 +37,7 @@ type UseCase struct {
 	DB                     Data
 	ACL                    Access
 	Objects                model.Objects
+	AudioMetrics           AudioMetricStore
 	WhatsApp               WhatsAppSender
 }
 

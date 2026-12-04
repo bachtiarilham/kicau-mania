@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"kicau.cloud/control/internal/apperror"
 	core "kicau.cloud/control/internal/core/model"
@@ -76,5 +77,20 @@ func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token stri
 }
 
 func (u *UseCase) LivePrograms(ctx context.Context) ([]core.Record, error) {
-	return u.DB.Many(ctx, "LiveProgramCatalog")
+	rows, err := u.DB.Many(ctx, "LiveProgramCatalog")
+	if err != nil || u.AudioMetrics == nil {
+		return rows, err
+	}
+	check, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
+	defer cancel()
+	for _, row := range rows {
+		if check.Err() != nil {
+			break
+		}
+		if text(row, "path") != "" && text(row, "mode") == model.ProgramModeRound &&
+			u.AudioMetrics.Available(check, text(row, "arena_id"), text(row, "run_id")) {
+			row["audio_metrics_available"] = true
+		}
+	}
+	return rows, nil
 }

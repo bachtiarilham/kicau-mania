@@ -16,12 +16,13 @@ type ProgramAd struct {
 }
 
 type Program struct {
-	ArenaID   string      `json:"arena_id"`
-	ArenaName string      `json:"arena_name"`
-	Mode      string      `json:"mode"`
-	Revision  int64       `json:"revision"`
-	Ads       []ProgramAd `json:"ads"`
-	StreamURL string      `json:"stream_url,omitempty"`
+	ArenaID         string      `json:"arena_id"`
+	ArenaName       string      `json:"arena_name"`
+	Mode            string      `json:"mode"`
+	Revision        int64       `json:"revision"`
+	Ads             []ProgramAd `json:"ads"`
+	StreamURL       string      `json:"stream_url,omitempty"`
+	AudioMetricsURL string      `json:"audio_metrics_url,omitempty"`
 }
 
 func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
@@ -45,7 +46,9 @@ func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
 		Success bool `json:"success"`
 		Data    []struct {
 			Program
-			Path string `json:"path"`
+			Path                  string `json:"path"`
+			RunID                 string `json:"run_id"`
+			AudioMetricsAvailable bool   `json:"audio_metrics_available"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&out); err != nil {
@@ -58,11 +61,15 @@ func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
 	defer c.mu.RUnlock()
 	for _, row := range out.Data {
 		p := row.Program
+		p.AudioMetricsURL = ""
 		for i := range p.Ads {
 			p.Ads[i].URL = PublicProgramsPath + "/" + p.ArenaID + "/ads/" + p.Ads[i].ID
 		}
 		if p.Mode == model.ProgramModeRound && managedPath.MatchString(row.Path) && c.ready[row.Path] {
 			p.StreamURL = PublicHLSPrefix + row.Path + HLSPlaylistSuffix
+			if row.AudioMetricsAvailable && row.RunID != "" {
+				p.AudioMetricsURL = PublicProgramsPath + "/" + p.ArenaID + model.AudioMetricsSuffix + "?run_id=" + row.RunID
+			}
 		}
 		programs = append(programs, p)
 	}

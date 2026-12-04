@@ -37,6 +37,13 @@ func (routeMedia) PublicLiveAd(context.Context, string, string) (string, error) 
 	return "https://storage.example.test/ad.mp4", nil
 }
 
+func (routeMedia) ReadAudioMetrics(_ context.Context, arena, run string, from, to int64) (media.AudioMetricHistory, error) {
+	if arena != "1" || run != "0123456789abcdef0123456789abcdef" || from != 1000 || to != 2000 {
+		return media.AudioMetricHistory{}, apperror.ErrNotFound
+	}
+	return media.AudioMetricHistory{RunID: run, Cameras: []media.AudioMetricSeries{}}, nil
+}
+
 func (routeMedia) UploadLiveAd(_ context.Context, _ core.Record, _, name string, body io.Reader) (media.Playlist, error) {
 	size, err := io.Copy(io.Discard, body)
 	if err != nil {
@@ -70,6 +77,9 @@ func TestMediaResourceRoutes(t *testing.T) {
 	}{
 		{"GET", "/api/v1/media/shared-recordings/00000000-0000-4000-8000-000000000000", "", http.StatusOK},
 		{"GET", "/api/v1/media/livestream-programs/1/ads/1234567890abcdef1234567890abcdef", "", http.StatusTemporaryRedirect},
+		{"GET", "/api/v1/media/livestream-programs/1/audio-metrics?run_id=0123456789abcdef0123456789abcdef&from_ms=1000&to_ms=2000", "", http.StatusOK},
+		{"GET", "/api/v1/media/livestream-programs/1/audio-metrics?run_id=0123456789abcdef0123456789abcdef", "", http.StatusBadRequest},
+		{"POST", "/api/v1/media/livestream-programs/current/audio-metrics", "user-token", http.StatusUnauthorized},
 		{"PUT", "/api/v1/media/livestream-programs/current", "user-token", http.StatusUnauthorized},
 		{"POST", "/api/v1/media/livestream-sessions", "user-token", http.StatusUnauthorized},
 		{"PUT", "/api/v1/media/recording-uploads/1/completion", "user-token", http.StatusUnauthorized},

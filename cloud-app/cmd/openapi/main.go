@@ -190,6 +190,8 @@ func main() {
 }
 func bodyName(path string) string {
 	switch path {
+	case model.LivestreamProgramsPath + "/current" + model.AudioMetricsSuffix:
+		return "LivestreamAudioMetricBatch"
 	case model.LivestreamProgramsPath + "/current":
 		return "LivestreamProgramUpdate"
 	case model.LivestreamProgramsPath + "/current/ad-playlist":

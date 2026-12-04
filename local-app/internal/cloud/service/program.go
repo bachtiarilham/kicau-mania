@@ -23,6 +23,14 @@ func (b *Bridge) ProgramPairing() (string, error) {
 	return p.ArenaID, err
 }
 
+func (b *Bridge) SendProgramAudio(ctx context.Context, batch model.ProgramAudioBatch) error {
+	p, err := b.broadcastPairing()
+	if err != nil {
+		return err
+	}
+	return b.call(ctx, p, http.MethodPost, currentProgramPath+"/audio-metrics", batch, nil)
+}
+
 func (b *Bridge) UpdateProgram(ctx context.Context, arena string, input model.ProgramRequest) (string, error) {
 	p, err := b.broadcastPairing()
 	if err != nil {

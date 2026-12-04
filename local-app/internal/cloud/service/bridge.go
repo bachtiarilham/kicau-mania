@@ -252,6 +252,9 @@ func (b *Bridge) call(c context.Context, p Pairing, method, path string, body an
 	if e = json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&env); e != nil || !env.Success {
 		return apperror.ErrUnavailable
 	}
+	if out == nil {
+		return nil
+	}
 	return json.Unmarshal(env.Data, out)
 }
 

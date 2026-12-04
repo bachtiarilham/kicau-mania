@@ -32,16 +32,17 @@ type Program struct {
 	worker     ProgramWorker
 	publisher  GridPublisher
 	sources    []string
+	audio      *ProgramAudio
 	wake       chan struct{}
 	done       <-chan struct{}
 	cancel     context.CancelFunc
 }
 
-func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher GridPublisher, worker ProgramWorker, sources []string) *Program {
+func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher GridPublisher, worker ProgramWorker, sources []string, audio *ProgramAudio) *Program {
 	ctx, cancel := context.WithCancel(ctx)
 	p := &Program{
 		status: model.ProgramStatus{State: "OFF"}, cloud: cloud, round: round, publisher: publisher, worker: worker, sources: sources,
-		wake: make(chan struct{}, 1), cancel: cancel,
+		wake: make(chan struct{}, 1), cancel: cancel, audio: audio,
 	}
 	p.done = worker.Start(func() { p.run(ctx) })
 	return p
@@ -243,8 +244,16 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	ready := make(chan struct{})
 	r.gridReady = ready
 	destination := r.destination
+	run := r.id
 	r.gridDone = p.worker.Start(func() {
 		defer cancel()
+		if p.audio != nil {
+			audioDone := p.worker.Start(func() { p.audio.publish(gridCtx, run, p.worker) })
+			defer func() {
+				cancel()
+				<-audioDone
+			}()
+		}
 		_ = p.publisher.PublishGrid(gridCtx, p.sources, destination, func() { close(ready) })
 	})
 }
