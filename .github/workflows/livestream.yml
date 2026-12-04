@@ -4,16 +4,20 @@ on:
     paths:
       - 'cloud-app/cmd/livestream/**'
       - 'cloud-app/internal/livestream/**'
+      - 'cloud-app/internal/media/model/**'
       - 'cloud-app/deployment/livestream/**'
       - 'cloud-app/go.mod'
+      - 'cloud-app/go.sum'
       - '.github/workflows/livestream.yml'
   push:
     branches: [main]
     paths:
       - 'cloud-app/cmd/livestream/**'
       - 'cloud-app/internal/livestream/**'
+      - 'cloud-app/internal/media/model/**'
       - 'cloud-app/deployment/livestream/**'
       - 'cloud-app/go.mod'
+      - 'cloud-app/go.sum'
       - '.github/workflows/livestream.yml'
 permissions:
   contents: read

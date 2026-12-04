@@ -1,8 +1,12 @@
 **
 !go.mod
+!go.sum
 !cmd/
 !cmd/livestream/
 !cmd/livestream/*.go
 !internal/
 !internal/livestream/
 !internal/livestream/*.go
+!internal/media/
+!internal/media/model/
+!internal/media/model/*.go
