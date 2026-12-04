@@ -1,0 +1,89 @@
+name: Storage CI/CD
+on:
+  pull_request:
+    paths:
+      - 'cloud-app/deployment/storage/**'
+      - '.github/workflows/storage.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'cloud-app/deployment/storage/**'
+      - '.github/workflows/storage.yml'
+permissions:
+  contents: read
+concurrency:
+  group: storage-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; Node.js 24
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0; Node.js 24
+        with:
+          go-version-file: cloud-app/go.mod
+          cache-dependency-path: cloud-app/go.sum
+      - name: Validate workflow
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= .github/workflows/storage.yml
+      - name: Validate shell and Compose configuration
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+          shellcheck -x -P SCRIPTDIR cloud-app/deployment/storage/deploy.sh
+          bash -n cloud-app/deployment/storage/deploy.sh
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          cp cloud-app/deployment/storage/compose.yml "$work/"
+          cp cloud-app/deployment/storage/s3.json.example "$work/s3.json"
+          docker compose --project-directory "$work" -f "$work/compose.yml" config --quiet
+  deploy:
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: development
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; Node.js 24
+        with:
+          persist-credentials: false
+      - name: Deploy storage stack
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for required_secret in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            [[ -n ${!required_secret:-} ]] || { echo "::error::Missing $required_secret in GitHub Environment development"; exit 1; }
+          done
+          [[ $VPS_HOST =~ ^[a-zA-Z0-9.-]+$ ]] || { echo '::error::VPS_HOST must contain only a hostname or IPv4 address'; exit 1; }
+          [[ $VPS_USER =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo '::error::VPS_USER must contain only the Linux SSH username'; exit 1; }
+          VPS_PORT=${VPS_PORT:-22}
+          [[ $VPS_PORT =~ ^[0-9]{1,5}$ ]] && (( 10#$VPS_PORT >= 1 && 10#$VPS_PORT <= 65535 )) || { echo '::error::VPS_PORT must be 1..65535'; exit 1; }
+          keys=$(mktemp -d)
+          trap 'rm -rf -- "$keys"' EXIT
+          umask 077
+          printf '%s\n' "$VPS_SSH_KEY" | sed 's/\r$//' > "$keys/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | sed 's/\r$//' > "$keys/known_hosts"
+          if ! grep -Eq '^-----BEGIN (OPENSSH |RSA |EC )?PRIVATE KEY-----$' "$keys/key"; then
+            echo '::error::VPS_SSH_KEY must be the complete private key, including BEGIN/END lines; not a .pub key, path, fingerprint, or literal \n text'
+            exit 1
+          fi
+          if ! ssh-keygen -y -P '' -f "$keys/key" >/dev/null 2>&1; then
+            echo '::error::VPS_SSH_KEY is malformed or requires a passphrase. This workflow requires a complete, unencrypted deployment key. Key contents are not logged.'
+            exit 1
+          fi
+          opts=(-i "$keys/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keys/known_hosts" -o ConnectTimeout=10)
+          bundle="$RUNNER_TEMP/storage-release.tgz"
+          tar -czf "$bundle" -C cloud-app/deployment/storage compose.yml deploy.sh
+          remote="/opt/apps/kicau-seaweedfs/incoming/$GITHUB_SHA"
+          ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "mkdir -p '$remote'"
+          scp "${opts[@]}" -P "$VPS_PORT" "$bundle" "$VPS_USER@$VPS_HOST:$remote/release.tgz"
+          ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "tar -xzf '$remote/release.tgz' -C '$remote' && bash '$remote/deploy.sh' '$remote' '$GITHUB_SHA' '/opt/apps/kicau-seaweedfs'"
