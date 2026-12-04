@@ -12,7 +12,11 @@ import (
 	"kicau.local/edge/internal/streaming/model"
 )
 
-const adsPath = "/livestream/ads"
+const (
+	currentProgramPath = "/livestream-programs/current"
+	adPlaylistPath     = currentProgramPath + "/ad-playlist"
+	adUploadPath       = currentProgramPath + "/ads"
+)
 
 func (b *Bridge) ProgramPairing() (string, error) {
 	p, err := b.broadcastPairing()
@@ -32,7 +36,7 @@ func (b *Bridge) UpdateProgram(ctx context.Context, arena string, input model.Pr
 	var grant struct {
 		URL string `json:"url"`
 	}
-	err = b.call(ctx, p, http.MethodPut, "/livestream/program", input, &grant)
+	err = b.call(ctx, p, http.MethodPut, currentProgramPath, input, &grant)
 	return grant.URL, err
 }
 
@@ -44,7 +48,7 @@ func (b *Bridge) LiveAds(ctx context.Context) (model.Playlist, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	err = b.call(ctx, p, http.MethodGet, adsPath, nil, &out)
+	err = b.call(ctx, p, http.MethodGet, adPlaylistPath, nil, &out)
 	return out, err
 }
 
@@ -56,7 +60,7 @@ func (b *Bridge) EditLiveAds(ctx context.Context, edit model.PlaylistEdit) (mode
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	err = b.call(ctx, p, http.MethodPut, adsPath, edit, &out)
+	err = b.call(ctx, p, http.MethodPut, adPlaylistPath, edit, &out)
 	return out, err
 }
 
@@ -66,7 +70,7 @@ func (b *Bridge) UploadLiveAd(ctx context.Context, name string, body io.Reader, 
 	if err != nil {
 		return out, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.Base+"/engine/media"+adsPath+"?"+url.Values{"name": {name}}.Encode(), body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.Base+"/media"+adUploadPath+"?"+url.Values{"name": {name}}.Encode(), body)
 	if err != nil {
 		return out, apperror.ErrInvalid
 	}

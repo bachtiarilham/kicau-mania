@@ -32,7 +32,7 @@ func TestUnmappedRecordingStaysLocal(t *testing.T) {
 func TestMKVWaitsForCloudContainerSupport(t *testing.T) {
 	b, _ := New(t.TempDir())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasSuffix(r.URL.Path, "/uploads") || r.Method != "POST" {
+		if !strings.HasSuffix(r.URL.Path, "/recording-uploads") || r.Method != "POST" {
 			t.Error("storage transfer must not start against an old cloud contract")
 		}
 		var input map[string]any
@@ -72,7 +72,7 @@ func TestDurableUploadAndMetadataRetryAfterDesktopCloses(t *testing.T) {
 	uploaded := false
 	var endpoint string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "PUT" {
+		if r.Method == http.MethodPut && r.URL.Path == "/object" {
 			if r.Header.Get("Authorization") != "" {
 				t.Error("engine credential forwarded to storage")
 			}
@@ -91,7 +91,13 @@ func TestDurableUploadAndMetadataRetryAfterDesktopCloses(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		out := any(map[string]any{})
 		switch {
-		case strings.HasSuffix(r.URL.Path, "/uploads"):
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/media/recording-uploads":
+			var payload struct {
+				DisplayFilename string `json:"display_filename"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.DisplayFilename != "Gantangan 01.mkv" {
+				t.Errorf("named upload payload = %+v, %v", payload, err)
+			}
 			state := "UPLOADING"
 			if uploaded {
 				state = "UPLOADED"
@@ -101,7 +107,7 @@ func TestDurableUploadAndMetadataRetryAfterDesktopCloses(t *testing.T) {
 			var part map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&part)
 			out = map[string]any{"url": endpoint + "/object?signature=fixture", "headers": map[string]any{"X-Amz-Checksum-Sha256": part["sha256"]}}
-		case strings.HasSuffix(r.URL.Path, "/complete"):
+		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/completion"):
 			completes++
 			uploaded = true
 			w.WriteHeader(503)
@@ -112,13 +118,13 @@ func TestDurableUploadAndMetadataRetryAfterDesktopCloses(t *testing.T) {
 	}))
 	defer server.Close()
 	endpoint = server.URL
-	if e := b.Configure(Pairing{Base: endpoint, Token: strings.Repeat("a", 64), EngineID: "engine01", ArenaID: "arena01"}); e != nil {
+	if e := b.Configure(Pairing{Base: endpoint + "/api/v1", Token: strings.Repeat("a", 64), EngineID: "engine01", ArenaID: "arena01"}); e != nil {
 		t.Fatal(e)
 	}
 	if e := b.Bind(Ingestion{ID: "ingestion01", EngineID: "engine01", SessionID: "session01", RoundID: "round01", Mappings: []Mapping{{ChannelID: "g01", RegistrationID: "ticket01", GantanganID: "gantangan01"}}}); e != nil {
 		t.Fatal(e)
 	}
-	r := model.Recording{ID: "recording01", RoundID: "session01", ChannelID: "g01", File: file, State: "READY", StartedAt: time.Now().Add(-time.Minute), EndedAt: time.Now()}
+	r := model.Recording{ID: "recording01", RoundID: "session01", ChannelID: "g01", File: file, DisplayFilename: "Gantangan 01.mkv", State: "READY", StartedAt: time.Now().Add(-time.Minute), EndedAt: time.Now()}
 	if e := b.PutRecording(context.Background(), r); e == nil {
 		t.Fatal("metadata outage claimed success")
 	}

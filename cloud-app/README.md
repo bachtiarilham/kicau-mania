@@ -60,4 +60,4 @@ Kedua URL pengujian harus menunjuk layanan khusus tes. Tes membuat database bern
 
 Migrasi `011` menambah pairing engine, pemetaan sesi ke tiket, dan aset rekaman multipart. Desktop menerima akun Superadmin, Operator, dan Juri. Role Admin Cloud tetap dipakai pada web dan API sesuai kewenangannya. Superadmin global dapat membuka daftar, detail, dan unduhan Arsip Cloud. Lihat [kontrak media desktop](docs/desktop-media-contract.md).
 
-Katalog siaran publik dilayani melalui `/api/v1/public/livestreams`. Video HLS dan snapshot dilayani oleh stack livestream melalui `/live/`. Lihat [panduan deployment siaran publik](deployment/livestream/README.md).
+Katalog siaran publik dilayani melalui `/api/v1/media/livestream-programs`. Video HLS dan snapshot dilayani oleh stack livestream melalui `/live/`. Lihat [panduan deployment siaran publik](deployment/livestream/README.md).

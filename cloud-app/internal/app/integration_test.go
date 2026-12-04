@@ -148,7 +148,11 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	call := func(method, path string, body any, status int) map[string]any {
 		t.Helper()
 		b, _ := json.Marshal(body)
-		req, _ := http.NewRequest(method, server.URL+"/api/v1"+path, bytes.NewReader(b))
+		base := server.URL + "/api/v1"
+		if strings.HasPrefix(path, "/v/") {
+			base = server.URL
+		}
+		req, _ := http.NewRequest(method, base+path, bytes.NewReader(b))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", "http://web.test")
 		if token != "" {

@@ -45,7 +45,7 @@ func send(c *gin.Context, v any, e error) {
 	response.Success(c, "Berhasil", v)
 }
 func (h *Handler) Routes(users, engine *gin.RouterGroup) {
-	users.POST("/media/engines/:engine_id", func(c *gin.Context) {
+	users.POST("/media/engine-pairings/:engine_id", func(c *gin.Context) {
 		var b struct {
 			Arena string `json:"arena_id"`
 		}
@@ -55,10 +55,10 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 		r, e := h.UC.Pair(c.Request.Context(), request.Actor(c), c.Param("engine_id"), b.Arena)
 		send(c, r, e)
 	})
-	users.DELETE("/media/engines/:engine_id", func(c *gin.Context) {
+	users.DELETE("/media/engine-pairings/:engine_id", func(c *gin.Context) {
 		send(c, nil, h.UC.Revoke(c.Request.Context(), request.Actor(c), c.Param("engine_id")))
 	})
-	users.POST("/media/ingestions", func(c *gin.Context) {
+	users.POST("/media/recording-ingestions", func(c *gin.Context) {
 		var b model.Ingestion
 		if !request.Bind(c, &b) {
 			return
@@ -93,7 +93,7 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 		url, e := h.UC.Download(c.Request.Context(), request.Actor(c), c.Param("id"))
 		send(c, gin.H{"url": url, "expires_in": 60}, e)
 	})
-	users.POST("/media/recordings/:id/deliver/whatsapp", func(c *gin.Context) {
+	users.POST("/media/recordings/:id/deliveries/whatsapp", func(c *gin.Context) {
 		baseURL := getBaseURL(c)
 		r, e := h.UC.DeliverWhatsApp(c.Request.Context(), request.Actor(c), c.Param("id"), baseURL)
 		send(c, r, e)
@@ -129,13 +129,12 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 		r, e := h.UC.Create(c.Request.Context(), identity(c), b)
 		send(c, r, e)
 	}
-	engine.POST("/uploads", createUpload)
-	engine.POST("/uploads/named", createUpload)
-	engine.GET("/uploads/:id", func(c *gin.Context) {
+	engine.POST("/recording-uploads", createUpload)
+	engine.GET("/recording-uploads/:id", func(c *gin.Context) {
 		r, e := h.UC.Status(c.Request.Context(), identity(c), c.Param("id"))
 		send(c, r, e)
 	})
-	engine.POST("/uploads/:id/parts", func(c *gin.Context) {
+	engine.POST("/recording-uploads/:id/parts", func(c *gin.Context) {
 		var b model.SignPart
 		if !request.Bind(c, &b) {
 			return
@@ -143,7 +142,7 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 		r, e := h.UC.Sign(c.Request.Context(), identity(c), c.Param("id"), b)
 		send(c, r, e)
 	})
-	engine.POST("/uploads/:id/complete", func(c *gin.Context) {
+	engine.PUT("/recording-uploads/:id/completion", func(c *gin.Context) {
 		r, e := h.UC.Complete(c.Request.Context(), identity(c), c.Param("id"))
 		send(c, r, e)
 	})
@@ -163,7 +162,7 @@ func (h *Handler) PublicRoutes(r *gin.Engine) {
 		c.String(http.StatusOK, renderVideoPlayerHTML(w))
 	})
 
-	r.GET("/api/v1/public/watch/:id", func(c *gin.Context) {
+	r.GET("/api/v1/media/shared-recordings/:id", func(c *gin.Context) {
 		w, err := h.UC.PublicWatch(c.Request.Context(), c.Param("id"))
 		send(c, w, err)
 	})

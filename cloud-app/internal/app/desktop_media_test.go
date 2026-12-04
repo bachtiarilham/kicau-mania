@@ -51,14 +51,15 @@ func testDesktopMedia(t *testing.T, c *Container, call func(string, string, any,
 	business.Objects = objects
 	actorToken := *token
 	engineID, _ := core.NewID()
-	pair := call("POST", "/media/engines/"+engineID, map[string]any{"arena_id": arena}, 200)
+	pair := call("POST", "/media/engine-pairings/"+engineID, map[string]any{"arena_id": arena}, 200)
 	engineToken := pair["token"].(string)
+	pairedEngineID := pair["id"].(string)
 	badArena, _ := core.NewID()
-	call("POST", "/media/engines/"+badArena, map[string]any{"arena_id": badArena}, 403)
+	call("POST", "/media/engine-pairings/"+badArena, map[string]any{"arena_id": badArena}, 400)
 	sessionID := "desktop-session-fixture"
-	mapping := map[string]any{"engine_id": engineID, "session_id": sessionID, "round_id": round, "mappings": []map[string]any{{"channel_id": "gantangan01", "registration_id": ticket, "gantangan_id": gantangan}}}
-	ingestion := call("POST", "/media/ingestions", mapping, 200)
-	again := call("POST", "/media/ingestions", mapping, 200)
+	mapping := map[string]any{"engine_id": pairedEngineID, "session_id": sessionID, "round_id": round, "mappings": []map[string]any{{"channel_id": "gantangan01", "registration_id": ticket, "gantangan_id": gantangan}}}
+	ingestion := call("POST", "/media/recording-ingestions", mapping, 200)
+	again := call("POST", "/media/recording-ingestions", mapping, 200)
 	if ingestion["id"] != again["id"] {
 		t.Fatal("duplicate ingestion")
 	}
@@ -67,14 +68,14 @@ func testDesktopMedia(t *testing.T, c *Container, call func(string, string, any,
 		changed[k] = v
 	}
 	changed["mappings"] = []map[string]any{{"channel_id": "gantangan02", "registration_id": ticket, "gantangan_id": gantangan}}
-	call("POST", "/media/ingestions", changed, 409)
+	call("POST", "/media/recording-ingestions", changed, 409)
 	*token = engineToken
 	call("GET", "/auth/me", nil, 401)
 	digest := sha256.Sum256([]byte("recording fixture"))
 	payload := map[string]any{"session_id": sessionID, "channel_id": "gantangan01", "recording_id": "recording-fixture", "size_bytes": 17, "sha256": hex.EncodeToString(digest[:]), "started_at": time.Now().Add(-time.Minute).UTC(), "ended_at": time.Now().UTC()}
-	asset := call("POST", "/engine/media/uploads", payload, 200)
+	asset := call("POST", "/media/recording-uploads", payload, 200)
 	id := asset["id"].(string)
-	again = call("POST", "/engine/media/uploads", payload, 200)
+	again = call("POST", "/media/recording-uploads", payload, 200)
 	if again["id"] != id || objects.starts != 1 {
 		t.Fatal("upload not idempotent")
 	}
@@ -83,14 +84,14 @@ func testDesktopMedia(t *testing.T, c *Container, call func(string, string, any,
 		bad[k] = v
 	}
 	bad["size_bytes"] = 18
-	call("POST", "/engine/media/uploads", bad, 409)
-	call("POST", "/engine/media/uploads/"+id+"/parts", map[string]any{"number": 2, "sha256": "fixture"}, 400)
-	call("POST", "/engine/media/uploads/"+id+"/parts", map[string]any{"number": 1, "sha256": "fixture"}, 200)
-	done := call("POST", "/engine/media/uploads/"+id+"/complete", map[string]any{}, 200)
+	call("POST", "/media/recording-uploads", bad, 409)
+	call("POST", "/media/recording-uploads/"+id+"/parts", map[string]any{"number": 2, "sha256": "fixture"}, 400)
+	call("POST", "/media/recording-uploads/"+id+"/parts", map[string]any{"number": 1, "sha256": "fixture"}, 200)
+	done := call("PUT", "/media/recording-uploads/"+id+"/completion", nil, 200)
 	if done["state"] != "UPLOADED" {
 		t.Fatal("completion not persisted")
 	}
-	call("POST", "/engine/media/uploads/"+id+"/complete", map[string]any{}, 200)
+	call("PUT", "/media/recording-uploads/"+id+"/completion", nil, 200)
 	*token = actorToken
 	page := call("GET", "/media/recordings?arena_id="+arena, nil, 200)
 	if len(page["items"].([]any)) != 1 {
@@ -101,31 +102,34 @@ func testDesktopMedia(t *testing.T, c *Container, call func(string, string, any,
 		t.Fatal("unsafe/mismatched recording")
 	}
 	call("GET", "/media/recordings/"+id+"/download", nil, 200)
-	call("POST", "/media/recordings/"+id+"/deliver/whatsapp", nil, 200)
+	call("POST", "/media/recordings/"+id+"/deliveries/whatsapp", nil, 200)
 	call("POST", "/arenas/"+arena+"/rounds/"+round+"/deliveries/whatsapp", nil, 200)
-	call("GET", "/v/"+id, nil, 200)
-	call("GET", "/api/v1/public/watch/"+id, nil, 200)
+	publicCode := read["public_code"].(string)
+	*token = ""
+	call("GET", "/v/"+publicCode, nil, 200)
+	call("GET", "/media/shared-recordings/"+publicCode, nil, 200)
+	call("GET", "/public/watch/"+publicCode, nil, 404)
 	payload["recording_id"] = "recording-second-session"
 	objects.present = false
 	*token = engineToken
-	second := call("POST", "/engine/media/uploads", payload, 200)
+	second := call("POST", "/media/recording-uploads", payload, 200)
 	if second["id"] == id {
 		t.Fatal("second recording overwrote first asset")
 	}
 	*token = actorToken
-	call("DELETE", "/media/engines/"+engineID, nil, 200)
+	call("DELETE", "/media/engine-pairings/"+pairedEngineID, nil, 200)
 	*token = engineToken
-	call("GET", "/engine/media/uploads/"+id, nil, 401)
+	call("GET", "/media/recording-uploads/"+id, nil, 401)
 	*token = actorToken
-	rotated := call("POST", "/media/engines/"+engineID, map[string]any{"arena_id": arena}, 200)
+	rotated := call("POST", "/media/engine-pairings/"+engineID, map[string]any{"arena_id": arena}, 200)
 	*token = rotated["token"].(string)
-	call("GET", "/engine/media/uploads/"+id, nil, 200)
+	call("GET", "/media/recording-uploads/"+id, nil, 200)
 	*token = engineToken
-	call("GET", "/engine/media/uploads/"+id, nil, 401)
+	call("GET", "/media/recording-uploads/"+id, nil, 401)
 	*token = actorToken
 	var count int
 	var stored string
-	if e := c.Database.QueryRow(ctx, "SELECT count(*),min(token_hash) FROM media.ingest_engines WHERE id=$1", engineID).Scan(&count, &stored); e != nil || count != 1 || strings.Contains(stored, engineToken) {
+	if e := c.Database.QueryRow(ctx, "SELECT count(*),min(token_hash) FROM media.ingest_engines WHERE id=$1::text::bigint", pairedEngineID).Scan(&count, &stored); e != nil || count != 1 || strings.Contains(stored, engineToken) {
 		t.Fatal("unsafe engine credential", e)
 	}
 }

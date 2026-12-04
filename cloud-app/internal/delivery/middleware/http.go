@@ -66,7 +66,7 @@ func Limits(timeout time.Duration) gin.HandlerFunc {
 		if strings.HasSuffix(c.Request.URL.Path, "/proof") {
 			limit = 6 * 1024 * 1024
 		}
-		if c.Request.Method == http.MethodPost && c.Request.URL.Path == "/api/v1/engine/media/livestream/ads" {
+		if c.Request.Method == http.MethodPost && c.Request.URL.Path == mediaModel.LivestreamAdUploadPath {
 			limit = mediaModel.MaxAdSize
 			requestTimeout = 4 * time.Minute
 			controller := http.NewResponseController(c.Writer)

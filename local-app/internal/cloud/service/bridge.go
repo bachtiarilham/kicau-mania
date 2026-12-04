@@ -219,7 +219,7 @@ func (b *Bridge) call(c context.Context, p Pairing, method, path string, body an
 		}
 		raw = bytes.NewReader(v)
 	}
-	req, e := http.NewRequestWithContext(c, method, p.Base+"/engine/media"+path, raw)
+	req, e := http.NewRequestWithContext(c, method, p.Base+"/media"+path, raw)
 	if e != nil {
 		return apperror.ErrInvalid
 	}
@@ -236,14 +236,11 @@ func (b *Bridge) call(c context.Context, p Pairing, method, path string, body an
 	if res.StatusCode == 401 || res.StatusCode == 403 {
 		return apperror.ErrForbidden
 	}
-	if (path == adsPath || path == "/livestream/program") && res.StatusCode == http.StatusConflict {
+	if (path == adPlaylistPath || path == currentProgramPath) && res.StatusCode == http.StatusConflict {
 		return apperror.ErrConflict
 	}
-	if (path == adsPath || path == "/livestream/program") && res.StatusCode == http.StatusBadRequest {
+	if (path == adPlaylistPath || path == currentProgramPath) && res.StatusCode == http.StatusBadRequest {
 		return apperror.ErrInvalid
-	}
-	if res.StatusCode == http.StatusNotFound && path == "/uploads/named" {
-		return apperror.ErrNotFound
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return apperror.ErrUnavailable
@@ -362,14 +359,7 @@ func (b *Bridge) PutRecording(c context.Context, r model.Recording) (err error) 
 		"ended_at":         r.EndedAt,
 		"display_filename": r.DisplayFilename,
 	}
-	uploadPath := "/uploads"
-	if r.DisplayFilename != "" {
-		uploadPath = "/uploads/named"
-	}
-	if e = b.call(c, p, "POST", uploadPath, payload, &upload); e != nil {
-		if uploadPath == "/uploads/named" && errors.Is(e, apperror.ErrNotFound) {
-			failureMessage = "Cloud belum mendukung nama rekaman. File lokal menunggu pembaruan Cloud."
-		}
+	if e = b.call(c, p, http.MethodPost, "/recording-uploads", payload, &upload); e != nil {
 		return e
 	}
 	if !strings.HasSuffix(upload.ObjectKey, ext) {
@@ -416,7 +406,7 @@ func (b *Bridge) PutRecording(c context.Context, r model.Recording) (err error) 
 				URL     string            `json:"url"`
 				Headers map[string]string `json:"headers"`
 			}
-			if e = b.call(c, p, "POST", "/uploads/"+upload.ID+"/parts", map[string]any{"number": number, "sha256": checksum}, &signed); e != nil {
+			if e = b.call(c, p, "POST", "/recording-uploads/"+upload.ID+"/parts", map[string]any{"number": number, "sha256": checksum}, &signed); e != nil {
 				return e
 			}
 			if !validSigned(signed.URL) {
@@ -448,7 +438,7 @@ func (b *Bridge) PutRecording(c context.Context, r model.Recording) (err error) 
 	}
 	progress.State = "SYNCING"
 	b.progress(r.ID, progress)
-	if e = b.call(c, p, "POST", "/uploads/"+upload.ID+"/complete", map[string]any{}, &upload); e != nil {
+	if e = b.call(c, p, http.MethodPut, "/recording-uploads/"+upload.ID+"/completion", nil, &upload); e != nil {
 		return e
 	}
 	if upload.State != "UPLOADED" {

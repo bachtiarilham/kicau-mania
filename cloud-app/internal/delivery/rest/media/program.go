@@ -27,7 +27,7 @@ func (h *Handler) programRoutes(engine *gin.RouterGroup) {
 	if !ok {
 		return
 	}
-	engine.PUT("/livestream/program", func(c *gin.Context) {
+	engine.PUT("/livestream-programs/current", func(c *gin.Context) {
 		var input model.ProgramRequest
 		if !request.Bind(c, &input) {
 			return
@@ -37,11 +37,11 @@ func (h *Handler) programRoutes(engine *gin.RouterGroup) {
 		c.Header("Cache-Control", "no-store")
 		send(c, grant, err)
 	})
-	engine.GET("/livestream/ads", func(c *gin.Context) {
+	engine.GET("/livestream-programs/current/ad-playlist", func(c *gin.Context) {
 		playlist, err := uc.LiveAds(c.Request.Context(), identity(c))
 		send(c, playlist, err)
 	})
-	engine.PUT("/livestream/ads", func(c *gin.Context) {
+	engine.PUT("/livestream-programs/current/ad-playlist", func(c *gin.Context) {
 		var input model.PlaylistEdit
 		if !request.Bind(c, &input) {
 			return
@@ -51,7 +51,7 @@ func (h *Handler) programRoutes(engine *gin.RouterGroup) {
 		send(c, playlist, err)
 	})
 	uploads := make(chan struct{}, 2)
-	engine.POST("/livestream/ads", func(c *gin.Context) {
+	engine.POST("/livestream-programs/current/ads", func(c *gin.Context) {
 		if c.ContentType() != "video/mp4" || c.Request.ContentLength > model.MaxAdSize {
 			send(c, nil, apperror.ErrInvalid)
 			return
@@ -71,7 +71,7 @@ func (h *Handler) programRoutes(engine *gin.RouterGroup) {
 
 func (h *Handler) publicAdRoutes(r *gin.Engine) {
 	if uc, ok := h.UC.(programBusiness); ok {
-		r.GET(model.PublicAdPrefix+":arena/:id", func(c *gin.Context) {
+		r.GET(model.LivestreamProgramsPath+"/:arena/ads/:id", func(c *gin.Context) {
 			c.Header("Cache-Control", "no-store")
 			url, err := uc.PublicLiveAd(c.Request.Context(), c.Param("arena"), c.Param("id"))
 			if err != nil {

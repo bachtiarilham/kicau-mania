@@ -59,6 +59,11 @@
         "media_recording_id": "",
         "media_session_id": "",
         "channel_id": "gantangan01",
+        "shared_recording_id": "",
+        "livestream_ad_id": "",
+        "hls_stream": "",
+        "ad_name": "Iklan uji.mp4",
+        "playlist_revision": 0,
         "criterion_3_id": "6d6f636b-0007-4000-8000-000000000003",
         "mock_registration_1_id": "",
         "mock_registration_2_id": "",
@@ -685,37 +690,6 @@
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
     },
     {
-      "_id": "req_2389da3c61f25d9cc9a8c373",
-      "_type": "request",
-      "parentId": "fld_aa0e8a55608f38671bbe",
-      "name": "GET /arenas/{arena}/criteria/{id}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/criteria/{{ _.criterion_id }}",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 22,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
       "_id": "req_f864e3d049fa96bd90880690",
       "_type": "request",
       "parentId": "fld_aa0e8a55608f38671bbe",
@@ -743,7 +717,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 23,
+      "metaSortKey": 22,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -781,7 +755,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 24,
+      "metaSortKey": 23,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -812,7 +786,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 25,
+      "metaSortKey": 24,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -859,7 +833,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 27,
+      "metaSortKey": 26,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -903,7 +877,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 28,
+      "metaSortKey": 27,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -934,7 +908,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 29,
+      "metaSortKey": 28,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -972,7 +946,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 30,
+      "metaSortKey": 29,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1010,7 +984,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 31,
+      "metaSortKey": 30,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1039,6 +1013,44 @@
         }
       ],
       "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 31,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_d8714179342a135f04e3b7a2",
+      "_type": "request",
+      "parentId": "fld_2d43af644d66207872b0",
+      "name": "POST /arenas/{arena}/events/{id}/rounds/batch",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/events/{{ _.event_id }}/rounds/batch",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{}"
+      },
       "parameters": [],
       "authentication": {},
       "metaSortKey": 32,
@@ -1143,6 +1155,37 @@
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
     },
     {
+      "_id": "req_0737ebf64c87b049103c8f74",
+      "_type": "request",
+      "parentId": "fld_b0f349a72c4a8bca515c",
+      "name": "POST /arenas/{arena}/gantangan/defaults",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/gantangan/defaults",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 36,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
       "_id": "req_50e2679f51b5eb84997d562e",
       "_type": "request",
       "parentId": "fld_b0f349a72c4a8bca515c",
@@ -1163,7 +1206,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 36,
+      "metaSortKey": 37,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1201,7 +1244,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 37,
+      "metaSortKey": 38,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1239,7 +1282,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 38,
+      "metaSortKey": 39,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1269,50 +1312,6 @@
       ],
       "body": {},
       "parameters": [],
-      "authentication": {},
-      "metaSortKey": 39,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_c71fb5468c2c341fd35fe1ab",
-      "_type": "request",
-      "parentId": "fld_beb19885d24366a7202c",
-      "name": "GET /arenas/{arena}/judges",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/judges",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [
-        {
-          "id": "param_cursor",
-          "name": "cursor",
-          "value": "{{ _.cursor }}",
-          "disabled": true
-        },
-        {
-          "id": "param_limit",
-          "name": "limit",
-          "value": "25",
-          "disabled": false
-        }
-      ],
       "authentication": {},
       "metaSortKey": 40,
       "isPrivate": false,
@@ -1674,6 +1673,37 @@
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
     },
     {
+      "_id": "req_25b8da0eaef61ce54cef3084",
+      "_type": "request",
+      "parentId": "fld_77dc251d4e8ac85a14ab",
+      "name": "POST /arenas/{arena}/rounds/{id}/deliveries/whatsapp",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/rounds/{{ _.round_id }}/deliveries/whatsapp",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 51,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
       "_id": "req_4e999879af3dc995c3a1a322",
       "_type": "request",
       "parentId": "fld_77dc251d4e8ac85a14ab",
@@ -1694,7 +1724,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 51,
+      "metaSortKey": 52,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1732,7 +1762,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 52,
+      "metaSortKey": 53,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1763,7 +1793,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 53,
+      "metaSortKey": 54,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1794,7 +1824,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 54,
+      "metaSortKey": 55,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1825,7 +1855,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 55,
+      "metaSortKey": 56,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1865,7 +1895,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 57,
+      "metaSortKey": 58,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1903,7 +1933,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 58,
+      "metaSortKey": 59,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -1941,167 +1971,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 59,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "fld_e5783d83abd63148d3ff",
-      "_type": "request_group",
-      "parentId": "wrk_kicau_schema010",
-      "name": "02 Akses petugas",
-      "description": "Lihat README untuk prasyarat dan urutan.",
-      "environment": {},
-      "metaSortKey": 2
-    },
-    {
-      "_id": "req_a88e3aa9f3b22da527e0a66d",
-      "_type": "request",
-      "parentId": "fld_e5783d83abd63148d3ff",
-      "name": "GET /arenas/{arena}/staff",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/staff",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [
-        {
-          "id": "param_cursor",
-          "name": "cursor",
-          "value": "{{ _.cursor }}",
-          "disabled": true
-        },
-        {
-          "id": "param_limit",
-          "name": "limit",
-          "value": "25",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 61,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_d20cfe7532dc5083afcf1e57",
-      "_type": "request",
-      "parentId": "fld_e5783d83abd63148d3ff",
-      "name": "POST /arenas/{arena}/staff/{user}/credentials",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/staff/{{ _.staff_user_id }}/credentials",
-      "method": "POST",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"password\": \"{{ _.staff_password }}\"\n}"
-      },
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 62,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_7294cdf25773b1d065caecd6",
-      "_type": "request",
-      "parentId": "fld_e5783d83abd63148d3ff",
-      "name": "POST /arenas/{arena}/staff/{user}/{role}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/staff/{{ _.staff_user_id }}/{{ _.staff_role }}",
-      "method": "POST",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{}"
-      },
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 63,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_5e01841f668faf52ef7665c7",
-      "_type": "request",
-      "parentId": "fld_be0c35de89bb370c9ca6",
-      "name": "DELETE /arenas/{arena}/staff/{user}/{role}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/arenas/{{ _.arena_id }}/staff/{{ _.staff_user_id }}/{{ _.staff_role }}",
-      "method": "DELETE",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 64,
+      "metaSortKey": 60,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2148,7 +2018,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 66,
+      "metaSortKey": 62,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2186,7 +2056,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 67,
+      "metaSortKey": 63,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2224,7 +2094,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 68,
+      "metaSortKey": 64,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2255,7 +2125,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 69,
+      "metaSortKey": 65,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2293,7 +2163,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 70,
+      "metaSortKey": 66,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2302,6 +2172,44 @@
       "settingFollowRedirects": "off",
       "preRequestScript": "",
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (typeof body.data?.access_token === 'string' && body.data.access_token) insomnia.environment.set('access_token', body.data.access_token);\n  if (body.data?.user?.id) insomnia.environment.set('my_user_id', body.data.user.id);\n }\n}\n"
+    },
+    {
+      "_id": "req_ea1e9feb3e17054fb2d73134",
+      "_type": "request",
+      "parentId": "fld_21cd8fe1ca859a504e90",
+      "name": "POST /auth/select-scope",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/auth/select-scope",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{}"
+      },
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 67,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
     },
     {
       "_id": "req_29323753d584f0c57b2c4949",
@@ -2324,7 +2232,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 71,
+      "metaSortKey": 68,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2362,7 +2270,45 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 72,
+      "metaSortKey": 69,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_2a95fb210ab52fd74f23d44f",
+      "_type": "request",
+      "parentId": "fld_21cd8fe1ca859a504e90",
+      "name": "POST /auth/switch-scope",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/auth/switch-scope",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{}"
+      },
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 70,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2409,7 +2355,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 74,
+      "metaSortKey": 72,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2453,7 +2399,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 75,
+      "metaSortKey": 73,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2484,7 +2430,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 76,
+      "metaSortKey": 74,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2522,7 +2468,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 77,
+      "metaSortKey": 75,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2560,7 +2506,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 78,
+      "metaSortKey": 76,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2591,7 +2537,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 79,
+      "metaSortKey": 77,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2638,7 +2584,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 81,
+      "metaSortKey": 79,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2694,7 +2640,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 82,
+      "metaSortKey": 80,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2725,7 +2671,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 83,
+      "metaSortKey": 81,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2763,7 +2709,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 84,
+      "metaSortKey": 82,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2801,7 +2747,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 85,
+      "metaSortKey": 83,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2839,7 +2785,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 86,
+      "metaSortKey": 84,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2857,51 +2803,6 @@
       "description": "Lihat README untuk prasyarat dan urutan.",
       "environment": {},
       "metaSortKey": 14
-    },
-    {
-      "_id": "req_06183a1102db8c1e167ad1b4",
-      "_type": "request",
-      "parentId": "fld_e4d225a44a682608345f",
-      "name": "POST /birds/{id}/awards",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/birds/{{ _.bird_id }}/awards",
-      "method": "POST",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"registration_id\": null,\n  \"award_name\": \"Penghargaan eksternal\",\n  \"event_name\": \"Event eksternal\",\n  \"organizer_name\": \"Penyelenggara eksternal\",\n  \"rank\": 1,\n  \"awarded_at\": \"{{ _.event_date }}\",\n  \"certificate_url\": null\n}"
-      },
-      "parameters": [
-        {
-          "id": "param_arena_id",
-          "name": "arena_id",
-          "value": "{{ _.arena_id }}",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 88,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (body.data?.id) insomnia.environment.set('award_id', body.data.id);\n }\n}\n"
     },
     {
       "_id": "req_8c62b85ae9ed5056bc6c6f8c",
@@ -2924,7 +2825,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 89,
+      "metaSortKey": 86,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -2955,121 +2856,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 90,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_f24f12214ce66706ccc4f161",
-      "_type": "request",
-      "parentId": "fld_e4d225a44a682608345f",
-      "name": "PATCH /birds/{id}/awards/{award}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/birds/{{ _.bird_id }}/awards/{{ _.award_id }}",
-      "method": "PATCH",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"registration_id\": null,\n  \"award_name\": \"Penghargaan eksternal\",\n  \"event_name\": \"Event eksternal\",\n  \"organizer_name\": \"Penyelenggara eksternal\",\n  \"rank\": 1,\n  \"awarded_at\": \"{{ _.event_date }}\",\n  \"certificate_url\": null,\n  \"expected_version\": {{ _.bird_version }}\n}"
-      },
-      "parameters": [
-        {
-          "id": "param_arena_id",
-          "name": "arena_id",
-          "value": "{{ _.arena_id }}",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 91,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_c30b2cd581c980a847f0a190",
-      "_type": "request",
-      "parentId": "fld_be0c35de89bb370c9ca6",
-      "name": "DELETE /birds/{id}/awards/{award}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/birds/{{ _.bird_id }}/awards/{{ _.award_id }}",
-      "method": "DELETE",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [
-        {
-          "id": "param_arena_id",
-          "name": "arena_id",
-          "value": "{{ _.arena_id }}",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 92,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_89199505a90edebb57c1a312",
-      "_type": "request",
-      "parentId": "fld_e4d225a44a682608345f",
-      "name": "GET /birds/{id}/awards/{award}/certificate",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/birds/{{ _.bird_id }}/awards/{{ _.award_id }}/certificate",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 93,
+      "metaSortKey": 87,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3100,7 +2887,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 95,
+      "metaSortKey": 88,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3138,7 +2925,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 96,
+      "metaSortKey": 89,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3158,201 +2945,12 @@
       "metaSortKey": 15
     },
     {
-      "_id": "req_368f3a4254666b23ff73f51a",
+      "_id": "req_be2262e21f694a5ccdcd0221",
       "_type": "request",
       "parentId": "fld_ea42d0d681f0c1c9e414",
-      "name": "POST /engine/media/uploads",
+      "name": "POST /media/engine-pairings/{engine_id}",
       "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/engine/media/uploads",
-      "method": "POST",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.engine_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"container\": \"mkv\",\n  \"session_id\": \"{{ _.media_session_id }}\",\n  \"channel_id\": \"{{ _.channel_id }}\",\n  \"recording_id\": \"local-recording-id\",\n  \"size_bytes\": 1,\n  \"sha256\": \"REPLACE_WITH_FILE_SHA256_HEX\",\n  \"started_at\": \"2026-11-15T00:00:00Z\",\n  \"ended_at\": \"2026-11-15T00:01:00Z\"\n}"
-      },
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 98,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (body.data?.id) insomnia.environment.set('media_upload_id', body.data.id);\n }\n}\n"
-    },
-    {
-      "_id": "req_08b58d8ed4dc4ee71505a6c4",
-      "_type": "request",
-      "parentId": "fld_ea42d0d681f0c1c9e414",
-      "name": "GET /engine/media/uploads/{id}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/engine/media/uploads/{{ _.media_upload_id }}",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.engine_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 99,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_53f66f105adf8020da9d3b25",
-      "_type": "request",
-      "parentId": "fld_ea42d0d681f0c1c9e414",
-      "name": "POST /engine/media/uploads/{id}/complete",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/engine/media/uploads/{{ _.media_upload_id }}/complete",
-      "method": "POST",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.engine_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{}"
-      },
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 100,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_8ef69c9ab9b832e395c23d7b",
-      "_type": "request",
-      "parentId": "fld_ea42d0d681f0c1c9e414",
-      "name": "POST /engine/media/uploads/{id}/parts",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/engine/media/uploads/{{ _.media_upload_id }}/parts",
-      "method": "POST",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.engine_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"number\": 1,\n  \"sha256\": \"REPLACE_WITH_PART_SHA256_BASE64\"\n}"
-      },
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 101,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_e77973b7bf8f721310794f77",
-      "_type": "request",
-      "parentId": "fld_6832f0c70548ef8963ec",
-      "name": "GET /judge/rounds",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/judge/rounds",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        }
-      ],
-      "body": {},
-      "parameters": [
-        {
-          "id": "param_cursor",
-          "name": "cursor",
-          "value": "{{ _.cursor }}",
-          "disabled": true
-        },
-        {
-          "id": "param_limit",
-          "name": "limit",
-          "value": "25",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 102,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
-    },
-    {
-      "_id": "req_f3e72d2ac5a5400037e4b1a5",
-      "_type": "request",
-      "parentId": "fld_ea42d0d681f0c1c9e414",
-      "name": "POST /media/engines/{engine_id}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/media/engines/{{ _.engine_id }}",
+      "url": "{{ _.base_url }}/api/v1/media/engine-pairings/{{ _.engine_id }}",
       "method": "POST",
       "headers": [
         {
@@ -3374,7 +2972,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 103,
+      "metaSortKey": 91,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3385,12 +2983,12 @@
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\nif (ok) {const d=insomnia.response.json().data;if(d?.token)insomnia.environment.set('engine_token',d.token);if(d?.id)insomnia.environment.set('engine_id',d.id); }\n"
     },
     {
-      "_id": "req_7033704d4038e3b024420077",
+      "_id": "req_52317e5571940fbbd66b9a48",
       "_type": "request",
       "parentId": "fld_be0c35de89bb370c9ca6",
-      "name": "DELETE /media/engines/{engine_id}",
+      "name": "DELETE /media/engine-pairings/{engine_id}",
       "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/media/engines/{{ _.engine_id }}",
+      "url": "{{ _.base_url }}/api/v1/media/engine-pairings/{{ _.engine_id }}",
       "method": "DELETE",
       "headers": [
         {
@@ -3405,7 +3003,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 104,
+      "metaSortKey": 92,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3416,12 +3014,314 @@
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
     },
     {
-      "_id": "req_fb0dd1158fc0e492070bfb32",
+      "_id": "req_eed85f1b3f281e0bd8705d80",
       "_type": "request",
       "parentId": "fld_ea42d0d681f0c1c9e414",
-      "name": "POST /media/ingestions",
+      "name": "GET /media/livestream-cameras",
       "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/media/ingestions",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-cameras",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json, text/plain"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 93,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_b6c32c28f0bb86090a5f4595",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "GET /media/livestream-programs",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-programs",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json, text/plain"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 94,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_d50b99f4e82704ff51a4ca2b",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "PUT /media/livestream-programs/current",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-programs/current",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"instance\": \"insomnia-dev\",\n  \"mode\": \"ADS\"\n}"
+      },
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 95,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_b924080bebdd03cb12f77d34",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "GET /media/livestream-programs/current/ad-playlist",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-programs/current/ad-playlist",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 96,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_41a8194a77e5e658414f4493",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "PUT /media/livestream-programs/current/ad-playlist",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-programs/current/ad-playlist",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"revision\": {{ _.playlist_revision }},\n  \"ids\": [\n    \"{{ _.livestream_ad_id }}\"\n  ]\n}"
+      },
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 97,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_8619b356a093ee80139f87ae",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "POST /media/livestream-programs/current/ads",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-programs/current/ads",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "video/mp4"
+        }
+      ],
+      "body": {
+        "mimeType": "application/octet-stream",
+        "fileName": ""
+      },
+      "parameters": [
+        {
+          "id": "param_name",
+          "name": "name",
+          "value": "{{ _.ad_name }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 98,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_7417ac9948d1f18e03266b19",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "GET /media/livestream-programs/{arena}/ads/{id}",
+      "description": "Expected HTTP 307. Location mengarah ke file MP4.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-programs/{{ _.arena_id }}/ads/{{ _.livestream_ad_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "text/html, application/json"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 99,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "insomnia.test('HTTP 307', () => insomnia.expect(insomnia.response.code).to.eql(307));\n"
+    },
+    {
+      "_id": "req_11bf5f8053dcc97e27f62131",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "POST /media/livestream-sessions",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-sessions",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"session_id\": \"{{ _.media_session_id }}\",\n  \"channels\": [\n    \"{{ _.channel_id }}\"\n  ],\n  \"duration_seconds\": 3600\n}"
+      },
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 100,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_a6bb6d5bbdf08b2e71ff3af8",
+      "_type": "request",
+      "parentId": "fld_be0c35de89bb370c9ca6",
+      "name": "DELETE /media/livestream-sessions/{session}",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/livestream-sessions/{{ _.media_session_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 101,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_d257f2b4339b9bf238479441",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "POST /media/recording-ingestions",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/recording-ingestions",
       "method": "POST",
       "headers": [
         {
@@ -3443,7 +3343,145 @@
       },
       "parameters": [],
       "authentication": {},
+      "metaSortKey": 102,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_4ce8d8cb1494d0095b5b0259",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "POST /media/recording-uploads",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/recording-uploads",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"container\": \"mkv\",\n  \"session_id\": \"{{ _.media_session_id }}\",\n  \"channel_id\": \"{{ _.channel_id }}\",\n  \"recording_id\": \"local-recording-id\",\n  \"size_bytes\": 1,\n  \"sha256\": \"REPLACE_WITH_FILE_SHA256_HEX\",\n  \"started_at\": \"2026-11-15T00:00:00Z\",\n  \"ended_at\": \"2026-11-15T00:01:00Z\"\n}"
+      },
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 103,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (body.data?.id) insomnia.environment.set('media_upload_id', body.data.id);\n }\n}\n"
+    },
+    {
+      "_id": "req_35d1cb98bacd7592e195f99b",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "GET /media/recording-uploads/{id}",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/recording-uploads/{{ _.media_upload_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 104,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_86fe929d1e3b3b032f2c9485",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "PUT /media/recording-uploads/{id}/completion",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/recording-uploads/{{ _.media_upload_id }}/completion",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
       "metaSortKey": 105,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_9841d79611afef7e41a60884",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "POST /media/recording-uploads/{id}/parts",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/recording-uploads/{{ _.media_upload_id }}/parts",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.engine_token }}"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"number\": 1,\n  \"sha256\": \"REPLACE_WITH_PART_SHA256_BASE64\"\n}"
+      },
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 106,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3511,7 +3549,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 106,
+      "metaSortKey": 107,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3542,7 +3580,38 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 107,
+      "metaSortKey": 108,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_1a0fd06d0cf75fd133cce79d",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "POST /media/recordings/{id}/deliveries/whatsapp",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/recordings/{{ _.media_recording_id }}/deliveries/whatsapp",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 109,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3573,7 +3642,34 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 108,
+      "metaSortKey": 110,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_cc28cea1d46b154d3907b0f2",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "GET /media/shared-recordings/{id}",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/media/shared-recordings/{{ _.shared_recording_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 111,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3620,7 +3716,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 110,
+      "metaSortKey": 113,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3688,7 +3784,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 111,
+      "metaSortKey": 114,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3726,7 +3822,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 112,
+      "metaSortKey": 115,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3771,7 +3867,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 113,
+      "metaSortKey": 116,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3809,7 +3905,45 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 114,
+      "metaSortKey": 117,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
+    },
+    {
+      "_id": "req_94ccc1fa0bff419107fbdc83",
+      "_type": "request",
+      "parentId": "fld_be0c35de89bb370c9ca6",
+      "name": "DELETE /registrations/{id}",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/api/v1/registrations/{{ _.registration_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "body": {},
+      "parameters": [
+        {
+          "id": "param_arena_id",
+          "name": "arena_id",
+          "value": "{{ _.arena_id }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 118,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3854,7 +3988,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 115,
+      "metaSortKey": 119,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3899,7 +4033,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 116,
+      "metaSortKey": 120,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3948,7 +4082,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 117,
+      "metaSortKey": 121,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -3986,7 +4120,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 118,
+      "metaSortKey": 122,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4031,7 +4165,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 119,
+      "metaSortKey": 123,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4076,7 +4210,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 120,
+      "metaSortKey": 124,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4121,7 +4255,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 121,
+      "metaSortKey": 125,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4168,7 +4302,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 123,
+      "metaSortKey": 127,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4230,7 +4364,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 124,
+      "metaSortKey": 128,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4261,7 +4395,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 125,
+      "metaSortKey": 129,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4299,45 +4433,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 126,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (Number.isInteger(body.data?.version)) insomnia.environment.set('user_version', body.data.version);\n }\n}\n"
-    },
-    {
-      "_id": "req_ac68b095bd2ff9f4455f80fc",
-      "_type": "request",
-      "parentId": "fld_57ddf888a84a732a6a89",
-      "name": "PUT /users/{id}",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/users/{{ _.user_id }}",
-      "method": "PUT",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"name\": \"Peserta uji\",\n  \"phone\": \"\",\n  \"email\": null,\n  \"is_eo\": false,\n  \"is_active\": true,\n  \"expected_version\": {{ _.user_version }}\n}"
-      },
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 127,
+      "metaSortKey": 130,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4375,7 +4471,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 128,
+      "metaSortKey": 131,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4384,6 +4480,33 @@
       "settingFollowRedirects": "off",
       "preRequestScript": "",
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (Number.isInteger(body.data?.version)) insomnia.environment.set('user_version', body.data.version);\n }\n}\n"
+    },
+    {
+      "_id": "req_f541d430b98706c5ef7bfbca",
+      "_type": "request",
+      "parentId": "fld_ea42d0d681f0c1c9e414",
+      "name": "GET /live/{stream}/index.m3u8",
+      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
+      "url": "{{ _.base_url }}/live/{{ _.hls_stream }}/index.m3u8",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/vnd.apple.mpegurl"
+        }
+      ],
+      "body": {},
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 132,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "off",
+      "preRequestScript": "",
+      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\n"
     },
     {
       "_id": "req_848a3cd950674f15f2ffa97a",
@@ -4413,7 +4536,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 130,
+      "metaSortKey": 133,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4451,7 +4574,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 131,
+      "metaSortKey": 134,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4489,7 +4612,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 132,
+      "metaSortKey": 135,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4527,7 +4650,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 133,
+      "metaSortKey": 136,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4536,51 +4659,6 @@
       "settingFollowRedirects": "off",
       "preRequestScript": "",
       "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (body.data?.id) insomnia.environment.set('criterion_2_id', body.data.id);\n }\n}\n"
-    },
-    {
-      "_id": "req_5004aca8b1b31b7fe26e015c",
-      "_type": "request",
-      "parentId": "fld_e4d225a44a682608345f",
-      "name": "Tambah penghargaan internal dari tiket",
-      "description": "Tindakan nyata. Expected HTTP 200; kegagalan tidak memperbarui ID/versi/token environment. Sesuaikan kolom kosong, ID dan state sesuai README.",
-      "url": "{{ _.base_url }}/api/v1/birds/{{ _.bird_id }}/awards",
-      "method": "POST",
-      "headers": [
-        {
-          "name": "Accept",
-          "value": "application/json"
-        },
-        {
-          "name": "Authorization",
-          "value": "Bearer {{ _.access_token }}"
-        },
-        {
-          "name": "Content-Type",
-          "value": "application/json"
-        }
-      ],
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"registration_id\": \"{{ _.registration_id }}\",\n  \"award_name\": \"Juara lomba\",\n  \"rank\": 1,\n  \"awarded_at\": \"{{ _.event_date }}\",\n  \"certificate_url\": null\n}"
-      },
-      "parameters": [
-        {
-          "id": "param_arena_id",
-          "name": "arena_id",
-          "value": "{{ _.arena_id }}",
-          "disabled": false
-        }
-      ],
-      "authentication": {},
-      "metaSortKey": 134,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "off",
-      "preRequestScript": "",
-      "afterResponseScript": "const ok = insomnia.response.code === 200;\ninsomnia.test('HTTP 200', () => insomnia.expect(insomnia.response.code).to.eql(200));\nif (ok) {\n const body = insomnia.response.json();\n insomnia.test('Envelope success', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n  if (body.data?.id) insomnia.environment.set('award_id', body.data.id);\n }\n}\n"
     },
     {
       "_id": "req_83abbf0cc6b6edc5778de638",
@@ -4599,7 +4677,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 135,
+      "metaSortKey": 137,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4635,7 +4713,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 137,
+      "metaSortKey": 139,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4662,7 +4740,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 138,
+      "metaSortKey": 140,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4698,7 +4776,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 140,
+      "metaSortKey": 142,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4736,7 +4814,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 141,
+      "metaSortKey": 143,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4774,7 +4852,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 142,
+      "metaSortKey": 144,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4812,7 +4890,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 143,
+      "metaSortKey": 145,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4850,7 +4928,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 144,
+      "metaSortKey": 146,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4888,7 +4966,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 145,
+      "metaSortKey": 147,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4926,7 +5004,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 146,
+      "metaSortKey": 148,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -4964,7 +5042,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 147,
+      "metaSortKey": 149,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5002,7 +5080,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 148,
+      "metaSortKey": 150,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5033,7 +5111,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 149,
+      "metaSortKey": 151,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5064,7 +5142,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 150,
+      "metaSortKey": 152,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5091,7 +5169,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 151,
+      "metaSortKey": 153,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5122,7 +5200,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 152,
+      "metaSortKey": 154,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5153,7 +5231,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 153,
+      "metaSortKey": 155,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5164,7 +5242,7 @@
       "afterResponseScript": "const expectedStatus = 200;\nconst code = insomnia.response.code;\ninsomnia.test('Expected HTTP '+expectedStatus, () => insomnia.expect(code).to.eql(expectedStatus));\nif (code === expectedStatus) {\n const body = insomnia.response.json();\n insomnia.test('Envelope', () => insomnia.expect(body.success).to.eql(true));\n if (body.success === true) {\n }\n}\n"
     },
     {
-      "_id": "req_a43e8de898d054cffadfcdac",
+      "_id": "req_5951573cbf7ebda8f3e4d719",
       "_type": "request",
       "parentId": "fld_7f08abd37cc49a8f94fa",
       "name": "16 Histori kepemilikan burung",
@@ -5184,7 +5262,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 154,
+      "metaSortKey": 156,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5222,7 +5300,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 155,
+      "metaSortKey": 157,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5260,7 +5338,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 156,
+      "metaSortKey": 158,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5304,7 +5382,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 157,
+      "metaSortKey": 159,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5348,7 +5426,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 158,
+      "metaSortKey": 160,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5379,7 +5457,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 159,
+      "metaSortKey": 161,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5410,7 +5488,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 160,
+      "metaSortKey": 162,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5448,7 +5526,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 161,
+      "metaSortKey": 163,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5486,7 +5564,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 162,
+      "metaSortKey": 164,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5524,7 +5602,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 163,
+      "metaSortKey": 165,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5562,7 +5640,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 164,
+      "metaSortKey": 166,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5600,7 +5678,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 165,
+      "metaSortKey": 167,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5638,7 +5716,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 166,
+      "metaSortKey": 168,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5676,7 +5754,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 167,
+      "metaSortKey": 169,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5714,7 +5792,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 168,
+      "metaSortKey": 170,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5745,7 +5823,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 169,
+      "metaSortKey": 171,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5789,7 +5867,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 170,
+      "metaSortKey": 172,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5827,7 +5905,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 171,
+      "metaSortKey": 173,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5871,7 +5949,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 172,
+      "metaSortKey": 174,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5908,7 +5986,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 173,
+      "metaSortKey": 175,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5945,7 +6023,7 @@
         }
       ],
       "authentication": {},
-      "metaSortKey": 174,
+      "metaSortKey": 176,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -5983,7 +6061,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 175,
+      "metaSortKey": 177,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -6021,7 +6099,7 @@
       },
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 176,
+      "metaSortKey": 178,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -6052,7 +6130,7 @@
       "body": {},
       "parameters": [],
       "authentication": {},
-      "metaSortKey": 177,
+      "metaSortKey": 179,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,

@@ -27,7 +27,7 @@ func TestProgramsOnlyExposeHLSWhenGridIsReady(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(waiting) != 2 || waiting[0].Ads[0].URL != "/api/v1/public/livestream-ads/1/"+ad || waiting[1].StreamURL != "" {
+	if len(waiting) != 2 || waiting[0].Ads[0].URL != "/api/v1/media/livestream-programs/1/ads/"+ad || waiting[1].StreamURL != "" {
 		t.Fatalf("unexpected catalog before ready: %+v", waiting)
 	}
 	catalog.ready = map[string]bool{grid: true}

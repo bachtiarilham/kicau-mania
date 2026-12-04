@@ -11,7 +11,7 @@ Peta ini merinci fungsionalitas REST API, cara akses, selector/parameter HTTP, i
 | :--- | :--- | :--- | :--- |
 | **Tier 1 (Public)** | `/healthz`, `/readyz`, `/api/v1/auth/*`, `/v/:id` | Publik (Tanpa token) | Probe kesiapan server, login pengguna, pemutaran link video publik. |
 | **Tier 2 (User Protected)**| `/api/v1/*` | Header `Authorization: Bearer <JWT>` atau Session Cookie | Manajemen arena, master data gantangan, pembuatan event & ronde, pendaftaran tiket, penilaian juri. |
-| **Tier 3 (Engine Protected)**| `/api/v1/engine/media/*` | Header `Authorization: Bearer <EngineToken>` | Ingestion sesi rekaman video edge, upload chunk video multipart S3. |
+| **Tier 3 (Engine Protected)**| Operasi publish, playlist, dan upload di `/api/v1/media/*` | Header `Authorization: Bearer <EngineToken>` | Publish siaran, kelola iklan, dan upload rekaman multipart S3. |
 
 ---
 

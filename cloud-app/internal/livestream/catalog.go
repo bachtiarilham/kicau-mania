@@ -14,11 +14,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"kicau.cloud/control/internal/media/model"
 )
 
 const (
-	PublicStreamsPath  = "/api/v1/public/livestreams"
-	PublicProgramsPath = "/api/v1/public/livestream-programs"
+	PublicStreamsPath  = "/api/v1/media/livestream-cameras"
+	PublicProgramsPath = model.LivestreamProgramsPath
 	PublicHLSPrefix    = "/live/"
 	HLSPlaylistSuffix  = "/index.m3u8"
 )

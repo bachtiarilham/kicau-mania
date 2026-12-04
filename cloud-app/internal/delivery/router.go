@@ -74,7 +74,7 @@ func Router(opts Options, h Handlers) *gin.Engine {
 		h.Competition.Routes(g)
 	}
 	if h.Media != nil {
-		h.Media.Routes(g, r.Group("/api/v1/engine/media"))
+		h.Media.Routes(g, r.Group("/api/v1/media"))
 	}
 
 	r.NoRoute(func(c *gin.Context) { response.WriteError(c, apperror.ErrNotFound) })

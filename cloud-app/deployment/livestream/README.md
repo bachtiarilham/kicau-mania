@@ -3,9 +3,16 @@
 ## Siaran web dengan iklan
 
 1. Deploy cloud-app dengan migrasi `021_livestream_program.up.sql`, image yang menyertakan `ffprobe`, dan ukuran tmpfs dari Compose terbaru. Bucket media perlu izin PutObject, GetObject, dan DeleteObject pada prefiks `livestream-ads/`.
-2. Perbarui stack katalog multi-arena dan konfigurasi Nginx. Jalankan `nginx -t` sebelum reload. Pastikan `/api/v1/public/livestream-programs` mengembalikan `{"success":true,"data":[]}` ketika siaran OFF. Endpoint katalog kamera lama masih dapat digunakan selama rollout.
+2. Perbarui stack katalog multi-arena dan konfigurasi Nginx. Jalankan `nginx -t` sebelum reload. Pastikan `/api/v1/media/livestream-programs` mengembalikan `{"success":true,"data":[]}` ketika siaran OFF. Katalog per kamera tersedia di `/api/v1/media/livestream-cameras`.
 3. Rilis web, Local App, dan desktop dari versi yang kompatibel. Setelah pairing, buka **Kelola Iklan** di sidebar Operator dan tambahkan MP4 H.264 dengan audio AAC jika ada. Maksimum 128 MiB per video dan 24 video per arena. Sakelar **Siaran web** berada di panel Operator dan kembali OFF setelah Local App restart.
 4. Uji iklan, putar satu ronde, cek playlist HLS grid, lalu pastikan iklan kembali saat ronde selesai. Matikan siaran saat ronde lain masih merekam dan pastikan tayangan publik berhenti. Periksa autoplay di Chrome dan Safari, serta CPU Local App saat 24 kamera merekam dan masuk ke grid bersamaan.
+
+## Cutover rute media v1 di dev
+
+1. Siapkan versi cloud-app, katalog livestream, web, Local App, dan desktop yang mendukung rute media v1 yang baru. Catat image yang sedang dipakai dan simpan konfigurasi gateway serta binary desktop dan Local App sebelumnya. Jadwalkan cutover saat sesi rekaman dan publish sudah berhenti.
+2. Rilis cloud-app dan katalog dari commit backend yang sama. Pasang `infra/nginx/conf.d/frontends.conf` dari bundel rilis cloud-app ke `/opt/infra/nginx/conf.d/frontends.conf`. Jalankan `docker exec global_reverse_proxy nginx -t` sebelum `docker exec global_reverse_proxy nginx -s reload`. Rilis web dan pasang binary Local App serta desktop dalam jendela yang sama.
+3. Periksa `/readyz` dan `/api/docs/doc.json`, lalu panggil `GET /api/v1/media/livestream-programs` dan `GET /api/v1/media/livestream-cameras` tanpa token. Pastikan rute lama mengembalikan 404. Uji pairing, upload iklan, redirect 307, perpindahan ADS ke ROUND sampai HLS tampil, upload dan unduh rekaman, serta tautan rekaman yang dibagikan.
+4. Jika pemeriksaan gagal, pulihkan image dan binary sebelumnya bersama konfigurasi Nginx sebelumnya. Ulangi tes konfigurasi sebelum reload. Pertahankan volume data dan snapshot ketika mengembalikan versi aplikasi.
 
 ## Mode multi-arena
 
@@ -26,7 +33,7 @@
    ```bash
    docker compose -f compose.yml -f compose.multiarena.yml config --quiet
    docker compose -f compose.yml -f compose.multiarena.yml up -d --build --force-recreate
-   curl -fsS https://dev.megaallstararena.com/api/v1/public/livestreams
+   curl -fsS https://dev.megaallstararena.com/api/v1/media/livestream-cameras
    ```
 
    Katalog multi-arena mengembalikan `{"success":true,"data":[]}` saat tidak ada arena yang sedang live. Entri statis seperti `gantangan01` tanpa `arena_id` menandakan stack pilot masih melayani request. HTTP 503 berarti katalog gagal membaca cloud-app atau MediaMTX. Cek `docker compose -f compose.yml -f compose.multiarena.yml logs --tail 50 catalog`.
@@ -63,7 +70,7 @@ MediaMTX menerima RTMPS dari arena di port TCP 1936. Nginx menyajikan HLS melalu
    docker compose config --quiet
    docker compose up -d --build
    docker compose logs --tail 50
-   curl -fsS https://dev.megaallstararena.com/api/v1/public/livestreams
+   curl -fsS https://dev.megaallstararena.com/api/v1/media/livestream-cameras
    ```
 
 Port HLS dan Control API MediaMTX hanya di jaringan Docker. Untuk sertifikat ingest yang diperbarui, restart service `mediamtx` di luar jam siaran agar memakai sertifikat baru.

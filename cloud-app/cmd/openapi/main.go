@@ -7,6 +7,7 @@ import (
 	"kicau.cloud/control/config"
 	"kicau.cloud/control/internal/app"
 	"kicau.cloud/control/internal/delivery"
+	"kicau.cloud/control/internal/media/model"
 	"os"
 	"regexp"
 	"strings"
@@ -38,24 +39,19 @@ func main() {
 			v := object{"name": p[1], "in": "path", "required": true, "type": "string"}
 			if p[1] == "role" {
 				v["enum"] = []string{"ADMIN", "OPERATOR", "JURI"}
-			} else if route.Path != "/api/v1/engine/media/livestreams/:session" {
+			} else if strings.HasPrefix(route.Path, "/api/v1/media/") {
+				describeMediaPathParam(v, route.Path, route.Method)
+			} else {
 				v["format"] = "uuid"
 			}
 			params = append(params, v)
 		}
-		public := route.Path == "/api/v1/auth/login" || route.Path == "/api/v1/auth/refresh" || route.Path == "/api/v1/auth/logout"
-		op := object{"summary": route.Method + " " + path, "tags": []string{strings.Split(strings.TrimPrefix(route.Path, "/api/v1/"), "/")[0]}, "produces": []string{"application/json"}, "responses": object{}}
-		if strings.HasPrefix(route.Path, "/api/v1/engine/media/") {
-			op["security"] = []any{object{"EngineAuth": []string{}}}
+		tag, auth := operationAccess(route.Path)
+		security := []any{}
+		if auth != "" {
+			security = append(security, object{auth: []string{}})
 		}
-		if public {
-			op["security"] = []any{}
-		} else {
-			op["security"] = []any{object{"BearerAuth": []string{}}}
-		}
-		if strings.HasPrefix(route.Path, "/api/v1/engine/media/") {
-			op["security"] = []any{object{"EngineAuth": []string{}}}
-		}
+		op := object{"summary": route.Method + " " + path, "tags": []string{tag}, "security": security, "produces": []string{"application/json"}, "responses": object{}}
 		if route.Path == "/api/v1/auth/refresh" || route.Path == "/api/v1/auth/logout" {
 			params = append(params, object{"name": "Origin", "in": "header", "required": true, "type": "string", "description": "Exact frontend origin in ALLOWED_ORIGINS; refresh cookie required."})
 		}
@@ -66,8 +62,13 @@ func main() {
 			} else {
 				op["produces"] = []string{"image/jpeg", "image/png"}
 			}
+		} else if route.Path == model.LivestreamAdUploadPath {
+			op["consumes"] = []string{"video/mp4"}
+			params = append(params,
+				object{"in": "query", "name": "name", "required": true, "type": "string", "description": "Filename with a .mp4 extension."},
+				object{"in": "body", "name": "video", "required": true, "schema": object{"type": "string", "format": "binary", "description": "Raw MP4 bytes, up to 128 MiB."}})
 		} else if (route.Method == "POST" || route.Method == "PUT" || route.Method == "PATCH") &&
-			route.Path != "/api/v1/arenas/:arena/gantangan/defaults" {
+			route.Path != "/api/v1/arenas/:arena/gantangan/defaults" && !strings.HasSuffix(route.Path, "/completion") && !strings.HasSuffix(route.Path, "/deliveries/whatsapp") {
 			name := bodyName(route.Path)
 			op["consumes"] = []string{"application/json"}
 			schema := any(object{"type": "object"})
@@ -85,7 +86,7 @@ func main() {
 		if strings.Contains(route.Path, "/birds/:id/awards") && route.Method != "GET" {
 			params = append(params, object{"in": "query", "name": "arena_id", "type": "string", "format": "uuid", "description": "Required for internal awards."})
 		}
-		if route.Method == "GET" && !strings.Contains(route.Path, "/:id") && !strings.HasSuffix(route.Path, "/me") && !strings.HasSuffix(route.Path, "/sessions") {
+		if route.Method == "GET" && route.Path != model.LivestreamProgramsPath+"/current/ad-playlist" && !strings.Contains(route.Path, "/:id") && !strings.HasSuffix(route.Path, "/me") && !strings.HasSuffix(route.Path, "/sessions") {
 			params = append(params, object{"in": "query", "name": "cursor", "type": "string"}, object{"in": "query", "name": "limit", "type": "integer", "minimum": 1, "maximum": 100})
 		}
 		if route.Method == "GET" && strings.HasSuffix(route.Path, "/rounds") && strings.Contains(route.Path, "/arenas/") {
@@ -162,16 +163,17 @@ func main() {
 	}
 	defs["Scores"] = object{"type": "object", "required": []string{"scores"}, "properties": object{"scores": object{"type": "array", "minItems": 1, "items": object{"type": "object", "required": []string{"criteria_id", "score_value"}, "properties": object{"criteria_id": object{"type": "string", "format": "uuid"}, "score_value": object{"type": "string", "description": "Exact decimal string, 1–10. Send every criterion in a single transaction."}}}}}}
 	defs["Envelope"] = object{"type": "object", "required": []string{"success", "message"}, "properties": object{"success": object{"type": "boolean"}, "message": object{"type": "string"}, "data": object{}, "errors": object{}}}
-	defs["MediaPair"] = object{"type": "object", "required": []string{"arena_id"}, "properties": object{"arena_id": object{"type": "string", "format": "uuid"}}}
+	defs["MediaPair"] = object{"type": "object", "required": []string{"arena_id"}, "properties": object{"arena_id": object{"type": "string", "pattern": "^[1-9][0-9]*$"}}}
 	defs["MediaMapping"] = object{"type": "object", "required": []string{"channel_id", "registration_id", "gantangan_id"}, "properties": object{"channel_id": object{"type": "string"}, "registration_id": object{"type": "string", "format": "uuid"}, "gantangan_id": object{"type": "string", "format": "uuid"}}}
 	defs["MediaIngestion"] = object{"type": "object", "required": []string{"engine_id", "session_id", "round_id", "mappings"}, "properties": object{"engine_id": object{"type": "string", "format": "uuid"}, "session_id": object{"type": "string"}, "round_id": object{"type": "string", "format": "uuid"}, "mappings": object{"type": "array", "minItems": 1, "maxItems": 24, "items": object{"$ref": "#/definitions/MediaMapping"}}}}
-	defs["MediaUpload"] = object{"type": "object", "required": []string{"session_id", "channel_id", "recording_id", "size_bytes", "sha256", "started_at", "ended_at"}, "properties": object{"container": object{"type": "string", "enum": []string{"mkv", "mp4"}, "default": "mp4", "description": "New desktop recordings use mkv; mp4 retained for existing recordings."}, "session_id": object{"type": "string"}, "channel_id": object{"type": "string"}, "recording_id": object{"type": "string"}, "size_bytes": object{"type": "integer", "format": "int64", "minimum": 1, "maximum": 167772160000}, "sha256": object{"type": "string", "pattern": "^[a-f0-9]{64}$"}, "started_at": object{"type": "string", "format": "date-time"}, "ended_at": object{"type": "string", "format": "date-time"}}}
+	defs["MediaUpload"] = object{"type": "object", "required": []string{"session_id", "channel_id", "recording_id", "size_bytes", "sha256", "started_at", "ended_at"}, "properties": object{"display_filename": object{"type": "string", "description": "Optional filename shown to recipients."}, "container": object{"type": "string", "enum": []string{"mkv", "mp4"}, "default": "mp4", "description": "New desktop recordings use mkv; mp4 retained for existing recordings."}, "session_id": object{"type": "string"}, "channel_id": object{"type": "string"}, "recording_id": object{"type": "string"}, "size_bytes": object{"type": "integer", "format": "int64", "minimum": 1, "maximum": 167772160000}, "sha256": object{"type": "string", "pattern": "^[a-f0-9]{64}$"}, "started_at": object{"type": "string", "format": "date-time"}, "ended_at": object{"type": "string", "format": "date-time"}}}
 	defs["LiveRequest"] = object{"type": "object", "required": []string{"session_id", "channels", "duration_seconds"}, "properties": object{
 		"session_id":       object{"type": "string", "maxLength": 64},
 		"channels":         object{"type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true, "items": object{"type": "string"}},
 		"duration_seconds": object{"type": "integer", "minimum": 60, "maximum": 86400},
 	}}
 	defs["MediaPart"] = object{"type": "object", "required": []string{"number", "sha256"}, "properties": object{"number": object{"type": "integer", "minimum": 1, "maximum": 10000}, "sha256": object{"type": "string", "description": "Base64 SHA-256 of this part; signed and verified by object storage."}}}
+	addMediaSchemas(paths, defs)
 	addPublicLivestream(paths, defs)
 	spec := object{"swagger": "2.0", "info": object{"title": "Kicau Mania Cloud API", "version": "011", "description": "Active schema-011 routes. Opaque access tokens: 15 minutes; rotating refresh cookie: maximum 30 days. ADMIN/OPERATOR arena assignments, JURI round roster, PESERTA own reads. No self registration, Google/SMTP, legacy resources ; desktop media uses scoped engine credentials and private object storage. Master writes require expected_version; history is append-only. CRUD and workflow actions commit before success. Lists use {items,next_cursor,has_more}."}, "basePath": "/", "paths": paths, "definitions": defs, "securityDefinitions": object{"EngineAuth": object{"type": "apiKey", "in": "header", "name": "Authorization", "description": "Bearer <paired media-engine credential>; never a user access token."}, "BearerAuth": object{"type": "apiKey", "in": "header", "name": "Authorization", "description": "Bearer <opaque access token>"}}}
 	b, e := json.MarshalIndent(spec, "", "  ")
@@ -187,22 +189,28 @@ func main() {
 	}
 }
 func bodyName(path string) string {
-	if path == "/api/v1/engine/media/livestreams" {
+	switch path {
+	case model.LivestreamProgramsPath + "/current":
+		return "LivestreamProgramUpdate"
+	case model.LivestreamProgramsPath + "/current/ad-playlist":
+		return "LivestreamPlaylistEdit"
+	}
+	if path == "/api/v1/media/livestream-sessions" {
 		return "LiveRequest"
 	}
 	if path == "/api/v1/arenas/:arena/events/:id/rounds/batch" {
 		return "RoundBatch"
 	}
-	if strings.HasPrefix(path, "/api/v1/media/engines/") {
+	if strings.HasPrefix(path, "/api/v1/media/engine-pairings/") {
 		return "MediaPair"
 	}
-	if path == "/api/v1/media/ingestions" {
+	if path == "/api/v1/media/recording-ingestions" {
 		return "MediaIngestion"
 	}
-	if path == "/api/v1/engine/media/uploads" {
+	if path == "/api/v1/media/recording-uploads" {
 		return "MediaUpload"
 	}
-	if strings.HasPrefix(path, "/api/v1/engine/media/uploads/") && strings.HasSuffix(path, "/parts") {
+	if strings.HasPrefix(path, "/api/v1/media/recording-uploads/") && strings.HasSuffix(path, "/parts") {
 		return "MediaPart"
 	}
 

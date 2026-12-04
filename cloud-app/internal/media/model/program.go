@@ -8,9 +8,10 @@ import (
 const MaxAdSize = 128 << 20
 
 const (
-	PublicAdPrefix   = "/api/v1/public/livestream-ads/"
-	ProgramModeAds   = "ADS"
-	ProgramModeRound = "ROUND"
+	LivestreamProgramsPath = "/api/v1/media/livestream-programs"
+	LivestreamAdUploadPath = LivestreamProgramsPath + "/current/ads"
+	ProgramModeAds         = "ADS"
+	ProgramModeRound       = "ROUND"
 )
 
 type ProgramRequest struct {

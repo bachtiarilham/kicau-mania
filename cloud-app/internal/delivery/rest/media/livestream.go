@@ -24,7 +24,7 @@ func (h *Handler) liveEngineRoutes(engine *gin.RouterGroup) {
 	if !ok {
 		return
 	}
-	engine.POST("/livestreams", func(c *gin.Context) {
+	engine.POST("/livestream-sessions", func(c *gin.Context) {
 		var b model.LiveRequest
 		if !request.Bind(c, &b) {
 			return
@@ -34,7 +34,7 @@ func (h *Handler) liveEngineRoutes(engine *gin.RouterGroup) {
 		c.Header("Cache-Control", "no-store")
 		send(c, grants, err)
 	})
-	engine.DELETE("/livestreams/:session", func(c *gin.Context) {
+	engine.DELETE("/livestream-sessions/:session", func(c *gin.Context) {
 		token, _ := middleware.Bearer(c)
 		send(c, nil, uc.CloseLive(c.Request.Context(), identity(c), token, c.Param("session")))
 	})

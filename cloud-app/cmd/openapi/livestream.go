@@ -18,17 +18,17 @@ func addPublicLivestream(paths, definitions object) {
 	definitions["LivestreamProgramCatalog"] = program
 	definitions["LivestreamCameraCatalog"] = catalogSchema(reflect.TypeFor[livestream.PublicCatalog[livestream.Stream]]())
 
-	paths[livestream.PublicProgramsPath] = publicLivestreamGet("Get arena livestream programs",
+	paths[livestream.PublicProgramsPath] = publicLivestreamGet("Livestream Programs", "getLivestreamPrograms", "Get arena livestream programs",
 		"Mobile and web viewer flow:\n\n"+
 			"1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n"+
-			"2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect.\n"+
-			"3. In ROUND, play stream_url using an HLS player when the URL appears. Keep playing available ads while the stream is unavailable or starting.\n"+
+			"2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n"+
+			"3. In ROUND, play stream_url using an HLS player when the URL appears. Keep playing available ads while the stream is unavailable or starting. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n"+
 			"4. Resolve stream_url and ads[].url against the same HTTPS origin as this catalog. The HLS player fetches playlists and segments through the gateway.",
 		[]string{"application/json", "text/plain"}, nil, catalogResponses("LivestreamProgramCatalog"))
-	paths[livestream.PublicStreamsPath] = publicLivestreamGet("Get the camera catalog",
+	paths[livestream.PublicStreamsPath] = publicLivestreamGet("Livestream Cameras", "getLivestreamCameras", "Get the camera catalog",
 		"Camera-level catalog for existing viewers. Use "+livestream.PublicProgramsPath+" for the arena program shown by the web and mobile viewer.",
 		[]string{"application/json", "text/plain"}, nil, catalogResponses("LivestreamCameraCatalog"))
-	paths[model.PublicAdPrefix+"{arena}/{id}"] = publicLivestreamGet("Open a public livestream ad",
+	paths[model.LivestreamProgramsPath+"/{arena}/ads/{id}"] = publicLivestreamGet("Livestream Ads", "getLivestreamAd", "Open a public livestream ad",
 		"Use the ad URL returned by the program catalog. Follow the redirect to the MP4. Fetch the original URL again when playback needs a fresh redirect.",
 		[]string{"text/html", "application/json"}, []object{
 			{"name": "arena", "in": "path", "type": "string", "required": true, "pattern": "^[1-9][0-9]*$"},
@@ -38,7 +38,7 @@ func addPublicLivestream(paths, definitions object) {
 			"404": object{"description": "Ad is unavailable", "schema": object{"$ref": "#/definitions/Envelope"}},
 			"503": object{"description": "Ad storage is unavailable", "schema": object{"$ref": "#/definitions/Envelope"}},
 		})
-	paths[livestream.PublicHLSPrefix+"{stream}"+livestream.HLSPlaylistSuffix] = publicLivestreamGet("Play the HLS stream",
+	paths[livestream.PublicHLSPrefix+"{stream}"+livestream.HLSPlaylistSuffix] = publicLivestreamGet("Livestream Programs", "getLivestreamPlaylist", "Play the HLS stream",
 		"Open the exact stream_url from the program catalog. Let the HLS player follow the URLs for any additional playlists and segments.",
 		[]string{"application/vnd.apple.mpegurl"}, []object{
 			{"name": "stream", "in": "path", "type": "string", "required": true, "description": "Stream path component supplied in stream_url"},
@@ -48,9 +48,9 @@ func addPublicLivestream(paths, definitions object) {
 		})
 }
 
-func publicLivestreamGet(summary, description string, produces []string, parameters []object, responses object) object {
+func publicLivestreamGet(tag, operationID, summary, description string, produces []string, parameters []object, responses object) object {
 	get := object{
-		"summary": summary, "description": description, "tags": []string{"Livestream viewer"},
+		"summary": summary, "operationId": operationID, "description": description, "tags": []string{tag},
 		"security": []object{}, "produces": produces, "responses": responses,
 	}
 	if len(parameters) > 0 {

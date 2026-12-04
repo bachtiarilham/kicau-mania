@@ -25,7 +25,7 @@ variables = dict(base_url='https://dev.megaallstararena.com', frontend_origin='h
 def fixture(group, number):
     return f'6d6f636b-{group:04x}-4000-8000-{number:012d}'
 
-variables.update(engine_id=fixture(15,1),engine_token='',media_upload_id='',media_recording_id='',media_session_id='',channel_id='gantangan01')
+variables.update(engine_id=fixture(15,1),engine_token='',media_upload_id='',media_recording_id='',media_session_id='',channel_id='gantangan01', shared_recording_id='', livestream_ad_id='', hls_stream='', ad_name='Iklan uji.mp4', playlist_revision=0)
 variables.update(email='admin@mock.kicau.test', password='KicauMock2026!',
                  user_id=fixture(1,7), owner_id=fixture(1,2), new_owner_id=fixture(1,8),
                  arena_id=fixture(2,1), other_arena_id=fixture(2,2), species_id=fixture(14,1),
@@ -71,7 +71,7 @@ def folder(label):
 
 def group(path, method):
     if method == 'DELETE': return '99 Penghapusan dan pencabutan - jalankan manual'
-    if '/engine/media/' in path or '/media/' in path: return '15 Media desktop dan upload privat'
+    if '/media/' in path or path.startswith('/live/'): return '15 Media desktop dan upload privat'
     if '/auth/' in path: return '01 Autentikasi dan sesi'
     if path.startswith('/api/v1/users'): return '03 Master peserta dan EO'
     if path.startswith('/api/v1/bird-species'): return '04 Spesies burung'
@@ -112,6 +112,9 @@ def example(name):
         'Scores': dict(scores=[dict(criteria_id=ref('criterion_id'), score_value='9.25'),
                               dict(criteria_id=ref('criterion_2_id'), score_value='8.75'),
                               dict(criteria_id=ref('criterion_3_id'), score_value='8.50')]),
+        'LiveRequest': dict(session_id=ref('media_session_id'), channels=[ref('channel_id')], duration_seconds=3600),
+        'LivestreamProgramUpdate': dict(instance='insomnia-dev', mode='ADS'),
+        'LivestreamPlaylistEdit': dict(revision='__NUM_playlist_revision__', ids=[ref('livestream_ad_id')]),
         'MediaPair': dict(arena_id=ref('arena_id')),
         'MediaIngestion': dict(engine_id=ref('engine_id'),session_id=ref('media_session_id'),round_id=ref('round_id'),mappings=[dict(channel_id=ref('channel_id'),registration_id=ref('registration_id'),gantangan_id=ref('gantangan_id'))]),
         'MediaUpload': dict(container='mkv',session_id=ref('media_session_id'),channel_id=ref('channel_id'),recording_id='local-recording-id',size_bytes=1,sha256='REPLACE_WITH_FILE_SHA256_HEX',started_at='2026-11-15T00:00:00Z',ended_at='2026-11-15T00:01:00Z'),
@@ -158,17 +161,24 @@ def add(path, method, op, title=None, payload=None, capture=None, suffix=''):
                           ('gantangan', 'gantangan_id'), ('criteria', 'criterion_id'),
                           ('registrations', 'registration_id')]:
         if f'/{segment}/{{id}}' in path: ids['id'] = key
-    if '/engine/media/uploads/{id}' in path: ids['id']='media_upload_id'
+    if '/media/recording-uploads/{id}' in path: ids['id']='media_upload_id'
+    if '/media/shared-recordings/{id}' in path: ids['id']='shared_recording_id'
+    if '/ads/{id}' in path: ids['id']='livestream_ad_id'
+    ids['stream'] = 'hls_stream'
+    if '/livestream-sessions/{session}' in path: ids['session'] = 'media_session_id'
     if '/media/recordings/{id}' in path: ids['id']='media_recording_id'
     url = ref('base_url') + re.sub(r'\{(\w+)\}', lambda m: ref(ids[m[1]]), path)
-    headers = [dict(name='Accept', value='image/jpeg, image/png' if path.endswith('/proof') and method == 'GET' else 'application/json')]
-    public = path in ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout']
-    if not public: headers.append(dict(name='Authorization', value='Bearer ' + ref('engine_token' if '/engine/media/' in path else 'access_token')))
-    if public: headers.append(dict(name='Origin', value=ref('frontend_origin')))
+    headers = [dict(name='Accept', value=', '.join(op.get('produces', ['application/json'])))]
+    security = op.get('security', [])
+    if security: headers.append(dict(name='Authorization', value='Bearer ' + ref('engine_token' if 'EngineAuth' in security[0] else 'access_token')))
+    if path in ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout']: headers.append(dict(name='Origin', value=ref('frontend_origin')))
     body = {}
     parameters = []
     body_param = next((p for p in op.get('parameters', []) if p['in'] == 'body'), None)
-    if body_param:
+    if 'video/mp4' in op.get('consumes', []):
+        body = dict(mimeType='application/octet-stream', fileName='')
+        headers.append(dict(name='Content-Type', value='video/mp4'))
+    elif body_param:
         data = example(body_param['schema'].get('$ref', '').split('/')[-1]) if payload is None else payload
         if '/users/{id}' in path or '/birds/{id}' in path and method in ['PATCH', 'PUT']:
             data['expected_version'] = '__NUM_' + ('user_version' if '/users/' in path else 'bird_version') + '__'
@@ -187,11 +197,12 @@ def add(path, method, op, title=None, payload=None, capture=None, suffix=''):
         key = p['name']; value = ref(key) if key in variables else ''
         if key == 'limit': value = '25'
         if key == 'q': value = ref('search')
+        if key == 'name' and 'video/mp4' in op.get('consumes', []): value = ref('ad_name')
         if key == 'expected_version': value = ref('user_version' if '/users/' in path else 'bird_version')
         parameters.append(dict(id='param_' + key, name=key, value=value,
                                disabled=not (p.get('required') or key in ('limit', 'arena_id'))))
     capture = capture or capture_for(path, method)
-    if path=='/api/v1/engine/media/uploads' and method=='POST': capture='media_upload_id'
+    if path=='/api/v1/media/recording-uploads' and method=='POST': capture='media_upload_id'
     version = ('user_version' if path in ['/api/v1/users', '/api/v1/users/{id}'] else
                'bird_version' if path in ['/api/v1/birds', '/api/v1/birds/{id}', '/api/v1/birds/{id}/transfer'] else None)
     key = 'req_' + hashlib.sha256((method + path + suffix).encode()).hexdigest()[:24]
@@ -205,7 +216,12 @@ def add(path, method, op, title=None, payload=None, capture=None, suffix=''):
                    settingRebuildPath=True, settingFollowRedirects='off', preRequestScript='',
                    afterResponseScript=script(capture, version, path in ['/api/v1/auth/login', '/api/v1/auth/refresh'],
                                               path.endswith('/proof') and method == 'GET'))
-    if path == '/api/v1/media/engines/{engine_id}' and method=='POST':
+    if path.startswith('/live/'):
+        request['afterResponseScript'] = script(binary=True)
+    if '307' in op.get('responses', {}):
+        request['description'] = 'Expected HTTP 307. Location mengarah ke file MP4.'
+        request['afterResponseScript'] = "insomnia.test('HTTP 307', () => insomnia.expect(insomnia.response.code).to.eql(307));\n"
+    if path == '/api/v1/media/engine-pairings/{engine_id}' and method=='POST':
         request['afterResponseScript'] += "if (ok) {const d=insomnia.response.json().data;if(d?.token)insomnia.environment.set('engine_token',d.token);if(d?.id)insomnia.environment.set('engine_id',d.id); }\n"
     if path == '/api/v1/auth/logout':
         request['afterResponseScript'] += "if (ok) insomnia.environment.unset('access_token');\n"
@@ -229,10 +245,11 @@ add('/api/v1/auth/login', 'POST', SPEC['paths']['/api/v1/auth/login']['post'],
     dict(email=ref('staff_email'), password=ref('staff_password'), device_id=ref('staff_device_id')), suffix='judge')
 r = add('/api/v1/arenas/{arena}/criteria', 'POST', SPEC['paths']['/api/v1/arenas/{arena}/criteria']['post'],
         'Buat kriteria kedua (simpan criterion_2_id)', dict(criteria_name='Volume'), 'criterion_2_id', 'second')
-add('/api/v1/birds/{id}/awards', 'POST', SPEC['paths']['/api/v1/birds/{id}/awards']['post'],
-    'Tambah penghargaan internal dari tiket',
-    dict(registration_id=ref('registration_id'), award_name='Juara lomba', rank=1,
-         awarded_at=ref('event_date'), certificate_url=None), suffix='internal')
+if 'post' in SPEC['paths'].get('/api/v1/birds/{id}/awards', {}):
+    add('/api/v1/birds/{id}/awards', 'POST', SPEC['paths']['/api/v1/birds/{id}/awards']['post'],
+        'Tambah penghargaan internal dari tiket',
+        dict(registration_id=ref('registration_id'), award_name='Juara lomba', rank=1,
+             awarded_at=ref('event_date'), certificate_url=None), suffix='internal')
 for path in ['/healthz', '/readyz']:
     r = add(path, 'GET', {}, title='GET ' + path)
     r['parentId'] = folder('00 Health dan readiness')

@@ -4,7 +4,7 @@ Prefix `/api/v1`. Semua respons JSON memakai `{success,message,data,errors}`; fi
 
 Swagger tersedia di `/api/docs/` dan [JSON hasil generasi](generated/swagger.json). Jalankan `go generate .` dari `cloud-app` saat kontrak berubah. CI memeriksa hasil generasi terhadap file di repo, dan build image menghasilkan ulang spesifikasi sebelum mengemasnya.
 
-Bagian **Livestream viewer** di Swagger memuat alur publik untuk web dan mobile, termasuk katalog program, redirect iklan, dan playback HLS. Skema katalog mengikuti DTO respons yang dipakai handler.
+Bagian **Livestream Programs** di Swagger memuat alur publik untuk web dan mobile. Mulai dari `GET /api/v1/media/livestream-programs`, lalu gunakan URL iklan atau HLS yang diberikan katalog. Swagger mencantumkan autentikasi per operasi media.
 
 Query SQL bukan endpoint tersendiri. Media desktop ditambahkan melalui migrasi 011. Tidak ada resource inventory owners/engines/devices lama, signup, Google atau reset email.
 
