@@ -1,6 +1,8 @@
 package delivery
 
 import (
+	"net"
+
 	"github.com/gin-gonic/gin"
 
 	"kicau.local/edge/internal/apperror"
@@ -11,6 +13,7 @@ import (
 type Rounds interface {
 	Current() *usecase.Snapshot
 	Start(usecase.Round) (usecase.Snapshot, error)
+	JudgeReady(string, int, string, bool) (usecase.Snapshot, error)
 	Stop(string, string) (usecase.Snapshot, error)
 }
 
@@ -24,8 +27,28 @@ func New(rounds Rounds) *Handler {
 
 func (h *Handler) Routes(read, control *gin.RouterGroup) {
 	read.GET("/local/round", h.current)
+	read.POST("/local/round/ready", h.ready)
 	control.POST("/local/round/start", h.start)
 	control.POST("/local/round/stop", h.stop)
+}
+
+func (h *Handler) ready(c *gin.Context) {
+	var report struct {
+		RunID string `json:"runId" binding:"required,max=120"`
+		Slot  *int   `json:"slot" binding:"required,min=0,max=3"`
+		Ready *bool  `json:"ready" binding:"required"`
+	}
+	if c.ContentType() != "application/json" || c.ShouldBindJSON(&report) != nil {
+		response.WriteError(c, apperror.ErrInvalid)
+		return
+	}
+	peer, _, err := net.SplitHostPort(c.Request.RemoteAddr)
+	if err != nil {
+		response.WriteError(c, apperror.ErrForbidden)
+		return
+	}
+	snapshot, err := h.rounds.JudgeReady(report.RunID, *report.Slot, peer, *report.Ready)
+	writeSnapshot(c, snapshot, err)
 }
 
 func (h *Handler) current(c *gin.Context) {

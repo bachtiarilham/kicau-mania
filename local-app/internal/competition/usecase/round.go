@@ -1,6 +1,9 @@
 package usecase
 
 import (
+	"crypto/rand"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -8,6 +11,7 @@ import (
 )
 
 const Duration = 10 * time.Minute
+const judgeReadyTTL = 5 * time.Second
 
 type Participant struct {
 	GantanganNumber int    `json:"gantanganNumber" binding:"required,min=1,max=24"`
@@ -33,9 +37,16 @@ type Round struct {
 
 type Snapshot struct {
 	Round
-	State     string `json:"state"`
-	ElapsedMS int64  `json:"elapsedMs"`
-	RunID     string `json:"runId"`
+	State          string `json:"state"`
+	ElapsedMS      int64  `json:"elapsedMs"`
+	RunID          string `json:"runId"`
+	RequiredJudges []int  `json:"requiredJudges,omitempty"`
+	ReadyJudges    []int  `json:"readyJudges,omitempty"`
+}
+
+type judgeReadiness struct {
+	peer string
+	at   time.Time
 }
 
 type Rounds struct {
@@ -44,6 +55,7 @@ type Rounds struct {
 	snapshot  Snapshot
 	startedAt time.Time
 	completed map[[2]string]bool
+	ready     map[int]judgeReadiness
 }
 
 func NewRounds(now func() time.Time) *Rounds {
@@ -53,7 +65,7 @@ func NewRounds(now func() time.Time) *Rounds {
 func (r *Rounds) Current() *Snapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.startedAt.IsZero() {
+	if r.snapshot.RunID == "" {
 		return nil
 	}
 	snapshot := r.current()
@@ -72,15 +84,63 @@ func (r *Rounds) Start(round Round) (Snapshot, error) {
 	if r.completed[[2]string{round.ArenaID, round.RoundID}] {
 		return Snapshot{}, apperror.ErrConflict
 	}
-	if r.snapshot.State == "RUNNING" {
+	if r.snapshot.State == "RUNNING" || r.snapshot.State == "PREPARING" {
 		if r.snapshot.ArenaID == round.ArenaID && r.snapshot.RoundID == round.RoundID {
 			return r.current(), nil
 		}
 		return Snapshot{}, apperror.ErrConflict
 	}
-	r.startedAt = r.now()
-	r.snapshot = Snapshot{Round: round, State: "RUNNING", RunID: r.startedAt.UTC().Format(time.RFC3339Nano)}
+	r.startedAt = time.Time{}
+	r.ready = make(map[int]judgeReadiness)
+	r.snapshot = Snapshot{Round: round, State: "PREPARING", RunID: rand.Text()}
+	for slot := 0; slot < max(len(round.Jurors), len(round.JurorIDs)); slot++ {
+		if (slot < len(round.JurorIDs) && strings.TrimSpace(round.JurorIDs[slot]) != "") ||
+			(slot < len(round.Jurors) && strings.TrimSpace(round.Jurors[slot]) != "") {
+			r.snapshot.RequiredJudges = append(r.snapshot.RequiredJudges, slot)
+		}
+	}
+	if len(r.snapshot.RequiredJudges) == 0 {
+		r.startClock(r.now())
+	}
 	return r.snapshot, nil
+}
+
+func (r *Rounds) JudgeReady(runID string, slot int, peer string, ready bool) (Snapshot, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if runID != r.snapshot.RunID {
+		return Snapshot{}, apperror.ErrConflict
+	}
+	if !slices.Contains(r.snapshot.RequiredJudges, slot) || peer == "" {
+		return Snapshot{}, apperror.ErrForbidden
+	}
+	if r.snapshot.State != "PREPARING" {
+		return r.current(), nil
+	}
+	now := r.now()
+	for judge, report := range r.ready {
+		if now.Sub(report.at) >= judgeReadyTTL {
+			delete(r.ready, judge)
+			continue
+		}
+		if (judge == slot && report.peer != peer) || (judge != slot && report.peer == peer) {
+			return Snapshot{}, apperror.ErrConflict
+		}
+	}
+	if ready {
+		r.ready[slot] = judgeReadiness{peer: peer, at: now}
+	} else {
+		delete(r.ready, slot)
+	}
+	if len(r.ready) == len(r.snapshot.RequiredJudges) {
+		r.startClock(now)
+	}
+	return r.current(), nil
+}
+
+func (r *Rounds) startClock(now time.Time) {
+	r.startedAt = now
+	r.snapshot.State = "RUNNING"
 }
 
 func (r *Rounds) Stop(arenaID, roundID string) (Snapshot, error) {
@@ -89,7 +149,7 @@ func (r *Rounds) Stop(arenaID, roundID string) (Snapshot, error) {
 	if r.snapshot.ArenaID != arenaID || r.snapshot.RoundID != roundID {
 		return Snapshot{}, apperror.ErrNotFound
 	}
-	if r.snapshot.State != "RUNNING" {
+	if r.snapshot.State != "RUNNING" && r.snapshot.State != "PREPARING" {
 		return r.snapshot, nil
 	}
 	r.snapshot = r.current()
@@ -103,6 +163,14 @@ func (r *Rounds) Stop(arenaID, roundID string) (Snapshot, error) {
 
 func (r *Rounds) current() Snapshot {
 	snapshot := r.snapshot
+	if snapshot.State == "PREPARING" {
+		now := r.now()
+		for _, slot := range snapshot.RequiredJudges {
+			if report, ok := r.ready[slot]; ok && now.Sub(report.at) < judgeReadyTTL {
+				snapshot.ReadyJudges = append(snapshot.ReadyJudges, slot)
+			}
+		}
+	}
 	if snapshot.State == "RUNNING" {
 		snapshot.ElapsedMS = min(max(0, r.now().Sub(r.startedAt)), Duration).Milliseconds()
 	}

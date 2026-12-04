@@ -52,3 +52,66 @@ func TestRoundClockAndTransitions(t *testing.T) {
 		t.Fatalf("finished round reopened: %v", err)
 	}
 }
+
+func TestRoundWaitsForFreshVideoFromEachJudgePC(t *testing.T) {
+	now := time.Now()
+	rounds := NewRounds(func() time.Time { return now })
+	round := Round{ArenaID: "arena", RoundID: "round", Jurors: []string{"Juri 1", "", "Juri 3"}}
+	preparing, err := rounds.Start(round)
+	if err != nil || preparing.State != "PREPARING" || len(preparing.RequiredJudges) != 2 {
+		t.Fatalf("prepare: %+v %v", preparing, err)
+	}
+	now = now.Add(30 * time.Second)
+	if state := rounds.Current(); state.ElapsedMS != 0 {
+		t.Fatalf("clock ran during preparation: %+v", state)
+	}
+	if _, err := rounds.JudgeReady(preparing.RunID, 1, "192.0.2.1", true); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("unassigned judge accepted: %v", err)
+	}
+	if _, err := rounds.JudgeReady(preparing.RunID, 0, "192.0.2.1", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rounds.JudgeReady(preparing.RunID, 2, "192.0.2.1", true); !errors.Is(err, apperror.ErrConflict) {
+		t.Fatalf("same PC counted twice: %v", err)
+	}
+	now = now.Add(judgeReadyTTL)
+	if state := rounds.Current(); len(state.ReadyJudges) != 0 {
+		t.Fatalf("expired confirmation still displayed: %+v", state)
+	}
+	if state, err := rounds.JudgeReady(preparing.RunID, 2, "192.0.2.2", true); err != nil || state.State != "PREPARING" {
+		t.Fatalf("expired confirmation started the clock: %+v %v", state, err)
+	}
+	if _, err := rounds.JudgeReady(preparing.RunID, 2, "192.0.2.2", false); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := rounds.JudgeReady(preparing.RunID, 0, "192.0.2.1", true); err != nil || state.State != "PREPARING" {
+		t.Fatalf("revoked confirmation started the clock: %+v %v", state, err)
+	}
+	if state, err := rounds.JudgeReady(preparing.RunID, 2, "192.0.2.2", true); err != nil || state.State != "RUNNING" || state.ElapsedMS != 0 {
+		t.Fatalf("clock failed to start at zero: %+v %v", state, err)
+	}
+	now = now.Add(2 * time.Second)
+	if state := rounds.Current(); state.ElapsedMS != 2000 {
+		t.Fatalf("clock included preparation: %+v", state)
+	}
+}
+
+func TestCancelPreparationInvalidatesOldJudgeReports(t *testing.T) {
+	rounds := NewRounds(time.Now)
+	round := Round{ArenaID: "arena", RoundID: "round", JurorIDs: []string{"12"}}
+	first, err := rounds.Start(round)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelled, err := rounds.Stop(round.ArenaID, round.RoundID)
+	if err != nil || cancelled.State != "INCOMPLETE" || cancelled.ElapsedMS != 0 {
+		t.Fatalf("cancel: %+v %v", cancelled, err)
+	}
+	second, err := rounds.Start(round)
+	if err != nil || second.RunID == first.RunID || second.State != "PREPARING" {
+		t.Fatalf("restart: %+v %v", second, err)
+	}
+	if _, err := rounds.JudgeReady(first.RunID, 0, "192.0.2.1", true); !errors.Is(err, apperror.ErrConflict) {
+		t.Fatalf("stale report accepted: %v", err)
+	}
+}
