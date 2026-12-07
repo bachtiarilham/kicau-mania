@@ -4,6 +4,18 @@ ALTER TABLE iam.users
     ADD COLUMN IF NOT EXISTS position varchar(100),
     ADD COLUMN IF NOT EXISTS is_eo boolean NOT NULL DEFAULT false;
 
+CREATE OR REPLACE FUNCTION iam.user_master_snapshot(u iam.users) RETURNS jsonb LANGUAGE sql IMMUTABLE
+SET search_path=pg_catalog AS $$
+    SELECT jsonb_build_object(
+        'name', u.name,
+        'phone', u.phone,
+        'email', u.email,
+        'is_active', u.is_active,
+        'is_eo', u.is_eo,
+        'is_deleted', u.deleted_at IS NOT NULL
+    );
+$$;
+
 UPDATE iam.users u
 SET is_eo = true
 FROM iam.user_roles ur

@@ -1,19 +1,19 @@
 -- Additional application contracts for schema 010. No DDL or legacy aliases.
 
 -- name: SchemaReady
-SELECT jsonb_build_object('ready',true) WHERE NOT EXISTS(SELECT FROM unnest(ARRAY['migration_ids.legacy','iam.users','asset.birds','asset.gantangan','asset.bird_ownership_history','competition.registrations','judging.round_scores','media.ingest_engines','media.ingest_sessions','media.ingest_mappings','media.recording_assets']) x(name) WHERE to_regclass(x.name) IS NULL) AND (SELECT count(*) FROM iam.roles WHERE name IN ('ADMIN','OPERATOR','JURI','PESERTA'))=4;
+SELECT jsonb_build_object('ready',true) WHERE NOT EXISTS(SELECT FROM unnest(ARRAY['migration_ids.legacy','iam.users','asset.birds','asset.gantangan','asset.bird_ownership_history','competition.registrations','judging.round_scores','media.ingest_engines','media.ingest_sessions','media.ingest_mappings','media.recording_assets']) x(name) WHERE to_regclass(x.name) IS NULL) AND (SELECT count(*) FROM iam.roles WHERE name IN ('PEMILIK_BURUNG','PESERTA_LOMBA','JURI_KEPALA','JURI_LAPANGAN','JURI_APPS','KOORDINATOR','OPERATOR_MEGA_APPS','ADMINISTRATOR_MEGA_APPS','PEMILIK_EVENT_ORGANIZER','SUPERADMIN'))=10;
 
 -- name: ActorProfile
 -- params: user_id bigint
-SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'is_eo',v.is_eo,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address,'position',v.position,'roles',coalesce((SELECT jsonb_agg(r.name ORDER BY r.name) FROM iam.user_roles u JOIN iam.roles r ON r.id=u.role_id WHERE u.user_id=v.id),'[]'::jsonb),'arena_roles',coalesce((SELECT jsonb_agg(jsonb_build_object('arena_id',a.arena_id,'role',r.name) ORDER BY a.arena_id,r.name) FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id),'[]'::jsonb)) FROM iam.users v WHERE v.id=$1::text::bigint AND v.deleted_at IS NULL AND v.is_active;
+SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address,'roles',coalesce((SELECT jsonb_agg(r.name ORDER BY r.name) FROM iam.user_roles u JOIN iam.roles r ON r.id=u.role_id WHERE u.user_id=v.id),'[]'::jsonb),'arena_roles',coalesce((SELECT jsonb_agg(jsonb_build_object('arena_id',a.arena_id,'role',r.name) ORDER BY a.arena_id,r.name) FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id),'[]'::jsonb)) FROM iam.users v WHERE v.id=$1::text::bigint AND v.deleted_at IS NULL AND v.is_active;
 
 -- name: ActorArenas
 -- params: actor_id bigint, cursor bigint nullable, limit int
 SELECT jsonb_build_object('id',v.id,'name',v.name,'address',v.address,'timezone',v.timezone,'is_active',v.is_active,'criteria_locked_at',v.criteria_locked_at,'created_at',v.created_at,'updated_at',v.updated_at) FROM asset.arenas v WHERE ($2::text::bigint IS NULL OR v.id>$2) AND (EXISTS(SELECT FROM iam.arena_user_roles a WHERE a.arena_id=v.id AND a.user_id=$1::text::bigint) OR EXISTS(SELECT FROM competition.registrations t WHERE t.arena_id=v.id AND t.user_id=$1::text::bigint)) ORDER BY v.id LIMIT $3;
 
 -- name: AccountList
--- params: cursor bigint nullable, limit int, is_eo boolean nullable, role text nullable, search text nullable
-SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'is_eo',v.is_eo,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address,'position',v.position) FROM iam.users v WHERE v.deleted_at IS NULL AND ($1::text::bigint IS NULL OR v.id>$1) AND ($3::boolean IS NULL OR v.is_eo=$3) AND ($4::text IS NULL OR EXISTS(SELECT FROM iam.user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND r.name=$4) OR EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND r.name=$4)) AND ($5::text IS NULL OR strpos(lower(concat_ws(' ',v.name,v.phone,v.email)),lower($5))>0) ORDER BY v.id LIMIT $2;
+-- params: cursor bigint nullable, limit int, role text nullable, search text nullable
+SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address) FROM iam.users v WHERE v.deleted_at IS NULL AND ($1::text::bigint IS NULL OR v.id>$1) AND ($3::text IS NULL OR EXISTS(SELECT FROM iam.user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND r.name=$3) OR EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND r.name=$3)) AND ($4::text IS NULL OR strpos(lower(concat_ws(' ',v.name,v.phone,v.email)),lower($4))>0) ORDER BY v.id LIMIT $2;
 
 -- name: ActorAssignments
 -- params: arena_id bigint
@@ -21,15 +21,15 @@ SELECT jsonb_build_object('id',v.id,'arena_id',v.arena_id,'user_id',v.user_id,'r
 
 -- name: AssignmentCount
 -- params: arena_id bigint
-SELECT jsonb_build_object('count',count(*)) FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id JOIN iam.users u ON u.id=a.user_id WHERE a.arena_id=$1::text::bigint AND r.name='ADMIN' AND u.is_active AND u.deleted_at IS NULL;
+SELECT jsonb_build_object('count',count(*)) FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id JOIN iam.users u ON u.id=a.user_id WHERE a.arena_id=$1::text::bigint AND r.name='ADMINISTRATOR_MEGA_APPS' AND u.is_active AND u.deleted_at IS NULL;
 
 -- name: PrivilegedAccount
 -- params: target_id bigint, actor_id bigint
-SELECT jsonb_build_object('privileged',EXISTS(SELECT FROM iam.user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=$1::text::bigint AND r.name IN ('ADMIN','OPERATOR','JURI')) OR EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=$1::text::bigint AND r.name IN ('ADMIN','OPERATOR','JURI')),'manageable',NOT EXISTS(SELECT FROM iam.user_roles g JOIN iam.roles z ON z.id=g.role_id WHERE g.user_id=$1::text::bigint AND z.name='ADMIN') AND NOT EXISTS(SELECT FROM iam.arena_user_roles x JOIN iam.roles z ON z.id=x.role_id WHERE x.user_id=$1::text::bigint AND z.name IN ('ADMIN','OPERATOR','JURI') AND NOT EXISTS(SELECT FROM iam.arena_user_roles y JOIN iam.roles ar ON ar.id=y.role_id WHERE y.user_id=$2::text::bigint AND y.arena_id=x.arena_id AND ar.name='ADMIN')) AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id JOIN iam.arena_user_roles t ON t.arena_id=a.arena_id WHERE a.user_id=$2::text::bigint AND r.name='ADMIN' AND t.user_id=$1::text::bigint));
+SELECT jsonb_build_object('privileged',EXISTS(SELECT FROM iam.user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=$1::text::bigint AND r.name IN ('ADMINISTRATOR_MEGA_APPS','OPERATOR_MEGA_APPS','JURI_KEPALA','JURI_LAPANGAN','JURI_APPS')) OR EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=$1::text::bigint AND r.name IN ('ADMINISTRATOR_MEGA_APPS','OPERATOR_MEGA_APPS','JURI_KEPALA','JURI_LAPANGAN','JURI_APPS')),'manageable',NOT EXISTS(SELECT FROM iam.user_roles g JOIN iam.roles z ON z.id=g.role_id WHERE g.user_id=$1::text::bigint AND z.name='ADMINISTRATOR_MEGA_APPS') AND NOT EXISTS(SELECT FROM iam.arena_user_roles x JOIN iam.roles z ON z.id=x.role_id WHERE x.user_id=$1::text::bigint AND z.name IN ('ADMINISTRATOR_MEGA_APPS','OPERATOR_MEGA_APPS','JURI_KEPALA','JURI_LAPANGAN','JURI_APPS') AND NOT EXISTS(SELECT FROM iam.arena_user_roles y JOIN iam.roles ar ON ar.id=y.role_id WHERE y.user_id=$2::text::bigint AND y.arena_id=x.arena_id AND ar.name='ADMINISTRATOR_MEGA_APPS')) AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id JOIN iam.arena_user_roles t ON t.arena_id=a.arena_id WHERE a.user_id=$2::text::bigint AND r.name='ADMINISTRATOR_MEGA_APPS' AND t.user_id=$1::text::bigint));
 
 -- name: AccountAdminScopes
 -- params: user_id bigint
-SELECT jsonb_build_object('id',a.arena_id) FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=$1::text::bigint AND r.name='ADMIN' ORDER BY a.arena_id;
+SELECT jsonb_build_object('id',a.arena_id) FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=$1::text::bigint AND r.name='ADMINISTRATOR_MEGA_APPS' ORDER BY a.arena_id;
 
 -- name: RegistrationUpdate
 -- params: arena_id bigint, registration_id bigint, user_id bigint, round_id bigint, bird_id bigint, gantangan_id bigint nullable, entry_fee numeric, payment_method text nullable, registration_number text nullable, registration_date date nullable, participant_name text nullable, participant_phone text nullable, owner_name text nullable, owner_phone text nullable
@@ -45,7 +45,7 @@ SELECT jsonb_build_object('id',t.id,'user_id',t.user_id,'registrant_name',u.name
 
 -- name: JudgeAccountForArena
 -- params: user_id bigint, arena_id bigint
-SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'is_eo',v.is_eo,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address,'position',v.position) FROM iam.users v WHERE v.id=$1::text::bigint AND v.is_active AND v.deleted_at IS NULL AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND a.arena_id=$2::text::bigint AND r.name='JURI');
+SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address) FROM iam.users v WHERE v.id=$1::text::bigint AND v.is_active AND v.deleted_at IS NULL AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND a.arena_id=$2::text::bigint AND r.name IN ('JURI_KEPALA','JURI_LAPANGAN','JURI_APPS'));
 
 -- name: CriteriaForArena
 -- params: arena_id bigint
@@ -64,7 +64,7 @@ UPDATE iam.users SET email_verified_at=NULL WHERE id=$1::text::bigint;
 SELECT jsonb_build_object('id',id,'password_hash',password_hash) FROM iam.users WHERE id=$1::text::bigint AND deleted_at IS NULL AND is_active;
 
 -- name: BootstrapAdminExists
-SELECT jsonb_build_object('exists',EXISTS(SELECT FROM iam.user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE r.name='ADMIN'));
+SELECT jsonb_build_object('exists',EXISTS(SELECT FROM iam.user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE r.name='ADMINISTRATOR_MEGA_APPS'));
 
 -- name: SessionRevokeByID
 -- params: session_id bigint
@@ -88,22 +88,22 @@ SELECT jsonb_build_object('id',t.id,'user_id',t.user_id,'registrant_name',u.name
 
 -- name: JudgeAssignmentActive
 -- params: arena_id bigint, round_id bigint, user_id bigint
-SELECT jsonb_build_object('id',j.id,'arena_id',r.arena_id,'round_id',j.round_id,'judge_user_id',j.judge_user_id,'judge_name',u.name) FROM judging.round_judges j JOIN competition.rounds r ON r.id=j.round_id JOIN iam.users u ON u.id=j.judge_user_id WHERE r.arena_id=$1::text::bigint AND j.round_id=$2::text::bigint AND j.judge_user_id=$3::text::bigint AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles rl ON rl.id=a.role_id WHERE a.user_id=$3::text::bigint AND a.arena_id=$1::text::bigint AND rl.name='JURI');
+SELECT jsonb_build_object('id',j.id,'arena_id',r.arena_id,'round_id',j.round_id,'judge_user_id',j.judge_user_id,'judge_name',u.name) FROM judging.round_judges j JOIN competition.rounds r ON r.id=j.round_id JOIN iam.users u ON u.id=j.judge_user_id WHERE r.arena_id=$1::text::bigint AND j.round_id=$2::text::bigint AND j.judge_user_id=$3::text::bigint AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles rl ON rl.id=a.role_id WHERE a.user_id=$3::text::bigint AND a.arena_id=$1::text::bigint AND rl.name IN ('JURI_KEPALA','JURI_LAPANGAN','JURI_APPS'));
 
 -- name: ClearArenaAssignments
 -- params: arena_id bigint
 DELETE FROM iam.arena_user_roles WHERE arena_id=$1::text::bigint;
 
 -- name: AccountCreate
--- params: user_id bigint, name text, phone text nullable, email text nullable, password_hash text nullable, is_eo boolean, is_active boolean, nickname text nullable, address text nullable, position text nullable
-INSERT INTO iam.users(id,name,phone,email,password_hash,is_eo,is_active,nickname,address,position) VALUES($1::text::bigint,$2,$3,lower(btrim($4)),$5,$6,$7,$8,$9,$10) RETURNING jsonb_build_object('id',id,'version',version);
+-- params: user_id bigint, name text, phone text nullable, email text nullable, password_hash text nullable, is_active boolean, nickname text nullable, address text nullable
+INSERT INTO iam.users(id,name,phone,email,password_hash,is_active,nickname,address) VALUES($1::text::bigint,$2,$3,lower(btrim($4)),$5,$6,$7,$8) RETURNING jsonb_build_object('id',id,'version',version);
 
 -- name: BootstrapLock
 SELECT pg_advisory_xact_lock(753125);
 
 -- name: ArenaJudgeLookup
 -- params: arena_id bigint, cursor bigint nullable, limit int
-SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'is_eo',v.is_eo,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address,'position',v.position) FROM iam.users v WHERE v.deleted_at IS NULL AND v.is_active AND ($2::text::bigint IS NULL OR v.id>$2) AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND a.arena_id=$1::text::bigint AND r.name='JURI') ORDER BY v.id LIMIT $3;
+SELECT jsonb_build_object('id',v.id,'name',v.name,'phone',v.phone,'email',v.email,'email_verified_at',v.email_verified_at,'is_active',v.is_active,'has_password',v.password_hash IS NOT NULL,'created_at',v.created_at,'updated_at',v.updated_at,'version',v.version,'deleted_at',v.deleted_at,'nickname',v.nickname,'address',v.address) FROM iam.users v WHERE v.deleted_at IS NULL AND v.is_active AND ($2::text::bigint IS NULL OR v.id>$2) AND EXISTS(SELECT FROM iam.arena_user_roles a JOIN iam.roles r ON r.id=a.role_id WHERE a.user_id=v.id AND a.arena_id=$1::text::bigint AND r.name IN ('JURI_KEPALA','JURI_LAPANGAN','JURI_APPS')) ORDER BY v.id LIMIT $3;
 
 -- name: UserHasOpenJudging
 -- params: user_id bigint, arena_id bigint nullable

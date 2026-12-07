@@ -89,6 +89,17 @@ WHERE u.position IS NOT NULL
   AND r.name = 'PEMILIK_BURUNG'
 ON CONFLICT DO NOTHING;
 
+CREATE OR REPLACE FUNCTION iam.user_master_snapshot(u iam.users) RETURNS jsonb LANGUAGE sql IMMUTABLE
+SET search_path=pg_catalog AS $$
+    SELECT jsonb_build_object(
+        'name', u.name,
+        'phone', u.phone,
+        'email', u.email,
+        'is_active', u.is_active,
+        'is_deleted', u.deleted_at IS NOT NULL
+    );
+$$;
+
 ALTER TABLE iam.users
     DROP COLUMN IF EXISTS position,
     DROP COLUMN IF EXISTS is_eo;
