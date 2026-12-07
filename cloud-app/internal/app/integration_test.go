@@ -220,7 +220,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	refresh = rotated
 	arena := call("POST", "/arenas", map[string]any{"name": "Arena test"}, 200)
 	a := arena["id"].(string)
-	user := call("POST", "/users", map[string]any{"name": "Peserta", "phone": "081200000002", "email": "owner@example.test", "is_eo": true}, 200)
+	user := call("POST", "/users", map[string]any{"name": "Peserta", "phone": "081200000002", "email": "owner@example.test", "roles": []string{"PEMILIK_EVENT_ORGANIZER"}}, 200)
 	uid := user["id"].(string)
 	noOp := call("PATCH", "/users/"+uid, map[string]any{"name": "Peserta", "expected_version": 1}, 200)
 	if noOp["version"] != float64(1) {
@@ -321,11 +321,11 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	call("POST", "/registrations/"+transferTicket+"/cancel?arena_id="+a, map[string]any{}, 200)
 	adminToken, adminRefresh := token, refresh
 	adminID := login["user"].(map[string]any)["id"].(string)
-	call("DELETE", "/arenas/"+a+"/staff/"+adminID+"/ADMIN", nil, 409)
+	call("DELETE", "/arenas/"+a+"/staff/"+adminID+"/ADMINISTRATOR_MEGA_APPS", nil, 409)
 	otherArena := call("POST", "/arenas", map[string]any{"name": "Arena lain"}, 200)["id"].(string)
 	judgeID := call("POST", "/users", map[string]any{"name": "Juri", "phone": "081200000003", "email": "judge@example.test"}, 200)["id"].(string)
 	opID := call("POST", "/users", map[string]any{"name": "Operator", "phone": "081200000004", "email": "operator@example.test"}, 200)["id"].(string)
-	for _, pair := range []struct{ id, role string }{{judgeID, "JURI"}, {opID, "OPERATOR"}} {
+	for _, pair := range []struct{ id, role string }{{judgeID, "JURI_LAPANGAN"}, {opID, "OPERATOR_MEGA_APPS"}} {
 		call("POST", "/arenas/"+a+"/staff/"+pair.id+"/"+pair.role, map[string]any{}, 200)
 		call("POST", "/arenas/"+a+"/staff/"+pair.id+"/credentials", map[string]any{"password": "test-password-staff-010"}, 200)
 	}
@@ -334,7 +334,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	call("GET", "/arenas/"+otherArena+"/events", nil, 403)
 	call("GET", "/registrations?arena_id="+otherArena, nil, 403)
 	call("POST", "/arenas", map[string]any{"name": "forbidden"}, 403)
-	call("POST", "/arenas/"+a+"/staff/"+opID+"/ADMIN", map[string]any{}, 403)
+	call("POST", "/arenas/"+a+"/staff/"+opID+"/ADMINISTRATOR_MEGA_APPS", map[string]any{}, 403)
 	call("PATCH", "/users/"+judgeID, map[string]any{"name": "forbidden", "expected_version": 1}, 403)
 	call("POST", "/arenas/"+a+"/staff/"+opID+"/credentials", map[string]any{"password": "not-allowed-password"}, 403)
 	token, refresh = adminToken, adminRefresh

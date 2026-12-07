@@ -27,7 +27,7 @@ type registrationDeleteACL struct {
 }
 
 func (a registrationDeleteACL) Require(_ context.Context, _, arenaID string, roles ...string) error {
-	if arenaID == a.arenaID && len(roles) == 2 && roles[0] == "ADMIN" && roles[1] == "OPERATOR" {
+	if arenaID == a.arenaID && len(roles) == 2 && roles[0] == "ADMINISTRATOR_MEGA_APPS" && roles[1] == "OPERATOR_MEGA_APPS" {
 		return nil
 	}
 	return apperror.ErrForbidden

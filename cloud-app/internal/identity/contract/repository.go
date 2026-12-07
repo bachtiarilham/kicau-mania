@@ -28,6 +28,7 @@ type UserRepository interface {
 	VerifyEmail(ctx context.Context, id string) error
 	AssignGlobalRole(ctx context.Context, id, role string) error
 	RevokeGlobalRole(ctx context.Context, id, role string) error
+	SyncGlobalRoles(ctx context.Context, id string, roles []string) error
 }
 
 type SessionRepository interface {

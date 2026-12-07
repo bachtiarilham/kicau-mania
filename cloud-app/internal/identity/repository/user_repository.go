@@ -39,7 +39,7 @@ func (r *userRepositoryImpl) BootstrapLock(ctx context.Context) error {
 }
 
 func (r *userRepositoryImpl) AdminExists(ctx context.Context) (bool, error) {
-	query := `SELECT EXISTS(SELECT 1 FROM iam.user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE r.name = 'ADMIN')`
+	query := `SELECT EXISTS(SELECT 1 FROM iam.user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE r.name = 'ADMINISTRATOR_MEGA_APPS')`
 	row, err := r.store.QueryRow(ctx, query)
 	if err != nil {
 		return false, err
@@ -66,12 +66,24 @@ func (r *userRepositoryImpl) RevokeGlobalRole(ctx context.Context, id, role stri
 	return r.store.ExecSQL(ctx, query, id, role)
 }
 
+func (r *userRepositoryImpl) SyncGlobalRoles(ctx context.Context, id string, roles []string) error {
+	if err := r.store.ExecSQL(ctx, `DELETE FROM iam.user_roles WHERE user_id = $1::text::bigint`, id); err != nil {
+		return err
+	}
+	if len(roles) == 0 {
+		return nil
+	}
+	query := `INSERT INTO iam.user_roles(user_id, role_id) SELECT $1::text::bigint, id FROM iam.roles WHERE name = ANY($2::text[]) ON CONFLICT DO NOTHING`
+	return r.store.ExecSQL(ctx, query, id, roles)
+}
+
 func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.UserView, error) {
 	query := `
-		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active, v.is_eo,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name = 'JURI') AS is_juri,
+		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_APPS')) AS is_juri,
+		       COALESCE(ARRAY(SELECT r.name FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}') AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
-		       v.nickname, v.address, v.position
+		       v.nickname, v.address
 		FROM iam.users v
 		WHERE v.id = $1::text::bigint AND v.deleted_at IS NULL
 	`
@@ -80,10 +92,11 @@ func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.Use
 
 func (r *userRepositoryImpl) GetByEmail(ctx context.Context, email string) (*model.UserView, error) {
 	query := `
-		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active, v.is_eo,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name = 'JURI') AS is_juri,
+		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_APPS')) AS is_juri,
+		       COALESCE(ARRAY(SELECT r.name FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}') AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
-		       v.nickname, v.address, v.position
+		       v.nickname, v.address
 		FROM iam.users v
 		WHERE lower(btrim(v.email)) = lower(btrim($1)) AND v.deleted_at IS NULL
 	`
@@ -137,28 +150,28 @@ func (r *userRepositoryImpl) GetProfile(ctx context.Context, id string) (*model.
 
 func (r *userRepositoryImpl) List(ctx context.Context, filter model.UserFilter) ([]model.UserView, error) {
 	query := `
-		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active, v.is_eo,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name = 'JURI') AS is_juri,
+		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_APPS')) AS is_juri,
+		       COALESCE(ARRAY(SELECT r.name FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}') AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
-		       v.nickname, v.address, v.position
+		       v.nickname, v.address
 		FROM iam.users v
 		WHERE v.deleted_at IS NULL
 		  AND ($1::text::bigint IS NULL OR v.id > $1::text::bigint)
-		  AND ($2::boolean IS NULL OR v.is_eo = $2)
-		  AND ($3::text IS NULL OR EXISTS(SELECT 1 FROM iam.user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.user_id = v.id AND r.name = $3) OR EXISTS(SELECT 1 FROM iam.arena_user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.user_id = v.id AND r.name = $3))
-		  AND ($4::text IS NULL OR strpos(lower(concat_ws(' ', v.name, v.phone, v.email, v.nickname)), lower($4)) > 0)
+		  AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM iam.user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.user_id = v.id AND r.name = $2) OR EXISTS(SELECT 1 FROM iam.arena_user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.user_id = v.id AND r.name = $2))
+		  AND ($3::text IS NULL OR strpos(lower(concat_ws(' ', v.name, v.phone, v.email, v.nickname)), lower($3)) > 0)
 		ORDER BY v.id
-		LIMIT $5
+		LIMIT $4
 	`
-	return postgres.QueryMany[model.UserView](ctx, r.store, query, filter.Cursor, filter.IsEO, filter.Role, filter.Search, filter.Limit)
+	return postgres.QueryMany[model.UserView](ctx, r.store, query, filter.Cursor, filter.Role, filter.Search, filter.Limit)
 }
 
 func (r *userRepositoryImpl) Create(ctx context.Context, id string, req *model.CreateUserRequest, passwordHash *string) (*model.UserView, error) {
 	insertQuery := `
-		INSERT INTO iam.users(id, name, phone, email, password_hash, is_eo, is_active, nickname, address, position)
-		VALUES($1::text::bigint, $2, $3, lower(btrim($4)), $5, $6, $7, $8, $9, $10)
+		INSERT INTO iam.users(id, name, phone, email, password_hash, is_active, nickname, address)
+		VALUES($1::text::bigint, $2, $3, lower(btrim($4)), $5, $6, $7, $8)
 	`
-	err := r.store.ExecSQL(ctx, insertQuery, id, req.Name, req.Phone, req.Email, passwordHash, req.IsEO, req.IsActive, req.Nickname, req.Address, req.Position)
+	err := r.store.ExecSQL(ctx, insertQuery, id, req.Name, req.Phone, req.Email, passwordHash, req.IsActive, req.Nickname, req.Address)
 	if err != nil {
 		return nil, err
 	}
@@ -173,12 +186,10 @@ func (r *userRepositoryImpl) Update(ctx context.Context, id string, req *model.U
 			email = CASE WHEN $5::text IS NOT NULL THEN lower(btrim($5)) ELSE email END,
 			nickname = coalesce($6, nickname),
 			address = coalesce($7, address),
-			position = coalesce($8, position),
-			is_eo = coalesce($9, is_eo),
-			is_active = coalesce($10, is_active)
+			is_active = coalesce($8, is_active)
 		WHERE id = $1::text::bigint AND version = $2 AND deleted_at IS NULL
 	`
-	err := r.store.ExecSQL(ctx, updateQuery, id, req.ExpectedVersion, req.Name, req.Phone, req.Email, req.Nickname, req.Address, req.Position, req.IsEO, req.IsActive)
+	err := r.store.ExecSQL(ctx, updateQuery, id, req.ExpectedVersion, req.Name, req.Phone, req.Email, req.Nickname, req.Address, req.IsActive)
 	if err != nil {
 		return nil, err
 	}

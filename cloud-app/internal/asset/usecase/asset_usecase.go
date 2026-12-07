@@ -71,7 +71,7 @@ func (u *AssetUsecase) CreateArena(ctx context.Context, actorID string, req *mod
 		if err != nil {
 			return err
 		}
-		if err := u.arenas.AssignRole(txCtx, actorID, a.ID, "ADMIN"); err != nil {
+		if err := u.arenas.AssignRole(txCtx, actorID, a.ID, "ADMINISTRATOR_MEGA_APPS"); err != nil {
 			return err
 		}
 		created = a

@@ -38,7 +38,17 @@ func main() {
 		for _, p := range param.FindAllStringSubmatch(route.Path, -1) {
 			v := object{"name": p[1], "in": "path", "required": true, "type": "string"}
 			if p[1] == "role" {
-				v["enum"] = []string{"ADMIN", "OPERATOR", "JURI"}
+				v["enum"] = []string{
+					"ADMINISTRATOR_MEGA_APPS",
+					"OPERATOR_MEGA_APPS",
+					"JURI_KEPALA",
+					"JURI_LAPANGAN",
+					"JURI_APPS",
+					"KOORDINATOR",
+					"PESERTA_LOMBA",
+					"PEMILIK_BURUNG",
+					"PEMILIK_EVENT_ORGANIZER",
+				}
 			} else if strings.HasPrefix(route.Path, "/api/v1/media/") {
 				describeMediaPathParam(v, route.Path, route.Method)
 			} else {
@@ -98,9 +108,7 @@ func main() {
 			}
 		}
 		if route.Path == "/api/v1/users" && route.Method == "GET" {
-			for _, filter := range []string{"is_eo", "role"} {
-				params = append(params, object{"in": "query", "name": filter, "type": "string"})
-			}
+			params = append(params, object{"in": "query", "name": "role", "type": "string"})
 		}
 		if route.Path == "/api/v1/birds" && route.Method == "GET" {
 			params = append(params, object{"in": "query", "name": "owner_id", "type": "string", "format": "uuid"})
@@ -139,7 +147,7 @@ func main() {
 			}},
 		},
 	}
-	fields := map[string]string{"Login": "email password device_id", "Participant": "name phone email is_eo is_active expected_version", "Bird": "name owner_id bird_species_id expected_version", "Arena": "name address timezone is_active", "Species": "name alter_name_1 alter_name_2 alter_name_3", "Gantangan": "number description baris kolom", "Event": "owner_id title description event_date status", "Category": "code name", "Round": "event_id category_id bird_species_id round_number title", "Criterion": "criteria_name", "Registration": "user_id arena_id round_id bird_id gantangan_id entry_fee payment_method", "Transfer": "owner_id expected_version notes", "Award": "registration_id award_name event_name organizer_name rank awarded_at certificate_url", "Transition": "expected_status", "TicketAction": "reason", "Password": "old_password new_password", "Credentials": "password"}
+	fields := map[string]string{"Login": "email password device_id", "Participant": "name phone email is_active expected_version", "Bird": "name owner_id bird_species_id expected_version", "Arena": "name address timezone is_active", "Species": "name alter_name_1 alter_name_2 alter_name_3", "Gantangan": "number description baris kolom", "Event": "owner_id title description event_date status", "Category": "code name", "Round": "event_id category_id bird_species_id round_number title", "Criterion": "criteria_name", "Registration": "user_id arena_id round_id bird_id gantangan_id entry_fee payment_method", "Transfer": "owner_id expected_version notes", "Award": "registration_id award_name event_name organizer_name rank awarded_at certificate_url", "Transition": "expected_status", "TicketAction": "reason", "Password": "old_password new_password", "Credentials": "password"}
 	for name, keys := range fields {
 		p := object{}
 		for _, key := range strings.Fields(keys) {
@@ -160,6 +168,11 @@ func main() {
 			p[key] = v
 		}
 		defs[name] = object{"type": "object", "additionalProperties": false, "properties": p}
+	}
+	if participant, ok := defs["Participant"].(object); ok {
+		if props, ok := participant["properties"].(object); ok {
+			props["roles"] = object{"type": "array", "items": object{"type": "string"}}
+		}
 	}
 	defs["Scores"] = object{"type": "object", "required": []string{"scores"}, "properties": object{"scores": object{"type": "array", "minItems": 1, "items": object{"type": "object", "required": []string{"criteria_id", "score_value"}, "properties": object{"criteria_id": object{"type": "string", "format": "uuid"}, "score_value": object{"type": "string", "description": "Exact decimal string, 1–10. Send every criterion in a single transaction."}}}}}}
 	defs["Envelope"] = object{"type": "object", "required": []string{"success", "message"}, "properties": object{"success": object{"type": "boolean"}, "message": object{"type": "string"}, "data": object{}, "errors": object{}}}

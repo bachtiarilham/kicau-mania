@@ -76,7 +76,7 @@ func (h *Handler) delete(c *gin.Context, arenaID string, remove func(context.Con
 		result(c, nil, apperror.ErrForbidden)
 		return
 	}
-	if err := h.ACL.Require(ctx, request.Actor(c), arenaID, "ADMIN", "OPERATOR"); err != nil {
+	if err := h.ACL.Require(ctx, request.Actor(c), arenaID, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS"); err != nil {
 		result(c, nil, err)
 		return
 	}
@@ -133,7 +133,7 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 
 	g.POST("/arenas/:arena/events/:id/rounds/batch", func(c *gin.Context) {
 		ctx, arena := c.Request.Context(), c.Param("arena")
-		if err := h.ACL.Require(ctx, request.Actor(c), arena, "ADMIN", "OPERATOR"); err != nil {
+		if err := h.ACL.Require(ctx, request.Actor(c), arena, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS"); err != nil {
 			result(c, nil, err)
 			return
 		}

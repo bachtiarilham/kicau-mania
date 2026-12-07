@@ -83,7 +83,7 @@ func TestSuperadminCanManageEnginePairing(t *testing.T) {
 	if err := uc.Revoke(ctx, "1", "4"); err != nil || !revoked {
 		t.Fatalf("expected engine revocation, got error %v", err)
 	}
-	users.profile.Roles = []string{"OPERATOR"}
+	users.profile.Roles = []string{"OPERATOR_MEGA_APPS"}
 	if _, err := uc.Pair(ctx, "1", "4", "3"); !errors.Is(err, apperror.ErrForbidden) {
 		t.Fatalf("expected operator pairing to be denied, got %v", err)
 	}
@@ -119,7 +119,7 @@ func TestSuperadminArchiveAccess(t *testing.T) {
 	if _, err := uc.DeliverWhatsApp(ctx, "1", "4", ""); !errors.Is(err, apperror.ErrForbidden) {
 		t.Fatalf("expected archive access to exclude sending another user's recording: %v", err)
 	}
-	users.profile.Roles = []string{"JURI"}
+	users.profile.Roles = []string{"JURI_LAPANGAN"}
 	if _, err := uc.List(ctx, "1", "3", "", "", "", "", 25); err != nil || ownerFilter != "1" {
 		t.Fatalf("Juri archive list must be filtered by owner: %v, %v", ownerFilter, err)
 	}

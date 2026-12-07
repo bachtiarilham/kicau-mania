@@ -695,14 +695,17 @@
         "is_active": {
           "type": "boolean"
         },
-        "is_eo": {
-          "type": "boolean"
-        },
         "name": {
           "type": "string"
         },
         "phone": {
           "type": "string"
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "type": "object"
@@ -10158,11 +10161,6 @@
             "minimum": 1,
             "name": "limit",
             "type": "integer"
-          },
-          {
-            "in": "query",
-            "name": "is_eo",
-            "type": "string"
           },
           {
             "in": "query",

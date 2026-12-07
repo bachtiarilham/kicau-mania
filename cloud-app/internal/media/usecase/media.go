@@ -62,7 +62,7 @@ func (u *UseCase) Pair(c context.Context, actor, id, arena string) (core.Record,
 	if (!core.UUID(id) && !core.NumericID(id)) || !core.NumericID(arena) {
 		return nil, apperror.ErrInvalid
 	}
-	if e := u.ACL.Require(c, actor, arena, "ADMIN", "SUPERADMIN"); e != nil {
+	if e := u.ACL.Require(c, actor, arena, "ADMINISTRATOR_MEGA_APPS", "SUPERADMIN"); e != nil {
 		return nil, e
 	}
 	var secret [32]byte
@@ -90,7 +90,7 @@ func (u *UseCase) Revoke(c context.Context, actor, id string) error {
 	if e != nil {
 		return e
 	}
-	if e = u.ACL.Require(c, actor, text(r, "arena_id"), "ADMIN", "SUPERADMIN"); e != nil {
+	if e = u.ACL.Require(c, actor, text(r, "arena_id"), "ADMINISTRATOR_MEGA_APPS", "SUPERADMIN"); e != nil {
 		return e
 	}
 	return u.DB.Exec(c, "DesktopEngineRevoke", id)
@@ -133,7 +133,7 @@ func (u *UseCase) Ingest(c context.Context, actor string, in model.Ingestion) (o
 			return e
 		}
 		arena := text(engine, "arena_id")
-		if e = u.ACL.Require(c, actor, arena, "ADMIN", "OPERATOR"); e != nil {
+		if e = u.ACL.Require(c, actor, arena, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS"); e != nil {
 			return e
 		}
 		existing, e := u.DB.One(c, "DesktopSessionGet", in.EngineID, in.SessionID)
@@ -357,7 +357,7 @@ func (u *UseCase) Complete(c context.Context, engine core.Record, id string) (ou
 	return
 }
 func (u *UseCase) Read(c context.Context, actor, id string) (core.Record, error) {
-	return u.read(c, actor, id, "ADMIN", "OPERATOR", "SUPERADMIN")
+	return u.read(c, actor, id, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS", "SUPERADMIN")
 }
 
 func (u *UseCase) read(c context.Context, actor, id string, roles ...string) (core.Record, error) {
@@ -381,7 +381,7 @@ func (u *UseCase) List(c context.Context, actor, arena, round, session, channel,
 		return nil, apperror.ErrInvalid
 	}
 	var own any
-	if e := u.ACL.Require(c, actor, arena, "ADMIN", "OPERATOR", "SUPERADMIN"); e != nil {
+	if e := u.ACL.Require(c, actor, arena, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS", "SUPERADMIN"); e != nil {
 		if !errors.Is(e, apperror.ErrForbidden) {
 			return nil, e
 		}
@@ -415,7 +415,7 @@ func (u *UseCase) DeliverWhatsApp(c context.Context, actor, assetID, baseURL str
 	if !core.NumericID(assetID) {
 		return nil, apperror.ErrInvalid
 	}
-	r, err := u.read(c, actor, assetID, "ADMIN", "OPERATOR")
+	r, err := u.read(c, actor, assetID, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS")
 	if err != nil {
 		return nil, err
 	}
@@ -495,7 +495,7 @@ func (u *UseCase) BroadcastRoundWhatsApp(c context.Context, actor, arenaID, roun
 	if !core.NumericID(arenaID) || !core.NumericID(roundID) {
 		return nil, apperror.ErrInvalid
 	}
-	if err := u.ACL.Require(c, actor, arenaID, "ADMIN", "OPERATOR"); err != nil {
+	if err := u.ACL.Require(c, actor, arenaID, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS"); err != nil {
 		return nil, err
 	}
 	assets, err := u.List(c, actor, arenaID, roundID, "", "", "", 100)

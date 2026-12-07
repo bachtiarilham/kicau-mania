@@ -142,7 +142,7 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 
 	g.POST("/arenas/:arena/gantangan/defaults", func(c *gin.Context) {
 		ctx, arena := c.Request.Context(), c.Param("arena")
-		if err := h.ACL.Require(ctx, request.Actor(c), arena, "ADMIN", "OPERATOR"); err != nil {
+		if err := h.ACL.Require(ctx, request.Actor(c), arena, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS"); err != nil {
 			result(c, nil, err)
 			return
 		}

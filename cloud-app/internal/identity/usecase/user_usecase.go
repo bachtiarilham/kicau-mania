@@ -77,8 +77,21 @@ func (u *UserUsecase) Create(ctx context.Context, actorID string, req *model.Cre
 				return err
 			}
 		}
-		if req.IsJuri {
-			if err := u.users.AssignGlobalRole(txCtx, id, "JURI"); err != nil {
+		if len(req.Roles) > 0 {
+			for _, role := range req.Roles {
+				if !slices.Contains(model.ValidRoles, role) {
+					return apperror.Invalid("Role tidak valid: " + role)
+				}
+			}
+			if err := u.users.SyncGlobalRoles(txCtx, id, req.Roles); err != nil {
+				return err
+			}
+			c, err = u.users.GetByID(txCtx, id)
+			if err != nil {
+				return err
+			}
+		} else if req.IsJuri {
+			if err := u.users.AssignGlobalRole(txCtx, id, model.RoleJuriLapangan); err != nil {
 				return err
 			}
 			c, err = u.users.GetByID(txCtx, id)
@@ -136,17 +149,30 @@ func (u *UserUsecase) Update(ctx context.Context, actorID, targetID string, req 
 				}
 			}
 		}
-		if req.IsJuri != nil {
+		if req.Roles != nil {
+			for _, role := range *req.Roles {
+				if !slices.Contains(model.ValidRoles, role) {
+					return apperror.Invalid("Role tidak valid: " + role)
+				}
+			}
+			if err := u.users.SyncGlobalRoles(txCtx, targetID, *req.Roles); err != nil {
+				return err
+			}
+		} else if req.IsJuri != nil {
 			if *req.IsJuri {
-				err = u.users.AssignGlobalRole(txCtx, targetID, "JURI")
+				err = u.users.AssignGlobalRole(txCtx, targetID, model.RoleJuriLapangan)
 			} else {
-				err = u.users.RevokeGlobalRole(txCtx, targetID, "JURI")
+				for _, jr := range []string{model.RoleJuriKepala, model.RoleJuriLapangan, model.RoleJuriApps} {
+					if err = u.users.RevokeGlobalRole(txCtx, targetID, jr); err != nil {
+						return err
+					}
+				}
 			}
 			if err != nil {
 				return err
 			}
 		}
-		if hash != nil || req.IsJuri != nil {
+		if hash != nil || req.Roles != nil || req.IsJuri != nil {
 			uView, err = u.users.GetByID(txCtx, targetID)
 			if err != nil {
 				return err
@@ -177,14 +203,14 @@ func (u *UserUsecase) Require(ctx context.Context, actorID, arenaID string, role
 		return err
 	}
 	for _, r := range profile.Roles {
-		if r == "ADMIN" || (r == "SUPERADMIN" && slices.Contains(roles, r)) {
+		if r == model.RoleAdministratorMegaApps || (r == model.RoleSuperadmin && slices.Contains(roles, r)) {
 			return nil
 		}
 	}
 	for _, ar := range profile.ArenaRoles {
 		if ar.ArenaID == arenaID {
 			for _, r := range roles {
-				if ar.Role == r && r != "SUPERADMIN" {
+				if ar.Role == r && r != model.RoleSuperadmin {
 					return nil
 				}
 			}
@@ -235,6 +261,6 @@ func (u *UserUsecase) Bootstrap(ctx context.Context, name, emailAddress, phone, 
 		if err := u.users.VerifyEmail(txCtx, created.ID); err != nil {
 			return err
 		}
-		return u.users.AssignGlobalRole(txCtx, created.ID, "ADMIN")
+		return u.users.AssignGlobalRole(txCtx, created.ID, model.RoleAdministratorMegaApps)
 	})
 }

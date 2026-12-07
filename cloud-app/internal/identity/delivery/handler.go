@@ -171,11 +171,6 @@ func (h *Handler) ProtectedRoutes(g *gin.RouterGroup) {
 	})
 
 	g.GET("/users", func(c *gin.Context) {
-		var isEO *bool
-		if eoStr := c.Query("is_eo"); eoStr != "" {
-			val := eoStr == "true" || eoStr == "1"
-			isEO = &val
-		}
 		var role *string
 		if r := c.Query("role"); r != "" {
 			role = &r
@@ -192,7 +187,6 @@ func (h *Handler) ProtectedRoutes(g *gin.RouterGroup) {
 		filter := model.UserFilter{
 			Cursor: cursor,
 			Limit:  limit,
-			IsEO:   isEO,
 			Role:   role,
 			Search: search,
 		}
