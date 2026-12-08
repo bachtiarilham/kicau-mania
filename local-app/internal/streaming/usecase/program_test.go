@@ -43,7 +43,7 @@ func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 	var round atomic.Value
 	round.Store("")
 	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "42", round.Load().(string) },
-		grid, worker.ProgramWorker{}, []string{"rtsp://camera"}, nil)
+		grid, worker.ProgramWorker{}, []string{"rtsp://camera"}, []model.ProgramTile{{Name: "Gantangan 1", Width: 1, Height: 1}}, nil)
 	defer p.Close()
 
 	if p.Status().Enabled {
@@ -58,6 +58,9 @@ func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 	first := awaitMode(t, cloud.updates, "ROUND")
 	awaitProgramState(t, p, "LIVE")
 	refresh := awaitMode(t, cloud.updates, "ROUND")
+	if len(ads.Tiles) != 0 || len(first.Tiles) != 1 || first.Tiles[0].Name != "Gantangan 1" {
+		t.Fatalf("unexpected public tiles: ads=%+v round=%+v", ads.Tiles, first.Tiles)
+	}
 	if refresh.RunID != first.RunID {
 		t.Fatal("heartbeat changed grid path")
 	}
@@ -93,7 +96,7 @@ func TestProgramReportsCloudFailureUntilItCanSync(t *testing.T) {
 	cloud := &programCloud{updates: make(chan model.ProgramRequest, 10)}
 	cloud.reject.Store(true)
 	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "", "" },
-		testGrid{}, worker.ProgramWorker{}, nil, nil)
+		testGrid{}, worker.ProgramWorker{}, nil, nil, nil)
 	defer p.Close()
 	if _, err := p.Set(true); err != nil {
 		t.Fatal(err)

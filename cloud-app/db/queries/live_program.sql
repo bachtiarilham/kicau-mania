@@ -11,10 +11,10 @@ JOIN asset.arenas a ON a.id = p.arena_id
 WHERE p.arena_id = $1::text::bigint;
 
 -- name: LiveProgramPut
-INSERT INTO media.live_programs (arena_id, engine_id, pairing_hash, instance_id, mode, run_id, expires_at)
-VALUES ($1::text::bigint, $2::text::bigint, $3, $4, $5, $6, now() + interval '15 seconds')
+INSERT INTO media.live_programs (arena_id, engine_id, pairing_hash, instance_id, mode, run_id, tiles, expires_at)
+VALUES ($1::text::bigint, $2::text::bigint, $3, $4, $5, $6, $7::jsonb, now() + interval '15 seconds')
 ON CONFLICT (arena_id) DO UPDATE SET engine_id = excluded.engine_id, pairing_hash = excluded.pairing_hash,
-    instance_id = excluded.instance_id, mode = excluded.mode, run_id = excluded.run_id, expires_at = excluded.expires_at;
+    instance_id = excluded.instance_id, mode = excluded.mode, run_id = excluded.run_id, tiles = excluded.tiles, expires_at = excluded.expires_at;
 
 -- name: LiveProgramDelete
 DELETE FROM media.live_programs WHERE arena_id = $1::text::bigint AND engine_id = $2::text::bigint AND instance_id = $3;
@@ -27,7 +27,7 @@ ON CONFLICT (engine_id, session_id, channel_id) DO UPDATE SET expires_at = exclu
 
 -- name: LiveProgramCatalog
 SELECT jsonb_build_object('arena_id', a.id::text, 'arena_name', a.name, 'mode', p.mode,
-    'path', coalesce(g.path, ''), 'run_id', p.run_id, 'revision', coalesce(l.revision, 0), 'ads', coalesce(l.ads, '[]'::jsonb))
+    'path', coalesce(g.path, ''), 'run_id', p.run_id, 'tiles', p.tiles, 'revision', coalesce(l.revision, 0), 'ads', coalesce(l.ads, '[]'::jsonb))
 FROM media.live_programs p
 JOIN asset.arenas a ON a.id = p.arena_id
 JOIN media.ingest_engines e ON e.id = p.engine_id AND e.arena_id = p.arena_id AND e.token_hash = p.pairing_hash

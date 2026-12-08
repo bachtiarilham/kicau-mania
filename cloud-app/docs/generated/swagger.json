@@ -506,6 +506,40 @@
               "stream_url": {
                 "description": "Gateway-relative HLS playlist URL. Present only in ROUND when the stream is ready.",
                 "type": "string"
+              },
+              "tiles": {
+                "items": {
+                  "properties": {
+                    "height": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "x": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "y": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -545,6 +579,40 @@
         "run_id": {
           "description": "Required in ROUND. Omit in ADS and OFF.",
           "type": "string"
+        },
+        "tiles": {
+          "items": {
+            "properties": {
+              "height": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "width": {
+                "format": "double",
+                "type": "number"
+              },
+              "x": {
+                "format": "double",
+                "type": "number"
+              },
+              "y": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "type": "object"
+          },
+          "type": "array"
         }
       },
       "required": [

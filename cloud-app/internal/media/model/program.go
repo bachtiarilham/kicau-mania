@@ -14,10 +14,19 @@ const (
 	ProgramModeRound       = "ROUND"
 )
 
+type ProgramTile struct {
+	Name   string  `json:"name"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
 type ProgramRequest struct {
-	Instance string `json:"instance"`
-	Mode     string `json:"mode"`
-	RunID    string `json:"run_id"`
+	Instance string        `json:"instance"`
+	Mode     string        `json:"mode"`
+	RunID    string        `json:"run_id"`
+	Tiles    []ProgramTile `json:"tiles,omitempty"`
 }
 
 type Ad struct {

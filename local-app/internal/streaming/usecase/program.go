@@ -32,16 +32,17 @@ type Program struct {
 	worker     ProgramWorker
 	publisher  GridPublisher
 	sources    []string
+	tiles      []model.ProgramTile
 	audio      *ProgramAudio
 	wake       chan struct{}
 	done       <-chan struct{}
 	cancel     context.CancelFunc
 }
 
-func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher GridPublisher, worker ProgramWorker, sources []string, audio *ProgramAudio) *Program {
+func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher GridPublisher, worker ProgramWorker, sources []string, tiles []model.ProgramTile, audio *ProgramAudio) *Program {
 	ctx, cancel := context.WithCancel(ctx)
 	p := &Program{
-		status: model.ProgramStatus{State: "OFF"}, cloud: cloud, round: round, publisher: publisher, worker: worker, sources: sources,
+		status: model.ProgramStatus{State: "OFF"}, cloud: cloud, round: round, publisher: publisher, worker: worker, sources: sources, tiles: tiles,
 		wake: make(chan struct{}, 1), cancel: cancel, audio: audio,
 	}
 	p.done = worker.Start(func() { p.run(ctx) })
@@ -176,12 +177,13 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 			r.id = programID()
 		}
 	}
-	mode := "ADS"
+	update := model.ProgramRequest{Instance: instance, Mode: "ADS", RunID: r.id}
 	if round != "" {
-		mode = "ROUND"
+		update.Mode = "ROUND"
+		update.Tiles = p.tiles
 	}
 	if !time.Now().Before(r.next) {
-		target, err := p.cloud.UpdateProgram(ctx, arena, model.ProgramRequest{Instance: instance, Mode: mode, RunID: r.id})
+		target, err := p.cloud.UpdateProgram(ctx, arena, update)
 		if err != nil {
 			r.synced = false
 			p.setState(instance, "ERROR")

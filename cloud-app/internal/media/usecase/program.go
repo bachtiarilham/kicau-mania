@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"regexp"
@@ -22,12 +23,20 @@ var programID = regexp.MustCompile("^[a-f0-9]{32}$")
 
 func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token string, in model.ProgramRequest) (model.LiveGrant, error) {
 	var grant model.LiveGrant
-	if !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != model.ProgramModeAds && in.Mode != model.ProgramModeRound) ||
+	if !validProgramTiles(in) || !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != model.ProgramModeAds && in.Mode != model.ProgramModeRound) ||
 		(in.Mode == model.ProgramModeRound && !programID.MatchString(in.RunID)) || (in.Mode != model.ProgramModeRound && in.RunID != "") {
 		return grant, apperror.ErrInvalid
 	}
+	tiles := in.Tiles
+	if len(tiles) == 0 {
+		tiles = []model.ProgramTile{}
+	}
+	layout, err := json.Marshal(tiles)
+	if err != nil {
+		return grant, apperror.ErrInvalid
+	}
 	arena, engineID, pairing := text(engine, "arena_id"), text(engine, "id"), hash(token)
-	err := u.DB.Do(ctx, func(tx context.Context) error {
+	err = u.DB.Do(ctx, func(tx context.Context) error {
 		if _, err := u.DB.One(tx, "LiveProgramLockArena", arena); err != nil {
 			return err
 		}
@@ -71,9 +80,23 @@ func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token stri
 			}
 			grant = model.LiveGrant{ChannelID: channel, URL: origin.String()}
 		}
-		return u.DB.Exec(tx, "LiveProgramPut", arena, engineID, pairing, in.Instance, in.Mode, in.RunID)
+		return u.DB.Exec(tx, "LiveProgramPut", arena, engineID, pairing, in.Instance, in.Mode, in.RunID, string(layout))
 	})
 	return grant, err
+}
+
+func validProgramTiles(in model.ProgramRequest) bool {
+	if len(in.Tiles) > 24 || (in.Mode != model.ProgramModeRound && len(in.Tiles) != 0) {
+		return false
+	}
+	for _, tile := range in.Tiles {
+		if strings.TrimSpace(tile.Name) == "" || len(tile.Name) > 128 ||
+			!(tile.X >= 0 && tile.Y >= 0 && tile.Width > 0 && tile.Height > 0 &&
+				tile.X+tile.Width <= 1.000001 && tile.Y+tile.Height <= 1.000001) {
+			return false
+		}
+	}
+	return true
 }
 
 func (u *UseCase) LivePrograms(ctx context.Context) ([]core.Record, error) {

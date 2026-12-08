@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"kicau.local/edge/internal/infra/runtime/subprocess"
+	"kicau.local/edge/internal/streaming/model"
 )
 
 const (
@@ -37,6 +38,22 @@ func (g gridLayout) position(index int) (int, int) {
 	row, column := index/g.columns, index%g.columns
 	return column*gridWidth/g.columns + (gridWidth/g.columns-g.width)/2,
 		row*gridHeight/g.rows + (gridHeight/g.rows-g.height)/2
+}
+
+func ProgramTiles(cameras []model.ProgramAudioCamera) []model.ProgramTile {
+	if len(cameras) == 0 || len(cameras) > 24 {
+		return nil
+	}
+	layout := layoutGrid(len(cameras))
+	tiles := make([]model.ProgramTile, len(cameras))
+	for i, camera := range cameras {
+		x, y := layout.position(i)
+		tiles[i] = model.ProgramTile{
+			Name: camera.Name, X: float64(x) / gridWidth, Y: float64(y) / gridHeight,
+			Width: float64(layout.width) / gridWidth, Height: float64(layout.height) / gridHeight,
+		}
+	}
+	return tiles
 }
 
 type gridTile struct {

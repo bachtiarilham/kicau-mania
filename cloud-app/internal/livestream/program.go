@@ -16,13 +16,14 @@ type ProgramAd struct {
 }
 
 type Program struct {
-	ArenaID         string      `json:"arena_id"`
-	ArenaName       string      `json:"arena_name"`
-	Mode            string      `json:"mode"`
-	Revision        int64       `json:"revision"`
-	Ads             []ProgramAd `json:"ads"`
-	StreamURL       string      `json:"stream_url,omitempty"`
-	AudioMetricsURL string      `json:"audio_metrics_url,omitempty"`
+	ArenaID         string              `json:"arena_id"`
+	ArenaName       string              `json:"arena_name"`
+	Mode            string              `json:"mode"`
+	Revision        int64               `json:"revision"`
+	Ads             []ProgramAd         `json:"ads"`
+	StreamURL       string              `json:"stream_url,omitempty"`
+	AudioMetricsURL string              `json:"audio_metrics_url,omitempty"`
+	Tiles           []model.ProgramTile `json:"tiles,omitempty"`
 }
 
 func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {

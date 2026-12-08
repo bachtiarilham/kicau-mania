@@ -2,6 +2,7 @@ package ffmpeg
 
 import (
 	"bytes"
+	"kicau.local/edge/internal/streaming/model"
 	"testing"
 	"time"
 )
@@ -24,5 +25,18 @@ func TestGridUsesPlaceholderForOfflineTile(t *testing.T) {
 	tile.draw(frame, x, y, layout.width, layout.height, time.Now().Add(5*time.Second))
 	if frame[offset] != 30 {
 		t.Fatal("offline camera did not become a placeholder")
+	}
+}
+
+func TestProgramTilesUseTheEncodedGridPositions(t *testing.T) {
+	cameras := make([]model.ProgramAudioCamera, 9)
+	cameras[8].Name = "Gantangan 9"
+	tiles := ProgramTiles(cameras)
+	if len(tiles) != 9 || tiles[8].Name != "Gantangan 9" {
+		t.Fatalf("unexpected tiles: %+v", tiles)
+	}
+	tile := tiles[8]
+	if tile.X != 0 || tile.Y != 510.0/720 || tile.Width != 0.25 || tile.Height != 180.0/720 {
+		t.Fatalf("unexpected geometry of the first camera in row three: %+v", tile)
 	}
 }
