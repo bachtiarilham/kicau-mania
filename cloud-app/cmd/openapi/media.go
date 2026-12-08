@@ -34,6 +34,8 @@ func operationAccess(path string) (tag, auth string) {
 		return "Livestream Sessions", "EngineAuth"
 	case "recording-uploads":
 		return "Recording Uploads", "EngineAuth"
+	case "engine-pairing":
+		return "Engine Pairings", "EngineAuth"
 	case "engine-pairings":
 		return "Engine Pairings", "BearerAuth"
 	case "recording-ingestions":
