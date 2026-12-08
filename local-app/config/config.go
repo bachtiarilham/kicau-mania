@@ -93,7 +93,9 @@ type Channel struct {
 	MAC    string `json:"mac,omitempty"`
 	Source string `json:"source"`
 
-	HasAudio *bool `json:"has_audio,omitempty"`
+	HasAudio        *bool             `json:"has_audio,omitempty"`
+	GantanganNumber int               `json:"gantangan_number,omitempty"`
+	Calibration     *ArenaCalibration `json:"calibration,omitempty"`
 }
 
 func Load(path string) (Config, error) {
@@ -356,6 +358,9 @@ func validate(c Config) error {
 	}
 	if (len(c.Channels) < 1 && c.AccessMode != "lan") || len(c.Channels) > limit {
 		return fmt.Errorf("configure up to 24 gantangan and one arena camera")
+	}
+	if !validArenaPlacement(c.Channels) {
+		return fmt.Errorf("invalid CCTV position or calibration")
 	}
 	seen := map[string]bool{}
 	for _, ch := range c.Channels {

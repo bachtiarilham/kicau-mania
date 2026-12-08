@@ -2,14 +2,48 @@ package delivery
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"kicau.local/edge/config"
+	cameraDelivery "kicau.local/edge/internal/camera/delivery"
+	cameraRepo "kicau.local/edge/internal/camera/repository"
+	cameraUC "kicau.local/edge/internal/camera/usecase"
 	"kicau.local/edge/internal/delivery/rest/setup"
 )
+
+func TestLANChannelsExposePlacementAndCropWithoutSource(t *testing.T) {
+	catalog, err := cameraRepo.New([]cameraRepo.Input{{
+		ID: "gantangan01", Source: "rtsp://demo:secret@192.0.2.1/stream",
+		GantanganNumber: 19, CropX: 0.5, CropY: 0.75,
+	}}, "rtsp://192.0.2.20:8554")
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := Router(config.Config{AccessMode: "lan", JudgeReadCIDRs: []string{"192.0.2.50/32"}}, Handlers{
+		Camera: cameraDelivery.NewHandler(cameraUC.NewCameraUseCase(catalog, catalog), nil),
+	})
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/channels", nil)
+	request.RemoteAddr = "192.0.2.50:30123"
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	var body struct {
+		Data []cameraDelivery.ChannelResponse `json:"data"`
+	}
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &body) != nil || len(body.Data) != 1 {
+		t.Fatalf("channel list for judge: HTTP %d", response.Code)
+	}
+	channel := body.Data[0]
+	if channel.ID != "gantangan01" || channel.GantanganNumber != 19 || channel.CropX != 0.5 || channel.CropY != 0.75 {
+		t.Fatalf("unexpected channel placement: %+v", channel)
+	}
+	if channel.RTSP != "rtsp://192.0.2.20:8554/gantangan01" || strings.Contains(response.Body.String(), "secret") {
+		t.Fatal("channel list must expose only the relay URL")
+	}
+}
 
 type arenaSettingsFixture struct {
 	setup.SystemInfo

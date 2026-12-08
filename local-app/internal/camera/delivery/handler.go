@@ -20,7 +20,7 @@ type ZoomUseCase interface {
 }
 
 type ChannelResponse struct {
-	ID    string `json:"id"`
+	model.Channel
 	RTSP  string `json:"rtsp_url"`
 	Audio string `json:"audio_path"`
 }
@@ -58,9 +58,9 @@ func (h *Handler) Channels(c *gin.Context) {
 	out := make([]ChannelResponse, 0, len(records))
 	for _, ch := range records {
 		out = append(out, ChannelResponse{
-			ID:    ch.ID,
-			RTSP:  ch.RTSP,
-			Audio: "/api/v1/channels/" + ch.ID + "/audio",
+			Channel: ch.Channel,
+			RTSP:    ch.RTSP,
+			Audio:   "/api/v1/channels/" + ch.ID + "/audio",
 		})
 	}
 	response.Success(c, "Channels retrieved", out)

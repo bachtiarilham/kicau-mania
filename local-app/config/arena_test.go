@@ -44,6 +44,9 @@ func TestArenaSettingsPreserveCredentialsAndUnrelatedConfiguration(t *testing.T)
 	}
 	settings.ServerIP = "192.168.1.6"
 	settings.JudgeIPs = []string{"192.168.1.58"}
+	calibration := ArenaCalibration{WidthPercent: 50, HeightPercent: 75}
+	settings.Channels[0].GantanganNumber = 19
+	settings.Channels[0].Calibration = &calibration
 	settings.Channels = append(settings.Channels, ArenaChannel{ID: ArenaCameraID, Source: "rtsp://192.168.1.30/stream"})
 	if err := SaveArena(base, settings); err != nil {
 		t.Fatal(err)
@@ -74,7 +77,25 @@ func TestArenaSettingsPreserveCredentialsAndUnrelatedConfiguration(t *testing.T)
 	if !ok || password != "demo$secret" || !strings.Contains(saved["CHANNELS_JSON"], ArenaCameraID) {
 		t.Fatal("missing stored credential or overview camera")
 	}
+	t.Setenv("CHANNELS_JSON", saved["CHANNELS_JSON"])
+	restarted, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := ReadArena(restarted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	camera := reloaded.Channels[0]
+	if camera.ID != "gantangan03" || camera.GantanganNumber != 19 || camera.Calibration == nil || *camera.Calibration != calibration {
+		t.Fatalf("position or calibration did not survive restart: id=%s number=%d calibration=%+v", camera.ID, camera.GantanganNumber, camera.Calibration)
+	}
+	x, y := restarted.Channels[0].Calibration.Crop()
+	if x != 0.5 || y != 0.75 {
+		t.Fatalf("crop = (%g, %g), want (0.5, 0.75)", x, y)
+	}
 	if err := SaveArena(base, settings); !errors.Is(err, ErrArenaConflict) {
 		t.Fatalf("stale edit should be rejected: %v", err)
 	}
+
 }

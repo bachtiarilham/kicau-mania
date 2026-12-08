@@ -40,10 +40,12 @@ type ArenaSettings struct {
 }
 
 type ArenaChannel struct {
-	ID             string `json:"id"`
-	IP             string `json:"ip"`
-	Source         string `json:"source"`
-	HasCredentials bool   `json:"has_credentials"`
+	ID              string            `json:"id"`
+	IP              string            `json:"ip"`
+	Source          string            `json:"source"`
+	HasCredentials  bool              `json:"has_credentials"`
+	GantanganNumber int               `json:"gantangan_number,omitempty"`
+	Calibration     *ArenaCalibration `json:"calibration,omitempty"`
 }
 
 func ReadArena(base Config) (ArenaSettings, error) {
@@ -59,7 +61,10 @@ func ReadArena(base Config) (ArenaSettings, error) {
 		if ip == "" {
 			ip = source.Hostname()
 		}
-		settings.Channels = append(settings.Channels, ArenaChannel{ID: channel.ID, IP: ip, Source: source.String(), HasCredentials: hasCredentials})
+		settings.Channels = append(settings.Channels, ArenaChannel{
+			ID: channel.ID, IP: ip, Source: source.String(), HasCredentials: hasCredentials,
+			GantanganNumber: channel.GantanganNumber, Calibration: channel.Calibration,
+		})
 	}
 	return settings, nil
 }
@@ -126,10 +131,16 @@ func SaveArena(base Config, settings ArenaSettings) error {
 		if !arenaIPv4(ip) && ip != source.Hostname() {
 			return ErrArenaInvalid
 		}
-		next := Channel{ID: camera.ID, IP: ip, Source: source.String()}
+		next := Channel{
+			ID: camera.ID, IP: ip, Source: source.String(),
+			GantanganNumber: camera.GantanganNumber, Calibration: camera.Calibration,
+		}
 		for _, previous := range saved {
 			if previous.ID == next.ID {
 				next.MAC, next.HasAudio = previous.MAC, previous.HasAudio
+				if next.GantanganNumber == 0 && next.Calibration == nil {
+					next.GantanganNumber, next.Calibration = previous.GantanganNumber, previous.Calibration
+				}
 				break
 			}
 		}
@@ -275,6 +286,7 @@ func readArena(base Config) (ArenaSettings, []Channel, string, error) {
 	}
 	channels := base.Channels
 	if value, found := values["CHANNELS_JSON"]; found {
+		channels = nil
 		if err := json.Unmarshal([]byte(value), &channels); err != nil {
 			return ArenaSettings{}, nil, "", ErrArenaInvalid
 		}

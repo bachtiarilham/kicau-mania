@@ -32,8 +32,8 @@ func (u *CameraUseCase) Channels() []model.PlaybackChannel {
 			continue
 		}
 		out = append(out, model.PlaybackChannel{
-			ID:   ch.ID,
-			RTSP: address,
+			Channel: ch,
+			RTSP:    address,
 		})
 	}
 	return out

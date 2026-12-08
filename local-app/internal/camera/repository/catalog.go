@@ -11,8 +11,11 @@ import (
 )
 
 type Input struct {
-	ID     string
-	Source string
+	ID              string
+	Source          string
+	GantanganNumber int
+	CropX           float64
+	CropY           float64
 }
 
 type Catalog struct {
@@ -67,7 +70,7 @@ func (c *Catalog) Inputs() []Input { return append([]Input(nil), c.inputs...) }
 func (c *Catalog) Channels() []model.Channel {
 	out := make([]model.Channel, 0, len(c.inputs))
 	for _, in := range c.inputs {
-		out = append(out, model.Channel{ID: in.ID})
+		out = append(out, model.Channel{ID: in.ID, GantanganNumber: in.GantanganNumber, CropX: in.CropX, CropY: in.CropY})
 	}
 	return out
 }

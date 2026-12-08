@@ -1,11 +1,14 @@
 package model
 
 type Channel struct {
-	ID string
+	ID              string  `json:"id"`
+	GantanganNumber int     `json:"gantangan_number,omitempty"`
+	CropX           float64 `json:"crop_x,omitempty"`
+	CropY           float64 `json:"crop_y,omitempty"`
 }
 
 // PlaybackChannel adds public playback information without exposing source credentials.
 type PlaybackChannel struct {
-	ID   string
+	Channel
 	RTSP string
 }
