@@ -115,8 +115,10 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 	r.container.Handlers.Desktop.UnpairReady = m.cloudUnpairReady
 	var sources []string
 	var cameras []streamingModel.ProgramAudioCamera
+	var cameraNumbers []int
 	var audioSource string
 	var hasExplicitAudio bool
+	gantanganPositions := config.GantanganPositions(c.Channels)
 	for _, camera := range c.Channels {
 		if camera.ID == config.ArenaCameraID {
 			continue
@@ -126,6 +128,7 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 			continue
 		}
 		sources = append(sources, source)
+		cameraNumbers = append(cameraNumbers, gantanganPositions[camera.ID])
 		cameras = append(cameras, streamingModel.ProgramAudioCamera{ChannelID: camera.ID, Name: camera.ID})
 		if camera.HasAudio != nil && !*camera.HasAudio {
 			continue
@@ -144,7 +147,7 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 	audio := &streamingUsecase.ProgramAudio{
 		Cameras: cameras, Subscribe: r.container.Audio.SubscribePreviewMetrics, Send: m.bridge.SendProgramAudio,
 	}
-	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources, ffmpeg.ProgramTiles(cameras), audio)
+	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources, ffmpeg.ProgramTiles(cameras, cameraNumbers), audio)
 	r.container.Handlers.Program = &streamingDelivery.ProgramHandler{Program: r.program, Ads: m.bridge}
 	r.container.Sessions.SetCompetitionCompletion(m.roundClock.Completed)
 	r.handler = delivery.Router(c, r.container.Handlers)

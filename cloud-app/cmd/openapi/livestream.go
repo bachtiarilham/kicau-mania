@@ -73,6 +73,8 @@ func catalogSchema(value reflect.Type) object {
 		return object{"type": "string"}
 	case reflect.Bool:
 		return object{"type": "boolean"}
+	case reflect.Int:
+		return object{"type": "integer"}
 	case reflect.Int64:
 		return object{"type": "integer", "format": "int64"}
 	case reflect.Float64:

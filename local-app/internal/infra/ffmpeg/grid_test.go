@@ -31,8 +31,8 @@ func TestGridUsesPlaceholderForOfflineTile(t *testing.T) {
 func TestProgramTilesUseTheEncodedGridPositions(t *testing.T) {
 	cameras := make([]model.ProgramAudioCamera, 9)
 	cameras[8].Name = "Gantangan 9"
-	tiles := ProgramTiles(cameras)
-	if len(tiles) != 9 || tiles[8].Name != "Gantangan 9" {
+	tiles := ProgramTiles(cameras, []int{12})
+	if len(tiles) != 9 || tiles[0].Number != 12 || tiles[8].Name != "Gantangan 9" {
 		t.Fatalf("unexpected tiles: %+v", tiles)
 	}
 	tile := tiles[8]

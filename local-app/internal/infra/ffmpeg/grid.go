@@ -40,7 +40,7 @@ func (g gridLayout) position(index int) (int, int) {
 		row*gridHeight/g.rows + (gridHeight/g.rows-g.height)/2
 }
 
-func ProgramTiles(cameras []model.ProgramAudioCamera) []model.ProgramTile {
+func ProgramTiles(cameras []model.ProgramAudioCamera, numbers []int) []model.ProgramTile {
 	if len(cameras) == 0 || len(cameras) > 24 {
 		return nil
 	}
@@ -48,8 +48,12 @@ func ProgramTiles(cameras []model.ProgramAudioCamera) []model.ProgramTile {
 	tiles := make([]model.ProgramTile, len(cameras))
 	for i, camera := range cameras {
 		x, y := layout.position(i)
+		number := 0
+		if i < len(numbers) {
+			number = numbers[i]
+		}
 		tiles[i] = model.ProgramTile{
-			Name: camera.Name, X: float64(x) / gridWidth, Y: float64(y) / gridHeight,
+			Name: camera.Name, Number: number, X: float64(x) / gridWidth, Y: float64(y) / gridHeight,
 			Width: float64(layout.width) / gridWidth, Height: float64(layout.height) / gridHeight,
 		}
 	}

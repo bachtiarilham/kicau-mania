@@ -517,6 +517,9 @@
                     "name": {
                       "type": "string"
                     },
+                    "number": {
+                      "type": "integer"
+                    },
                     "width": {
                       "format": "double",
                       "type": "number"
@@ -589,6 +592,9 @@
               },
               "name": {
                 "type": "string"
+              },
+              "number": {
+                "type": "integer"
               },
               "width": {
                 "format": "double",

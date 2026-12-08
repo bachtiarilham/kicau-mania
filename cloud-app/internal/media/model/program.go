@@ -15,6 +15,7 @@ const (
 )
 
 type ProgramTile struct {
+	Number int     `json:"number,omitempty"`
 	Name   string  `json:"name"`
 	X      float64 `json:"x"`
 	Y      float64 `json:"y"`
