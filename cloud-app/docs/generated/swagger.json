@@ -10218,6 +10218,23 @@
       "get": {
         "parameters": [
           {
+            "enum": [
+              "PEMILIK_BURUNG",
+              "PESERTA_LOMBA",
+              "JURI_KEPALA",
+              "JURI_LAPANGAN",
+              "JURI_MONITOR",
+              "KOORDINATOR",
+              "OPERATOR_MEGA_APPS",
+              "ADMINISTRATOR_MEGA_APPS",
+              "PEMILIK_EVENT_ORGANIZER",
+              "SUPERADMIN"
+            ],
+            "in": "query",
+            "name": "role",
+            "type": "string"
+          },
+          {
             "in": "query",
             "name": "cursor",
             "type": "string"

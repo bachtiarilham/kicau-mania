@@ -31,7 +31,8 @@ import (
 
 // Opt-in: creates and drops ONLY a uniquely named test database on the explicitly
 // supplied test cluster. It never reads DATABASE_URL or the operational .env.
-func TestSchema010BusinessFlows(t *testing.T) {
+func newIntegrationCloud(t *testing.T) (context.Context, *pgx.Conn, *Container) {
+	t.Helper()
 	base := os.Getenv("KICAU_TEST_POSTGRES_URL")
 	redisURL := os.Getenv("KICAU_TEST_REDIS_URL")
 	if base == "" || redisURL == "" {
@@ -42,12 +43,12 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer root.Close(ctx)
+	t.Cleanup(func() { _ = root.Close(ctx) })
 	dbname := fmt.Sprintf("kicau_test_%d", time.Now().UnixNano())
 	if _, e = root.Exec(ctx, "CREATE DATABASE "+dbname); e != nil {
 		t.Fatal(e)
 	}
-	defer func() { _, _ = root.Exec(ctx, "DROP DATABASE "+dbname+" WITH (FORCE)") }()
+	t.Cleanup(func() { _, _ = root.Exec(ctx, "DROP DATABASE "+dbname+" WITH (FORCE)") })
 	cfg, e := pgx.ParseConfig(base)
 	if e != nil {
 		t.Fatal(e)
@@ -58,7 +59,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer db.Close(ctx)
+	t.Cleanup(func() { _ = db.Close(ctx) })
 	scaffold := `DO $$ DECLARE n text; BEGIN FOREACH n IN ARRAY ARRAY['kicau_cloud_app','kicau_cloud_reader','kicau_cloud_admin_reader','kicau_cloud_recap_maintainer'] LOOP IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname=n) THEN EXECUTE format('CREATE ROLE %I NOLOGIN',n); END IF; END LOOP; END $$;
 	 CREATE SCHEMA iam;CREATE SCHEMA asset;CREATE SCHEMA competition;CREATE SCHEMA judging;CREATE SCHEMA media;CREATE SCHEMA member;CREATE TABLE judging.participant_assessments(id int);
 	 CREATE SCHEMA cloud_read;CREATE TABLE cloud_read.refresh_status(id int);`
@@ -103,12 +104,18 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer c.Close()
+	t.Cleanup(c.Close)
 	var dbRole string
 	if e = c.Database.QueryRow(ctx, "SELECT current_user").Scan(&dbRole); e != nil || dbRole != "kicau_cloud_app" {
 		t.Fatalf("API must use application grants: %s %v", dbRole, e)
 	}
-	if e = c.User.Bootstrap(ctx, "Admin", "admin@example.test", "081200000001", "test-password-admin-010"); e != nil {
+	return ctx, db, c
+}
+
+func TestSchema010BusinessFlows(t *testing.T) {
+	ctx, db, c := newIntegrationCloud(t)
+	redisURL := os.Getenv("KICAU_TEST_REDIS_URL")
+	if e := c.User.Bootstrap(ctx, "Admin", "admin@example.test", "081200000001", "test-password-admin-010"); e != nil {
 		t.Fatalf("bootstrap: %v", e)
 	}
 	engine := delivery.Router(delivery.Options{AllowedOrigins: []string{"http://web.test"}, RequestTimeout: 15 * time.Second}, c.Handlers)

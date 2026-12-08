@@ -9,7 +9,7 @@ const (
 	RolePesertaLomba          = "PESERTA_LOMBA"
 	RoleJuriKepala            = "JURI_KEPALA"
 	RoleJuriLapangan          = "JURI_LAPANGAN"
-	RoleJuriApps              = "JURI_APPS"
+	RoleJuriMonitor           = "JURI_MONITOR"
 	RoleKoordinator           = "KOORDINATOR"
 	RoleOperatorMegaApps      = "OPERATOR_MEGA_APPS"
 	RoleAdministratorMegaApps = "ADMINISTRATOR_MEGA_APPS"
@@ -22,7 +22,7 @@ var ValidRoles = []string{
 	RolePesertaLomba,
 	RoleJuriKepala,
 	RoleJuriLapangan,
-	RoleJuriApps,
+	RoleJuriMonitor,
 	RoleKoordinator,
 	RoleOperatorMegaApps,
 	RoleAdministratorMegaApps,

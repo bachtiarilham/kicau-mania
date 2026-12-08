@@ -52,7 +52,7 @@ INSERT INTO iam.arena_user_roles(user_id,arena_id,role_id) SELECT u.id,$2::text:
 
 -- name: AssignGlobalRole
 -- params: user_id bigint, role_name text
-INSERT INTO iam.user_roles(user_id,role_id) SELECT u.id,r.id FROM iam.users u CROSS JOIN iam.roles r WHERE u.id=$1::text::bigint AND u.deleted_at IS NULL AND u.is_active AND r.name=$2 AND r.name IN ('PEMILIK_BURUNG','PESERTA_LOMBA','JURI_KEPALA','JURI_LAPANGAN','JURI_APPS','KOORDINATOR','OPERATOR_MEGA_APPS','ADMINISTRATOR_MEGA_APPS','PEMILIK_EVENT_ORGANIZER','SUPERADMIN') ON CONFLICT(user_id,role_id) DO NOTHING RETURNING jsonb_build_object('id',id);
+INSERT INTO iam.user_roles(user_id,role_id) SELECT u.id,r.id FROM iam.users u CROSS JOIN iam.roles r WHERE u.id=$1::text::bigint AND u.deleted_at IS NULL AND u.is_active AND r.name=$2 AND r.name IN ('PEMILIK_BURUNG','PESERTA_LOMBA','JURI_KEPALA','JURI_LAPANGAN','JURI_MONITOR','KOORDINATOR','OPERATOR_MEGA_APPS','ADMINISTRATOR_MEGA_APPS','PEMILIK_EVENT_ORGANIZER','SUPERADMIN') ON CONFLICT(user_id,role_id) DO NOTHING RETURNING jsonb_build_object('id',id);
 
 -- name: RemoveArenaRole
 -- params: user_id bigint, arena_id bigint, role_name text

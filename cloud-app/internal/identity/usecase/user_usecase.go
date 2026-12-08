@@ -30,6 +30,7 @@ func (u *UserUsecase) List(ctx context.Context, actorID string, filter model.Use
 	if filter.Limit < 1 || filter.Limit > 100 {
 		filter.Limit = 25
 	}
+	filter.Limit++
 	return u.users.List(ctx, filter)
 }
 
@@ -162,7 +163,7 @@ func (u *UserUsecase) Update(ctx context.Context, actorID, targetID string, req 
 			if *req.IsJuri {
 				err = u.users.AssignGlobalRole(txCtx, targetID, model.RoleJuriLapangan)
 			} else {
-				for _, jr := range []string{model.RoleJuriKepala, model.RoleJuriLapangan, model.RoleJuriApps} {
+				for _, jr := range []string{model.RoleJuriKepala, model.RoleJuriLapangan, model.RoleJuriMonitor} {
 					if err = u.users.RevokeGlobalRole(txCtx, targetID, jr); err != nil {
 						return err
 					}

@@ -80,7 +80,7 @@ func (r *userRepositoryImpl) SyncGlobalRoles(ctx context.Context, id string, rol
 func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.UserView, error) {
 	query := `
 		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_APPS')) AS is_juri,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
 		       COALESCE(ARRAY(SELECT r.name::text FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}'::text[]) AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
 		       v.nickname, v.address
@@ -93,7 +93,7 @@ func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.Use
 func (r *userRepositoryImpl) GetByEmail(ctx context.Context, email string) (*model.UserView, error) {
 	query := `
 		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_APPS')) AS is_juri,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
 		       COALESCE(ARRAY(SELECT r.name::text FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}'::text[]) AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
 		       v.nickname, v.address
@@ -151,7 +151,7 @@ func (r *userRepositoryImpl) GetProfile(ctx context.Context, id string) (*model.
 func (r *userRepositoryImpl) List(ctx context.Context, filter model.UserFilter) ([]model.UserView, error) {
 	query := `
 		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_APPS')) AS is_juri,
+		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
 		       COALESCE(ARRAY(SELECT r.name::text FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}'::text[]) AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
 		       v.nickname, v.address

@@ -7,6 +7,7 @@ import (
 	"kicau.cloud/control/config"
 	"kicau.cloud/control/internal/app"
 	"kicau.cloud/control/internal/delivery"
+	identity "kicau.cloud/control/internal/identity/model"
 	"kicau.cloud/control/internal/media/model"
 	"os"
 	"regexp"
@@ -38,17 +39,7 @@ func main() {
 		for _, p := range param.FindAllStringSubmatch(route.Path, -1) {
 			v := object{"name": p[1], "in": "path", "required": true, "type": "string"}
 			if p[1] == "role" {
-				v["enum"] = []string{
-					"ADMINISTRATOR_MEGA_APPS",
-					"OPERATOR_MEGA_APPS",
-					"JURI_KEPALA",
-					"JURI_LAPANGAN",
-					"JURI_APPS",
-					"KOORDINATOR",
-					"PESERTA_LOMBA",
-					"PEMILIK_BURUNG",
-					"PEMILIK_EVENT_ORGANIZER",
-				}
+				v["enum"] = identity.ValidRoles
 			} else if strings.HasPrefix(route.Path, "/api/v1/media/") {
 				describeMediaPathParam(v, route.Path, route.Method)
 			} else {
@@ -95,6 +86,9 @@ func main() {
 		}
 		if strings.Contains(route.Path, "/birds/:id/awards") && route.Method != "GET" {
 			params = append(params, object{"in": "query", "name": "arena_id", "type": "string", "format": "uuid", "description": "Required for internal awards."})
+		}
+		if route.Method == "GET" && route.Path == "/api/v1/users" {
+			params = append(params, object{"in": "query", "name": "role", "type": "string", "enum": identity.ValidRoles})
 		}
 		if route.Method == "GET" && route.Path != model.LivestreamProgramsPath+"/current/ad-playlist" && !strings.Contains(route.Path, "/:id") && !strings.HasSuffix(route.Path, "/me") && !strings.HasSuffix(route.Path, "/sessions") {
 			params = append(params, object{"in": "query", "name": "cursor", "type": "string"}, object{"in": "query", "name": "limit", "type": "integer", "minimum": 1, "maximum": 100})

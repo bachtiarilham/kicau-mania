@@ -1,6 +1,6 @@
 # Database dan SQL cloud-app
 
-Repo memuat migrasi sampai **020**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
+Repo memuat migrasi sampai **023**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
 
 ## Skema yang berlaku
 

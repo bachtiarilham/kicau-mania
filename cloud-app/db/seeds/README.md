@@ -1,90 +1,30 @@
-# Data mock schema 012
+# Seed mock Cloud
 
-Fixture khusus database pengembangan, diterapkan manual. Seed tidak dijalankan saat startup, migrasi, atau deployment. Database harus sudah melalui migrasi 012; lihat [panduan database](../README.md).
+Gunakan `mock_data.sql` untuk database pengembangan yang sudah menjalankan migrasi sampai `023`. Seed menyiapkan dua arena, data lomba, dan 19 akun aktif dengan akses yang mencakup seluruh 10 role. Akun fixture menggunakan password uji yang sama, `KicauMock2026!`.
 
-## Akun
+| Role | Contoh akun | Penugasan |
+| --- | --- | --- |
+| `ADMINISTRATOR_MEGA_APPS` | `admin`, `admin.a` | Hendra global serta Kemang dan Bandung. Budi di kedua arena. |
+| `OPERATOR_MEGA_APPS` | `operator.a`, `operator.b` | Rudi Hartono di Kemang dan Agus Salim di Bandung. |
+| `KOORDINATOR` | `admin`, `admin.a` | Hendra Wijaya di Kemang dan Budi Santoso di Bandung. |
+| `JURI_KEPALA` | `juri.1`, `juri.4` | Dedi Supriadi di Kemang dan Fajar Nugroho di Bandung. |
+| `JURI_LAPANGAN` | `juri.2`, `juri.3`, `lapangan.1`, `lapangan.2` | Eko Prasetyo, Wahyu Hidayat, Yoga Pratama, dan Taufik Hidayat di Kemang. Tiga nama terakhir juga ditugaskan di Bandung. |
+| `JURI_MONITOR` | `monitor.1`–`monitor.4` | Rudi Junior dan Rizky Ramadhan di Kemang. Bayu Permana dan Arif Setiawan di Bandung. |
+| `PEMILIK_BURUNG` | `peserta.1`–`peserta.4` | Global. |
+| `PESERTA_LOMBA` | `peserta.1`–`peserta.4` | Global. |
+| `PEMILIK_EVENT_ORGANIZER` | `admin`, `admin.a` | Global. |
+| `SUPERADMIN` | `superadmin` | Global. |
 
-Semua akun aktif dan terverifikasi, dengan password **`KicauMock2026!`**. Jangan gunakan kredensial fixture untuk produksi.
-
-| Key Insomnia | Email | Nama | Penugasan |
-| --- | --- | --- | --- |
-| admin | admin@mock.kicau.test | Hendra Wijaya | ADMIN global dan arena Kemang + Bandung |
-| admin_a | admin.a@mock.kicau.test | Budi Santoso | ADMIN arena Kemang & Bandung |
-| operator_a | operator.a@mock.kicau.test | Rudi Hartono | OPERATOR arena Kemang |
-| operator_b | operator.b@mock.kicau.test | Agus Salim | OPERATOR arena Bandung |
-| juri_1 | juri.1@mock.kicau.test | Dedi Supriadi | JURI arena Kemang |
-| juri_2 | juri.2@mock.kicau.test | Eko Prasetyo | JURI arena Kemang |
-| peserta_1 | peserta.1@mock.kicau.test | Slamet Riyadi | PESERTA, pemilik burung Raja Rimba & Naga Bonar |
-| peserta_2 | peserta.2@mock.kicau.test | Andi Pratama | PESERTA, pemilik burung Black Mamba & Si Pitung |
-| *(tambahan)* | juri.3@mock.kicau.test | Wahyu Hidayat | JURI arena Kemang & Bandung |
-| *(tambahan)* | juri.4@mock.kicau.test | Fajar Nugroho | JURI arena Bandung |
-| *(tambahan)* | peserta.3@mock.kicau.test | Joko Susilo | PESERTA, pemilik burung Bintang Timur & Krakatau |
-| *(tambahan)* | peserta.4@mock.kicau.test | Reza Pahlevi | PESERTA, pemilik burung Garuda Sakti & Srikandi |
-
-## Isi seed
-
-Seluruh 18 tabel pada schema `asset`, `competition`, dan `iam` (ditambah `judging.score_criteria`) terisi dengan data realistis:
-- **IAM** memiliki 12 akun lengkap, 4 role dalam fixture, 5 role global, 11 penugasan arena, 4 tautan Google OAuth, dan 4 sesi perangkat.
-- **Asset** memiliki 2 arena, 48 gantangan, 5 spesies, 8 burung, 9 catatan kepemilikan, dan 6 sertifikat penghargaan.
-- **Competition**: 2 event (`Piala Walikota Jakarta Selatan 2026` & `Latpres Akhir Bulan Bandung`), 4 kategori (`EKS`, `BTG`, `VIP`, `REG`), 5 ronde (`PREPARED`, `RUNNING`, `JUDGING`, `CLOSED` lengkap dengan jadwal & susunan juri), serta 10 registrasi tiket (`CASH`/`TRANSFER`, `VERIFIED`/`PENDING`, `ACTIVE`/`DISQUALIFIED`). Ronde A1 tetap `PREPARED` tanpa registrasi agar skenario Insomnia `00 Mock` tetap dapat dijalankan.
+Tambahkan `@mock.kicau.test` ke nama akun pada tabel untuk mendapatkan alamat email. `iam.user_roles` menyimpan role global. `iam.arena_user_roles` menyimpan penugasan dengan `arena_id`, sehingga satu akun dapat memegang role berbeda di setiap arena. Keduanya memakai katalog `iam.roles` yang sama.
 
 ## Menjalankan
 
-Dari folder `cloud-app`, contoh PowerShell untuk database lokal:
+Dari folder `cloud-app`, jalankan dengan `psql` pada database pengembangan yang sudah dimigrasikan. Sesuaikan port dan nama database.
 
 ```powershell
-$pgBin = 'C:/Program Files/PostgreSQL/18/bin'
-& "$pgBin/psql.exe" -X -h localhost -p 5433 -U postgres -d kicau_mania -W -1 -v ON_ERROR_STOP=1 -f db/seeds/mock_data.sql
-if ($LASTEXITCODE -ne 0) { throw 'Seed gagal; transaksi dibatalkan' }
+psql -X -h localhost -p 5433 -U postgres -d kicau_mania -W -1 -v ON_ERROR_STOP=1 -f db/seeds/mock_data.sql
 ```
 
-Password database diminta oleh psql. Pilih database pengujian yang benar sebelum menjalankan. `-1` dan `ON_ERROR_STOP` wajib: seluruh seed berada dalam satu transaksi, termasuk tabel sementara dan pembaruan snapshot. Akun pelaksana memerlukan izin insert fixture serta refresh materialized view; pengujian juga dilakukan dengan role `kicau_cloud_app`.
+Opsi `-1` dan `ON_ERROR_STOP=1` menerapkan seed dalam satu transaksi. Seed ulang menambahkan data yang belum ada dan mempertahankan password, data pengguna yang sudah diedit, serta status ronde yang tersimpan. Fixture menggunakan kunci stabil di `migration_ids.legacy` agar bisa diterapkan ulang pada database mock yang dimigrasikan.
 
-Pada 15 November 2026, fixture ini sudah diterapkan pada **VPS dev**. Salinan operasional ada di `/opt/apps/kicau-mania/database/seeds/mock_data.sql`. Penerapan di database utama localhost tetap manual. Contoh penerapan ulang di VPS:
-
-```bash
-docker exec -i kicau_mania_db sh -c 'exec psql -X -1 -v ON_ERROR_STOP=1 -f - -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < /opt/apps/kicau-mania/database/seeds/mock_data.sql
-```
-
-Jangan menjalankannya bersamaan dengan pemeliharaan/deployment database.
-
-Seed ulang melewati ID yang sudah ada: password, versi master, kepemilikan terkini, dan fase ronde tidak dikembalikan ke kondisi awal. Ketidakcocokan identitas fixture membatalkan transaksi. Seed ulang **bukan reset**; gunakan database pengujian baru untuk mengulang seluruh skenario setelah ronde CLOSED.
-
-## Peta UUID
-
-Format `6d6f636b-GGGG-4000-8000-NNNNNNNNNNNN`, dengan nomor akhir 12 digit.
-
-| GGGG | Entitas |
-| --- | --- |
-| 0001 | Akun 1–8 sesuai tabel di atas |
-| 0002 | Arena A=1, B=2 |
-| 0003 | Gantangan A=1–24, B=101–124 |
-| 0004 | Event A=1, B=2 |
-| 0005 | Kategori A=1, B=2 |
-| 0006 | Ronde A1=1, A2=2, B1=3 |
-| 0007 | Kriteria A=1–3, B=101–103 |
-| 0009 | Burung peserta 1=1–2, peserta 2=3–4 |
-| 000a | Role global ADMIN=1, peserta 1=2, peserta 2=3 |
-| 000b | Penugasan arena 1–7 |
-| 000e | Spesies Mock Murai Batu=1 |
-| 000f | History kepemilikan awal 1–4 |
-
-Contoh arena A: `6d6f636b-0002-4000-8000-000000000001`. Semua ID untuk request tersedia di environment koleksi.
-
-## Pengujian API
-
-Ikuti [panduan Insomnia](../../docs/insomnia/README.md). Folder `00 Mock` menyediakan 39 langkah: login delapan role, pemeriksaan hak akses, registrasi dua peserta ke ronde A1 dengan biaya Rp50.000 per tiket, verifikasi CASH, roster dua juri, penilaian tiga kriteria, revisi, diskualifikasi/requalify, dan penutupan.
-
-Nilai contoh memakai string desimal sesuai API terkini. Ronde A1 menjadi CLOSED setelah skenario; A2 dan B1 tetap PREPARED. Tidak ada bracket/pemenang otomatis pada kontrak API ini. Request registrasi akun, verifikasi email/reset lengkap memerlukan SMTP pengujian; login Google memerlukan konfigurasi Google asli.
-
-Verifikasi dilakukan pada database sementara: seed berulang, preservasi perubahan master/password/fase, login delapan akun, dan seluruh 39 langkah HTTP. Suite tes Go tidak dijalankan. Import langsung melalui UI Insomnia belum diverifikasi.
-
-## Superadmin lokal untuk desktop
-
-Untuk database pengembangan lokal yang sudah menjalankan migrasi 016, terapkan
-`local_superadmin.sql` dengan opsi `psql -X -1 -v ON_ERROR_STOP=1 -f db/seeds/local_superadmin.sql`.
-Fixture terpisah ini menyiapkan akun `superadmin@mock.kicau.test` dengan role global
-`SUPERADMIN` dan password fixture yang sama dengan akun mock lain.
-
-Pada desktop, simpan alamat API cloud lokal melalui **Server → Ubah**, lalu
-klik **Auto: Superadmin** dan **Masuk ke Sistem**.
+Untuk menyiapkan akun Superadmin saja, gunakan opsi transaksi yang sama dengan `db/seeds/local_superadmin.sql`. Kedua seed memakai akun `superadmin@mock.kicau.test` yang sama. Pada desktop, akun ini tersedia lewat preset **Auto: Superadmin**.

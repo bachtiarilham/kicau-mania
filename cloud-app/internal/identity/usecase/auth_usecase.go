@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 
@@ -335,6 +336,9 @@ func (u *AuthUsecase) Refresh(ctx context.Context, refreshToken string) (*model.
 
 		var activeScope *model.AccessibleScope
 		if session.ActiveRole != "" {
+			if !slices.Contains(model.ValidRoles, session.ActiveRole) {
+				return apperror.ErrUnauthorized
+			}
 			scopeType := "GLOBAL"
 			scopeID := "global:" + session.ActiveRole
 			if session.ActiveArenaID != nil {

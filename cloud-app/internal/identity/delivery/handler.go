@@ -184,6 +184,9 @@ func (h *Handler) ProtectedRoutes(g *gin.RouterGroup) {
 			cursor = &cur
 		}
 		limit, _ := strconv.Atoi(c.DefaultQuery("limit", "25"))
+		if limit < 1 || limit > 100 {
+			limit = 25
+		}
 		filter := model.UserFilter{
 			Cursor: cursor,
 			Limit:  limit,
