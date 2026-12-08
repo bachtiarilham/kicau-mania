@@ -29,7 +29,7 @@ FROM media.ingest_engines e, asset.arenas a
 WHERE e.id = g.engine_id AND a.id = e.arena_id AND g.path = $1
   AND g.credential_hash = $2 AND g.pairing_hash = e.token_hash
   AND g.closed_at IS NULL AND g.expires_at > now() AND e.revoked_at IS NULL AND a.is_active
-RETURNING jsonb_build_object('expires_at', g.expires_at);
+RETURNING jsonb_build_object('expires_at', CASE WHEN g.channel_id NOT LIKE 'web-grid-%' THEN g.expires_at END);
 
 -- name: LiveCatalogCameras
 SELECT jsonb_build_object('id', g.path, 'name', g.channel_id, 'arena_id', a.id::text,

@@ -80,6 +80,10 @@ func (h *Handler) InternalLiveRoutes(r *gin.Engine) {
 			c.Status(http.StatusUnauthorized)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"expireAt": core.Text(row, "expires_at")})
+		response := gin.H{}
+		if expiresAt := core.Text(row, "expires_at"); expiresAt != "" {
+			response["expireAt"] = expiresAt
+		}
+		c.JSON(http.StatusOK, response)
 	})
 }
