@@ -75,14 +75,15 @@ func TestRoundWaitsForFreshVideoFromEachJudgePC(t *testing.T) {
 		t.Fatalf("same PC counted twice: %v", err)
 	}
 	now = now.Add(judgeReadyTTL)
-	if state := rounds.Current(); len(state.ReadyJudges) != 0 {
+	if state := rounds.Current(); len(state.ReadyJudges) != 0 || len(state.ReportingJudges) != 0 {
 		t.Fatalf("expired confirmation still displayed: %+v", state)
 	}
 	if state, err := rounds.JudgeReady(preparing.RunID, 2, "192.0.2.2", true); err != nil || state.State != "PREPARING" {
 		t.Fatalf("expired confirmation started the clock: %+v %v", state, err)
 	}
-	if _, err := rounds.JudgeReady(preparing.RunID, 2, "192.0.2.2", false); err != nil {
-		t.Fatal(err)
+	if state, err := rounds.JudgeReady(preparing.RunID, 2, "192.0.2.2", false); err != nil ||
+		len(state.ReportingJudges) != 1 || state.ReportingJudges[0] != 2 || len(state.ReadyJudges) != 0 {
+		t.Fatalf("connected judge still waiting for video: %+v %v", state, err)
 	}
 	if state, err := rounds.JudgeReady(preparing.RunID, 0, "192.0.2.1", true); err != nil || state.State != "PREPARING" {
 		t.Fatalf("revoked confirmation started the clock: %+v %v", state, err)

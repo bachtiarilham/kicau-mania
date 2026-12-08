@@ -37,16 +37,18 @@ type Round struct {
 
 type Snapshot struct {
 	Round
-	State          string `json:"state"`
-	ElapsedMS      int64  `json:"elapsedMs"`
-	RunID          string `json:"runId"`
-	RequiredJudges []int  `json:"requiredJudges,omitempty"`
-	ReadyJudges    []int  `json:"readyJudges,omitempty"`
+	State           string `json:"state"`
+	ElapsedMS       int64  `json:"elapsedMs"`
+	RunID           string `json:"runId"`
+	RequiredJudges  []int  `json:"requiredJudges,omitempty"`
+	ReportingJudges []int  `json:"reportingJudges"`
+	ReadyJudges     []int  `json:"readyJudges,omitempty"`
 }
 
 type judgeReadiness struct {
-	peer string
-	at   time.Time
+	peer  string
+	at    time.Time
+	ready bool
 }
 
 type Rounds struct {
@@ -55,7 +57,7 @@ type Rounds struct {
 	snapshot  Snapshot
 	startedAt time.Time
 	completed map[[2]string]bool
-	ready     map[int]judgeReadiness
+	reports   map[int]judgeReadiness
 }
 
 func NewRounds(now func() time.Time) *Rounds {
@@ -91,7 +93,7 @@ func (r *Rounds) Start(round Round) (Snapshot, error) {
 		return Snapshot{}, apperror.ErrConflict
 	}
 	r.startedAt = time.Time{}
-	r.ready = make(map[int]judgeReadiness)
+	r.reports = make(map[int]judgeReadiness)
 	r.snapshot = Snapshot{Round: round, State: "PREPARING", RunID: rand.Text()}
 	for slot := 0; slot < max(len(round.Jurors), len(round.JurorIDs)); slot++ {
 		if (slot < len(round.JurorIDs) && strings.TrimSpace(round.JurorIDs[slot]) != "") ||
@@ -102,7 +104,7 @@ func (r *Rounds) Start(round Round) (Snapshot, error) {
 	if len(r.snapshot.RequiredJudges) == 0 {
 		r.startClock(r.now())
 	}
-	return r.snapshot, nil
+	return r.current(), nil
 }
 
 func (r *Rounds) JudgeReady(runID string, slot int, peer string, ready bool) (Snapshot, error) {
@@ -118,24 +120,22 @@ func (r *Rounds) JudgeReady(runID string, slot int, peer string, ready bool) (Sn
 		return r.current(), nil
 	}
 	now := r.now()
-	for judge, report := range r.ready {
+	for judge, report := range r.reports {
 		if now.Sub(report.at) >= judgeReadyTTL {
-			delete(r.ready, judge)
+			delete(r.reports, judge)
 			continue
 		}
 		if (judge == slot && report.peer != peer) || (judge != slot && report.peer == peer) {
 			return Snapshot{}, apperror.ErrConflict
 		}
 	}
-	if ready {
-		r.ready[slot] = judgeReadiness{peer: peer, at: now}
-	} else {
-		delete(r.ready, slot)
-	}
-	if len(r.ready) == len(r.snapshot.RequiredJudges) {
+	r.reports[slot] = judgeReadiness{peer: peer, at: now, ready: ready}
+	current := r.current()
+	if len(current.ReadyJudges) == len(current.RequiredJudges) {
 		r.startClock(now)
+		return r.current(), nil
 	}
-	return r.current(), nil
+	return current, nil
 }
 
 func (r *Rounds) startClock(now time.Time) {
@@ -164,10 +164,14 @@ func (r *Rounds) Stop(arenaID, roundID string) (Snapshot, error) {
 func (r *Rounds) current() Snapshot {
 	snapshot := r.snapshot
 	if snapshot.State == "PREPARING" {
+		snapshot.ReportingJudges = make([]int, 0, len(r.reports))
 		now := r.now()
 		for _, slot := range snapshot.RequiredJudges {
-			if report, ok := r.ready[slot]; ok && now.Sub(report.at) < judgeReadyTTL {
-				snapshot.ReadyJudges = append(snapshot.ReadyJudges, slot)
+			if report, ok := r.reports[slot]; ok && now.Sub(report.at) < judgeReadyTTL {
+				snapshot.ReportingJudges = append(snapshot.ReportingJudges, slot)
+				if report.ready {
+					snapshot.ReadyJudges = append(snapshot.ReadyJudges, slot)
+				}
 			}
 		}
 	}
