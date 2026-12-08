@@ -141,7 +141,7 @@ func main() {
 			}},
 		},
 	}
-	fields := map[string]string{"Login": "email password device_id", "Participant": "name phone email is_active expected_version", "Bird": "name owner_id bird_species_id expected_version", "Arena": "name address timezone is_active", "Species": "name alter_name_1 alter_name_2 alter_name_3", "Gantangan": "number description baris kolom", "Event": "owner_id title description event_date status", "Category": "code name", "Round": "event_id category_id bird_species_id round_number title", "Criterion": "criteria_name", "Registration": "user_id arena_id round_id bird_id gantangan_id entry_fee payment_method", "Transfer": "owner_id expected_version notes", "Award": "registration_id award_name event_name organizer_name rank awarded_at certificate_url", "Transition": "expected_status", "TicketAction": "reason", "Password": "old_password new_password", "Credentials": "password"}
+	fields := map[string]string{"Login": "email password device_id", "Participant": "name phone email is_active expected_version", "Bird": "name owner_id bird_species_id expected_version", "Arena": "name address timezone is_active", "Species": "name alter_name_1 alter_name_2 alter_name_3", "Gantangan": "number description baris kolom", "Event": "owner_id title event_date status category_id event_time_start event_time_end grand_prize min_participants max_participants", "Category": "code name", "Round": "event_id category_id bird_species_id round_number title", "Criterion": "criteria_name", "Registration": "user_id arena_id round_id bird_id gantangan_id entry_fee payment_method registration_number registration_date", "Transfer": "owner_id expected_version notes", "Award": "registration_id award_name event_name organizer_name rank awarded_at certificate_url", "Transition": "expected_status", "TicketAction": "reason", "Password": "old_password new_password", "Credentials": "password"}
 	for name, keys := range fields {
 		p := object{}
 		for _, key := range strings.Fields(keys) {
@@ -149,12 +149,27 @@ func main() {
 			if strings.HasPrefix(key, "is_") {
 				typ = "boolean"
 			}
-			if key == "expected_version" || key == "round_number" || key == "number" || key == "baris" || key == "kolom" || key == "rank" {
+			if key == "expected_version" || key == "round_number" || key == "number" || key == "baris" || key == "kolom" || key == "rank" || key == "min_participants" || key == "max_participants" {
 				typ = "integer"
 			}
 			v := object{"type": typ}
 			if strings.HasSuffix(key, "_id") {
 				v["format"] = "uuid"
+			}
+			if name == "Event" {
+				switch key {
+				case "owner_id", "category_id":
+					delete(v, "format")
+					v["pattern"] = "^[1-9][0-9]*$"
+					if key == "category_id" {
+						v["x-nullable"] = true
+					}
+				case "event_time_start", "event_time_end":
+					v["pattern"] = "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+					v["x-nullable"] = true
+				case "event_date":
+					v["format"] = "date"
+				}
 			}
 			if strings.Contains(key, "password") {
 				v["format"] = "password"

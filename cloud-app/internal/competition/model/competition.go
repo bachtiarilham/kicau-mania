@@ -1,23 +1,29 @@
 package model
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type EventView struct {
 	ID              string    `db:"id" json:"id"`
 	ArenaID         string    `db:"arena_id" json:"arena_id"`
 	ArenaName       string    `db:"arena_name" json:"arena_name"`
+	ArenaAddress    *string   `db:"arena_address" json:"arena_address"`
+	CategoryID      *string   `db:"category_id" json:"category_id"`
+	CategoryCode    *string   `db:"category_code" json:"category_code"`
+	CategoryName    *string   `db:"category_name" json:"category_name"`
+	EventTimeStart  *string   `db:"event_time_start" json:"event_time_start"`
+	EventTimeEnd    *string   `db:"event_time_end" json:"event_time_end"`
 	OwnerID         string    `db:"owner_id" json:"owner_id"`
 	OrganizerName   string    `db:"organizer_name" json:"organizer_name"`
 	Title           string    `db:"title" json:"title"`
-	Description     *string   `db:"description" json:"description"`
 	EventDate       time.Time `db:"event_date" json:"event_date"`
 	Status          string    `db:"status" json:"status"`
 	CreatedAt       time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt       time.Time `db:"updated_at" json:"updated_at"`
 	RoundCount      int64     `db:"round_count" json:"round_count"`
-	Location        *string   `db:"location" json:"location,omitempty"`
 	GrandPrize      *string   `db:"grand_prize" json:"grand_prize,omitempty"`
-	PicName         *string   `db:"pic_name" json:"pic_name,omitempty"`
 	MinParticipants int       `db:"min_participants" json:"min_participants"`
 	MaxParticipants int       `db:"max_participants" json:"max_participants"`
 }
@@ -88,8 +94,6 @@ type RegistrationView struct {
 	UpdatedAt              time.Time  `db:"updated_at" json:"updated_at"`
 	RegistrationNumber     *string    `db:"registration_number" json:"registration_number,omitempty"`
 	RegistrationDate       *time.Time `db:"registration_date" json:"registration_date,omitempty"`
-	ParticipantName        *string    `db:"participant_name" json:"participant_name,omitempty"`
-	ParticipantPhone       *string    `db:"participant_phone" json:"participant_phone,omitempty"`
 	OwnerName              *string    `db:"owner_name" json:"owner_name,omitempty"`
 	OwnerPhone             *string    `db:"owner_phone" json:"owner_phone,omitempty"`
 }
@@ -138,16 +142,26 @@ type ScoreSummaryView struct {
 
 // Input DTOs
 type CreateEventRequest struct {
-	OwnerID         string  `json:"owner_id"`
-	Title           string  `json:"title"`
-	Description     *string `json:"description"`
-	EventDate       string  `json:"event_date"`
-	Status          string  `json:"status"`
-	Location        *string `json:"location"`
-	GrandPrize      *string `json:"grand_prize"`
-	PicName         *string `json:"pic_name"`
-	MinParticipants int     `json:"min_participants"`
-	MaxParticipants int     `json:"max_participants"`
+	CategoryID      OptionalEventField `json:"category_id"`
+	EventTimeStart  OptionalEventField `json:"event_time_start"`
+	EventTimeEnd    OptionalEventField `json:"event_time_end"`
+	OwnerID         string             `json:"owner_id"`
+	Title           string             `json:"title"`
+	EventDate       string             `json:"event_date"`
+	Status          string             `json:"status"`
+	GrandPrize      *string            `json:"grand_prize"`
+	MinParticipants int                `json:"min_participants"`
+	MaxParticipants int                `json:"max_participants"`
+}
+
+type OptionalEventField struct {
+	Present bool
+	Value   *string
+}
+
+func (f *OptionalEventField) UnmarshalJSON(data []byte) error {
+	f.Present = true
+	return json.Unmarshal(data, &f.Value)
 }
 
 type CreateRoundRequest struct {
@@ -197,10 +211,6 @@ type CreateRegistrationRequest struct {
 	PaymentMethod      string  `json:"payment_method"`
 	RegistrationNumber *string `json:"registration_number"`
 	RegistrationDate   *string `json:"registration_date"`
-	ParticipantName    *string `json:"participant_name"`
-	ParticipantPhone   *string `json:"participant_phone"`
-	OwnerName          *string `json:"owner_name"`
-	OwnerPhone         *string `json:"owner_phone"`
 }
 
 type ScoreItemRequest struct {

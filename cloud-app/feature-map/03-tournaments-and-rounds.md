@@ -8,7 +8,7 @@ Dokumen ini mendefinisikan peta fitur untuk pembuatan event perlombaan, penjadwa
 
 ### 1. Nama & Fungsi Fitur
 - **Nama Fitur:** Create Tournament Event
-- **Fungsi:** Mendaftarkan event lomba kicau mania baru di bawah kepemilikan suatu arena dengan tanggal, lokasi, grand prize, dan PIC lomba.
+- **Fungsi:** Mendaftarkan event lomba kicau mania baru di bawah kepemilikan suatu arena dengan tanggal, jam, kategori, penyelenggara, dan hadiah utama.
 
 ### 2. Cara User Mengakses Fitur
 - Melalui HTTP POST request ke `/api/v1/arenas/:arena/events`.
@@ -16,17 +16,18 @@ Dokumen ini mendefinisikan peta fitur untuk pembuatan event perlombaan, penjadwa
 ### 3. DOM Element / Selector / Endpoint yang Digunakan
 | Parameter | Selector / Key | Tipe | Keterangan |
 | :--- | :--- | :--- | :--- |
-| Method & Path | `POST /api/v1/arenas/:arena/events` | HTTP Endpoint | `:arena` adalah UUID Arena |
-| Path Param | `:arena` | UUID String | ID Arena penyelenggara |
+| Method & Path | `POST /api/v1/arenas/:arena/events` | HTTP Endpoint | `:arena` adalah ID arena |
+| Path Param | `:arena` | String | ID arena penyelenggara |
 | Request Body | `title` | String | Judul event (misal "Piala Raja 2026") |
 | Request Body | `event_date` | Date String (`YYYY-MM-DD`) | Tanggal pelaksanaan |
-| Request Body | `location` | String | Lokasi gantangan fisik |
+| Request Body | `category_id` | String opsional | ID kategori dari arena event |
+| Request Body | `event_time_start`, `event_time_end` | String `HH:mm` | Pasangan jam lokal arena |
 | Request Body | `grand_prize` | String | Informasi hadiah utama |
-| Request Body | `pic_name` | String | Nama penanggung jawab lapangan |
+| Request Body | `owner_id` | String | ID akun penyelenggara |
 
 ### 4. Interaksi yang Harus Dilakukan
 ```http
-POST /api/v1/arenas/b188c037-8e68-45c1-9d58-cfab21d30f36/events HTTP/1.1
+POST /api/v1/arenas/1/events HTTP/1.1
 Host: localhost:8080
 Authorization: Bearer <token>
 Content-Type: application/json
@@ -34,17 +35,19 @@ Content-Type: application/json
 {
   "title": "Piala Umi Kasum Champion 2026",
   "event_date": "2026-12-01",
-  "location": "Arena Utama Jakarta",
+  "category_id": "2",
+  "event_time_start": "08:00",
+  "event_time_end": "17:00",
   "grand_prize": "1 Unit Mobil",
-  "pic_name": "Budi Santoso",
+  "owner_id": "3",
   "min_participants": 24,
   "max_participants": 72
 }
 ```
 
 ### 5. Hasil yang Diharapkan
-- **Status Code:** `200 OK` (atau `201 Created`)
-- **Response Payload:** Mengembalikan object `EventView` lengkap dengan UUID event yang baru dibuat dan status `DRAFT` / `PUBLISHED`.
+- **Status Code:** `200 OK`
+- **Response Payload:** Mengembalikan object `EventView` lengkap dengan ID event yang baru dibuat dan status awal `SCHEDULED`.
 
 ---
 

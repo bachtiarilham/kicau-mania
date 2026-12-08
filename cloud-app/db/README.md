@@ -1,6 +1,6 @@
 # Database dan SQL cloud-app
 
-Repo memuat migrasi sampai **023**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
+Repo memuat migrasi sampai **024**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
 
 ## Skema yang berlaku
 
@@ -32,10 +32,13 @@ EO adalah akun dengan `is_eo=true`, terpisah dari role/hak akses. Pemilik burung
 | 018 | Soft delete event, ronde, dan registrasi dengan flag is_deleted. |
 | 019 | Menghapus schema cloud_read beserta view dan materialized view. Query aplikasi membaca tabel sumber. |
 | 020 | Menghapus `iam.user_master_history` dan `asset.bird_master_history`. Versi, soft delete, dan pencabutan sesi akun tetap berlaku. |
+| 024 | Menyimpan kategori dan jam event di kolom terstruktur serta menormalkan kontak registrasi. |
 
 Periksa versi database tujuan sebelum menerapkan migrasi. Jalankan hanya file yang belum diterapkan, berurutan, sesuai [runbook](../deployment/devops_runbook.md). Migrasi 008 adalah reset destruktif untuk skema lama. Untuk tes CRUD, gunakan database terpisah dan ikuti [panduan seed](seeds/README.md).
 
 Migrasi 020 menghapus isi dua tabel histori secara permanen. Ambil backup sebelum menerapkannya jika histori tersebut perlu disimpan. Deploy versi aplikasi yang sudah tidak memeriksa tabel histori pada readiness sebelum menerapkan 020.
+
+Ambil backup database sebelum rilis 024. Jalankan migrasi bersama pembaruan Cloud, web, dan desktop. Gunakan backup untuk memulihkan data kolom yang dihapus jika rilis perlu dibatalkan.
 
 ## Context mutasi dan optimistic concurrency
 

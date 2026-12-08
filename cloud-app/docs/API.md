@@ -45,11 +45,13 @@ GET/POST collection, GET/PATCH/PUT/DELETE `/{id}` untuk `/users`, `/birds`, `/bi
 | birds | name, owner_id saat baru, bird_species_id, expected_version pada edit |
 | bird-species | name |
 | arenas | name, address, timezone, is_active |
-| events | owner_id, title, description, event_date, status, location, grand_prize, pic_name, min_participants, max_participants |
+| events | owner_id, title, event_date, status, category_id, event_time_start, event_time_end, grand_prize, min_participants, max_participants |
 | categories | code, name |
 | gantangan | number, description, baris, kolom |
 | criteria | criteria_name; terkunci setelah ronde pertama dimulai |
 | rounds | event_id, category_id opsional, bird_species_id, round_number, title; status melalui tindakan |
+
+Kategori event mengikuti arena. Kirim jam lokal sebagai pasangan `HH:mm`. Kirim kedua jam sebagai `null` untuk mengosongkannya. Respons event membaca alamat dari arena dan penyelenggara dari akun EO. Respons registrasi memakai `registrant_name` dan `registrant_phone` dari akun peserta serta `owner_name` dan `owner_phone` dari akun pemilik burung saat ini.
 
 Nama/telepon peserta wajib saat akun dibuat. Akun disimpan dahulu sebelum tiket. `GET /users?q=...` mencari nama/telepon/email, filter `is_eo` dan `role`; `GET /birds?q=...` mencari nama/kode/pemilik/spesies, filter `owner_id`. Lookup arena mengikuti penugasan/peserta, kategori/gantangan/event mengikuti arena. Jenis burung tidak dapat diubah setelah burung digunakan pada tiket.
 

@@ -237,7 +237,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	call("PATCH", "/users/"+uid, map[string]any{"name": "stale editor", "expected_version": 1}, 409)
 	species := call("POST", "/bird-species", map[string]any{"name": "Murai"}, 200)
 	bird := call("POST", "/birds", map[string]any{"name": "Juara", "owner_id": uid, "bird_species_id": species["id"]}, 200)
-	event := call("POST", "/arenas/"+a+"/events", map[string]any{"owner_id": uid, "title": "Event", "description": "", "event_date": "2026-11-15", "status": "SCHEDULED"}, 200)
+	event := call("POST", "/arenas/"+a+"/events", map[string]any{"owner_id": uid, "title": "Event", "event_date": "2026-11-15", "status": "SCHEDULED"}, 200)
 	round := call("POST", "/arenas/"+a+"/rounds", map[string]any{"event_id": event["id"], "bird_species_id": species["id"], "title": "Ronde", "round_number": 1}, 200)
 	gantangan := call("POST", "/arenas/"+a+"/gantangan", map[string]any{"number": 1, "baris": 1, "kolom": 1}, 200)
 	ticketInput := map[string]any{"user_id": uid, "arena_id": a, "round_id": round["id"], "bird_id": bird["id"], "gantangan_id": gantangan["id"], "entry_fee": "150000.50", "payment_method": "CASH"}

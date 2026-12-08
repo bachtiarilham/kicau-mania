@@ -54,11 +54,33 @@ func (u *CompetitionUsecase) CreateEvent(ctx context.Context, arenaID string, re
 	if req.Status == "" {
 		req.Status = "SCHEDULED"
 	}
+	if err := validateEventHours(req); err != nil {
+		return nil, err
+	}
 	return u.events.Create(ctx, arenaID, req)
 }
 
 func (u *CompetitionUsecase) UpdateEvent(ctx context.Context, arenaID, id string, req *model.CreateEventRequest) (*model.EventView, error) {
+	if err := validateEventHours(req); err != nil {
+		return nil, err
+	}
 	return u.events.Update(ctx, arenaID, id, req)
+}
+
+func validateEventHours(req *model.CreateEventRequest) error {
+	start, end := req.EventTimeStart, req.EventTimeEnd
+	if start.Present != end.Present || (start.Value == nil) != (end.Value == nil) {
+		return apperror.Invalid("Isi jam mulai dan jam selesai event secara lengkap")
+	}
+	if start.Value == nil {
+		return nil
+	}
+	from, fromOK := clockMinutes(*start.Value)
+	until, untilOK := clockMinutes(*end.Value)
+	if len(*start.Value) != 5 || len(*end.Value) != 5 || !fromOK || !untilOK || until < from {
+		return apperror.Invalid("Jam event harus berformat JJ:MM dan jam selesai tidak boleh sebelum jam mulai")
+	}
+	return nil
 }
 
 func (u *CompetitionUsecase) DeleteEvent(ctx context.Context, arenaID, id string) error {

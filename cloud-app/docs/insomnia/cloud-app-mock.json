@@ -829,7 +829,7 @@
       ],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"owner_id\": \"{{ _.owner_id }}\",\n  \"title\": \"Lomba uji\",\n  \"description\": \"Uji operasional\",\n  \"event_date\": \"{{ _.event_date }}\",\n  \"status\": \"SCHEDULED\"\n}"
+        "text": "{\n  \"owner_id\": \"{{ _.owner_id }}\",\n  \"title\": \"Lomba uji\",\n  \"event_time_start\": \"08:00\",\n  \"event_time_end\": \"17:00\",\n  \"event_date\": \"{{ _.event_date }}\",\n  \"status\": \"SCHEDULED\"\n}"
       },
       "parameters": [],
       "authentication": {},
@@ -942,7 +942,7 @@
       ],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"owner_id\": \"{{ _.owner_id }}\",\n  \"title\": \"Lomba uji\",\n  \"description\": \"Uji operasional\",\n  \"event_date\": \"{{ _.event_date }}\",\n  \"status\": \"SCHEDULED\"\n}"
+        "text": "{\n  \"owner_id\": \"{{ _.owner_id }}\",\n  \"title\": \"Lomba uji\",\n  \"event_time_start\": \"08:00\",\n  \"event_time_end\": \"17:00\",\n  \"event_date\": \"{{ _.event_date }}\",\n  \"status\": \"SCHEDULED\"\n}"
       },
       "parameters": [],
       "authentication": {},
@@ -980,7 +980,7 @@
       ],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"owner_id\": \"{{ _.owner_id }}\",\n  \"title\": \"Lomba uji\",\n  \"description\": \"Uji operasional\",\n  \"event_date\": \"{{ _.event_date }}\",\n  \"status\": \"SCHEDULED\"\n}"
+        "text": "{\n  \"owner_id\": \"{{ _.owner_id }}\",\n  \"title\": \"Lomba uji\",\n  \"event_time_start\": \"08:00\",\n  \"event_time_end\": \"17:00\",\n  \"event_date\": \"{{ _.event_date }}\",\n  \"status\": \"SCHEDULED\"\n}"
       },
       "parameters": [],
       "authentication": {},

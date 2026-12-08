@@ -118,14 +118,36 @@
     "Event": {
       "additionalProperties": false,
       "properties": {
-        "description": {
-          "type": "string"
+        "category_id": {
+          "pattern": "^[1-9][0-9]*$",
+          "type": "string",
+          "x-nullable": true
         },
         "event_date": {
+          "format": "date",
           "type": "string"
         },
+        "event_time_end": {
+          "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "event_time_start": {
+          "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "grand_prize": {
+          "type": "string"
+        },
+        "max_participants": {
+          "type": "integer"
+        },
+        "min_participants": {
+          "type": "integer"
+        },
         "owner_id": {
-          "format": "uuid",
+          "pattern": "^[1-9][0-9]*$",
           "type": "string"
         },
         "status": {
@@ -743,6 +765,12 @@
           "type": "string"
         },
         "payment_method": {
+          "type": "string"
+        },
+        "registration_date": {
+          "type": "string"
+        },
+        "registration_number": {
           "type": "string"
         },
         "round_id": {

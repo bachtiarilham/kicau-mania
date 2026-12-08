@@ -27,12 +27,16 @@ func (r *eventRepoImpl) Lock(ctx context.Context, arenaID, id string) error {
 func (r *eventRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model.EventView, error) {
 	query := `
 		WITH counts AS (SELECT event_id, count(*) AS round_count FROM competition.rounds WHERE NOT is_deleted GROUP BY event_id)
-		SELECT e.id, e.arena_id, a.name AS arena_name, e.owner_id, u.name AS organizer_name, e.title, e.description,
+		SELECT e.id, e.arena_id, a.name AS arena_name, a.address AS arena_address, e.owner_id, u.name AS organizer_name, e.title,
 		       e.event_date, e.status, e.created_at, e.updated_at, coalesce(c.round_count, 0) AS round_count,
-		       e.location, e.grand_prize, e.pic_name, e.min_participants, e.max_participants
+		       e.grand_prize, e.min_participants, e.max_participants,
+		       e.category_id::text AS category_id, cat.name AS category_name, cat.code AS category_code,
+		       to_char(DATE '2000-01-01' + e.event_time_start, 'HH24:MI') AS event_time_start,
+		       to_char(DATE '2000-01-01' + e.event_time_end, 'HH24:MI') AS event_time_end
 		FROM competition.events e
 		JOIN asset.arenas a ON a.id = e.arena_id
 		JOIN iam.users u ON u.id = e.owner_id
+		LEFT JOIN competition.categories cat ON cat.id = e.category_id AND cat.arena_id = e.arena_id
 		LEFT JOIN counts c ON c.event_id = e.id
 		WHERE NOT e.is_deleted AND e.arena_id = $1::text::bigint AND e.id = $2::text::bigint
 	`
@@ -42,12 +46,16 @@ func (r *eventRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model
 func (r *eventRepoImpl) List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.EventView, error) {
 	query := `
 		WITH counts AS (SELECT event_id, count(*) AS round_count FROM competition.rounds WHERE NOT is_deleted GROUP BY event_id)
-		SELECT e.id, e.arena_id, a.name AS arena_name, e.owner_id, u.name AS organizer_name, e.title, e.description,
+		SELECT e.id, e.arena_id, a.name AS arena_name, a.address AS arena_address, e.owner_id, u.name AS organizer_name, e.title,
 		       e.event_date, e.status, e.created_at, e.updated_at, coalesce(c.round_count, 0) AS round_count,
-		       e.location, e.grand_prize, e.pic_name, e.min_participants, e.max_participants
+		       e.grand_prize, e.min_participants, e.max_participants,
+		       e.category_id::text AS category_id, cat.name AS category_name, cat.code AS category_code,
+		       to_char(DATE '2000-01-01' + e.event_time_start, 'HH24:MI') AS event_time_start,
+		       to_char(DATE '2000-01-01' + e.event_time_end, 'HH24:MI') AS event_time_end
 		FROM competition.events e
 		JOIN asset.arenas a ON a.id = e.arena_id
 		JOIN iam.users u ON u.id = e.owner_id
+		LEFT JOIN competition.categories cat ON cat.id = e.category_id AND cat.arena_id = e.arena_id
 		LEFT JOIN counts c ON c.event_id = e.id
 		WHERE NOT e.is_deleted AND e.arena_id = $1::text::bigint AND ($2::text::bigint IS NULL OR e.id > $2::text::bigint)
 		ORDER BY e.id
@@ -58,11 +66,11 @@ func (r *eventRepoImpl) List(ctx context.Context, arenaID string, cursor *string
 
 func (r *eventRepoImpl) Create(ctx context.Context, arenaID string, req *model.CreateEventRequest) (*model.EventView, error) {
 	query := `
-		INSERT INTO competition.events(arena_id, owner_id, title, description, event_date, status, location, grand_prize, pic_name, min_participants, max_participants)
-		VALUES($1::text::bigint, $2::text::bigint, $3, $4, $5::date, $6, $7, $8, $9, $10, $11)
-		RETURNING id
+		INSERT INTO competition.events(arena_id, owner_id, title, event_date, status, grand_prize, min_participants, max_participants, category_id, event_time_start, event_time_end)
+		VALUES($1::text::bigint, $2::text::bigint, $3, $4::date, $5, $6, $7, $8, $9::text::bigint, $10::text::time, $11::text::time)
+		RETURNING id::text
 	`
-	row, err := r.store.QueryRow(ctx, query, arenaID, req.OwnerID, req.Title, req.Description, req.EventDate, req.Status, req.Location, req.GrandPrize, req.PicName, req.MinParticipants, req.MaxParticipants)
+	row, err := r.store.QueryRow(ctx, query, arenaID, req.OwnerID, req.Title, req.EventDate, req.Status, req.GrandPrize, req.MinParticipants, req.MaxParticipants, req.CategoryID.Value, req.EventTimeStart.Value, req.EventTimeEnd.Value)
 	if err != nil {
 		return nil, err
 	}
@@ -76,20 +84,20 @@ func (r *eventRepoImpl) Create(ctx context.Context, arenaID string, req *model.C
 func (r *eventRepoImpl) Update(ctx context.Context, arenaID, id string, req *model.CreateEventRequest) (*model.EventView, error) {
 	query := `
 		UPDATE competition.events SET
-			owner_id = coalesce($3::text::bigint, owner_id),
-			title = coalesce($4, title),
-			description = coalesce($5, description),
-			event_date = coalesce($6::date, event_date),
-			status = coalesce($7, status),
-			location = coalesce($8, location),
-			grand_prize = coalesce($9, grand_prize),
-			pic_name = coalesce($10, pic_name),
-			min_participants = coalesce($11, min_participants),
-			max_participants = coalesce($12, max_participants),
+			owner_id = coalesce(NULLIF($3::text, '')::bigint, owner_id),
+			title = coalesce(NULLIF($4, ''), title),
+			event_date = coalesce(NULLIF($5::text, '')::date, event_date),
+			status = coalesce(NULLIF($6, ''), status),
+			grand_prize = coalesce($7, grand_prize),
+			min_participants = $8,
+			max_participants = $9,
+			category_id = CASE WHEN $10::boolean THEN $11::text::bigint ELSE category_id END,
+			event_time_start = CASE WHEN $12::boolean THEN $13::text::time ELSE event_time_start END,
+			event_time_end = CASE WHEN $12::boolean THEN $14::text::time ELSE event_time_end END,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted
 	`
-	err := r.store.ExecSQL(ctx, query, arenaID, id, req.OwnerID, req.Title, req.Description, req.EventDate, req.Status, req.Location, req.GrandPrize, req.PicName, req.MinParticipants, req.MaxParticipants)
+	err := r.store.ExecSQL(ctx, query, arenaID, id, req.OwnerID, req.Title, req.EventDate, req.Status, req.GrandPrize, req.MinParticipants, req.MaxParticipants, req.CategoryID.Present, req.CategoryID.Value, req.EventTimeStart.Present, req.EventTimeStart.Value, req.EventTimeEnd.Value)
 	if err != nil {
 		return nil, err
 	}
@@ -285,13 +293,13 @@ func (r *registrationRepoImpl) GetByID(ctx context.Context, arenaID, id string) 
 		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method, t.payment_status,
 		       t.payment_proof IS NOT NULL AS has_payment_proof, t.payment_proof_mime, t.verified_at, t.status, t.participant_status,
 		       t.disqualification_reason, t.disqualified_at, t.created_at, t.updated_at,
-		       t.registration_number, t.registration_date, t.participant_name, t.participant_phone,
-		       t.owner_name, t.owner_phone
+		       t.registration_number, t.registration_date, owner.name AS owner_name, owner.phone AS owner_phone
 		FROM competition.registrations t
 		JOIN iam.users u ON u.id = t.user_id
 		JOIN competition.rounds r ON r.id = t.round_id AND NOT r.is_deleted
 		JOIN competition.events e ON e.id = r.event_id AND NOT e.is_deleted
 		JOIN asset.birds b ON b.id = t.bird_id
+		JOIN iam.users owner ON owner.id = b.owner_id
 		LEFT JOIN asset.gantangan g ON g.id = t.gantangan_id
 		WHERE NOT t.is_deleted AND t.arena_id = $1::text::bigint AND t.id = $2::text::bigint
 	`
@@ -305,13 +313,13 @@ func (r *registrationRepoImpl) List(ctx context.Context, arenaID string, eventID
 		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method, t.payment_status,
 		       t.payment_proof IS NOT NULL AS has_payment_proof, t.payment_proof_mime, t.verified_at, t.status, t.participant_status,
 		       t.disqualification_reason, t.disqualified_at, t.created_at, t.updated_at,
-		       t.registration_number, t.registration_date, t.participant_name, t.participant_phone,
-		       t.owner_name, t.owner_phone
+		       t.registration_number, t.registration_date, owner.name AS owner_name, owner.phone AS owner_phone
 		FROM competition.registrations t
 		JOIN iam.users u ON u.id = t.user_id
 		JOIN competition.rounds r ON r.id = t.round_id AND NOT r.is_deleted
 		JOIN competition.events e ON e.id = r.event_id AND NOT e.is_deleted
 		JOIN asset.birds b ON b.id = t.bird_id
+		JOIN iam.users owner ON owner.id = b.owner_id
 		LEFT JOIN asset.gantangan g ON g.id = t.gantangan_id
 		WHERE NOT t.is_deleted
 		  AND t.arena_id = $1::text::bigint
@@ -327,9 +335,9 @@ func (r *registrationRepoImpl) List(ctx context.Context, arenaID string, eventID
 func (r *registrationRepoImpl) Create(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {
 	query := `
 		INSERT INTO competition.registrations(user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee, payment_method,
-		                                      registration_number, registration_date, participant_name, participant_phone, owner_name, owner_phone)
+		                                      registration_number, registration_date)
 		SELECT u.id, $2::text::bigint, r.id, b.id, NULLIF($5::text, '')::bigint, $6::numeric, NULLIF($7, ''),
-		       $8, coalesce($9::date, CURRENT_DATE), $10, $11, $12, $13
+		       $8, coalesce($9::date, CURRENT_DATE)
 		FROM iam.users u
 		CROSS JOIN asset.birds b
 		JOIN competition.rounds r ON r.bird_species_id = b.bird_species_id
@@ -339,7 +347,7 @@ func (r *registrationRepoImpl) Create(ctx context.Context, arenaID string, req *
 		  AND r.id = $3::text::bigint AND r.arena_id = $2::text::bigint AND NOT r.is_deleted
 		RETURNING id
 	`
-	row, err := r.store.QueryRow(ctx, query, req.UserID, arenaID, req.RoundID, req.BirdID, req.GantanganID, req.EntryFee, req.PaymentMethod, req.RegistrationNumber, req.RegistrationDate, req.ParticipantName, req.ParticipantPhone, req.OwnerName, req.OwnerPhone)
+	row, err := r.store.QueryRow(ctx, query, req.UserID, arenaID, req.RoundID, req.BirdID, req.GantanganID, req.EntryFee, req.PaymentMethod, req.RegistrationNumber, req.RegistrationDate)
 	if err != nil {
 		return nil, err
 	}
@@ -367,14 +375,10 @@ func (r *registrationRepoImpl) Update(ctx context.Context, arenaID, id string, r
 			payment_method = COALESCE(NULLIF($8, ''), payment_method),
 			registration_number = COALESCE(NULLIF($9, ''), registration_number),
 			registration_date = COALESCE($10::date, registration_date, CURRENT_DATE),
-			participant_name = $11,
-			participant_phone = $12,
-			owner_name = $13,
-			owner_phone = $14,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted
 	`
-	if err := r.store.ExecSQL(ctx, query, arenaID, id, req.UserID, req.RoundID, req.BirdID, req.GantanganID, req.EntryFee, req.PaymentMethod, req.RegistrationNumber, req.RegistrationDate, req.ParticipantName, req.ParticipantPhone, req.OwnerName, req.OwnerPhone); err != nil {
+	if err := r.store.ExecSQL(ctx, query, arenaID, id, req.UserID, req.RoundID, req.BirdID, req.GantanganID, req.EntryFee, req.PaymentMethod, req.RegistrationNumber, req.RegistrationDate); err != nil {
 		return nil, err
 	}
 	return r.GetByID(ctx, arenaID, id)
@@ -393,8 +397,7 @@ func (r *registrationRepoImpl) Lock(ctx context.Context, arenaID, id string) (*m
 		SELECT id, user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee, payment_method, payment_status,
 		       payment_proof IS NOT NULL AS has_payment_proof, payment_proof_mime, verified_at, status, participant_status,
 		       disqualification_reason, disqualified_at, created_at, updated_at,
-		       registration_number, registration_date, participant_name, participant_phone,
-		       owner_name, owner_phone
+		       registration_number, registration_date
 		FROM competition.registrations
 		WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted
 		FOR UPDATE
@@ -472,13 +475,13 @@ func (r *registrationRepoImpl) RoundParticipants(ctx context.Context, arenaID, r
 		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method, t.payment_status,
 		       t.payment_proof IS NOT NULL AS has_payment_proof, t.payment_proof_mime, t.verified_at, t.status, t.participant_status,
 		       t.disqualification_reason, t.disqualified_at, t.created_at, t.updated_at,
-		       t.registration_number, t.registration_date, t.participant_name, t.participant_phone,
-		       t.owner_name, t.owner_phone
+		       t.registration_number, t.registration_date, owner.name AS owner_name, owner.phone AS owner_phone
 		FROM competition.registrations t
 		JOIN iam.users u ON u.id = t.user_id
 		JOIN competition.rounds r ON r.id = t.round_id AND NOT r.is_deleted
 		JOIN competition.events e ON e.id = r.event_id AND NOT e.is_deleted
 		JOIN asset.birds b ON b.id = t.bird_id
+		JOIN iam.users owner ON owner.id = b.owner_id
 		LEFT JOIN asset.gantangan g ON g.id = t.gantangan_id
 		WHERE NOT t.is_deleted AND t.arena_id = $1::text::bigint AND t.round_id = $2::text::bigint AND t.status = 'CONFIRMED' AND t.payment_status = 'VERIFIED'
 		ORDER BY g.number, t.id
