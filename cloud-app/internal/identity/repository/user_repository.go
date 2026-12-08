@@ -39,7 +39,7 @@ func (r *userRepositoryImpl) BootstrapLock(ctx context.Context) error {
 }
 
 func (r *userRepositoryImpl) AdminExists(ctx context.Context) (bool, error) {
-	query := `SELECT EXISTS(SELECT 1 FROM iam.user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE r.name = 'ADMINISTRATOR_MEGA_APPS')`
+	query := `SELECT EXISTS(SELECT 1 FROM iam.arena_user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.arena_id IS NULL AND r.name = 'ADMINISTRATOR_MEGA_APPS')`
 	row, err := r.store.QueryRow(ctx, query)
 	if err != nil {
 		return false, err
@@ -57,31 +57,31 @@ func (r *userRepositoryImpl) VerifyEmail(ctx context.Context, id string) error {
 }
 
 func (r *userRepositoryImpl) AssignGlobalRole(ctx context.Context, id, role string) error {
-	query := `INSERT INTO iam.user_roles(user_id, role_id) SELECT $1::text::bigint, id FROM iam.roles WHERE name = $2 ON CONFLICT DO NOTHING`
+	query := `INSERT INTO iam.arena_user_roles(arena_id, user_id, role_id) SELECT NULL, $1::text::bigint, id FROM iam.roles WHERE name = $2 ON CONFLICT (arena_id, user_id, role_id) DO NOTHING`
 	return r.store.ExecSQL(ctx, query, id, role)
 }
 
 func (r *userRepositoryImpl) RevokeGlobalRole(ctx context.Context, id, role string) error {
-	query := `DELETE FROM iam.user_roles USING iam.roles WHERE iam.user_roles.role_id = iam.roles.id AND iam.user_roles.user_id = $1::text::bigint AND iam.roles.name = $2`
+	query := `DELETE FROM iam.arena_user_roles a USING iam.roles r WHERE a.role_id = r.id AND a.user_id = $1::text::bigint AND a.arena_id IS NULL AND r.name = $2`
 	return r.store.ExecSQL(ctx, query, id, role)
 }
 
 func (r *userRepositoryImpl) SyncGlobalRoles(ctx context.Context, id string, roles []string) error {
-	if err := r.store.ExecSQL(ctx, `DELETE FROM iam.user_roles WHERE user_id = $1::text::bigint`, id); err != nil {
+	if err := r.store.ExecSQL(ctx, `DELETE FROM iam.arena_user_roles WHERE user_id = $1::text::bigint AND arena_id IS NULL`, id); err != nil {
 		return err
 	}
 	if len(roles) == 0 {
 		return nil
 	}
-	query := `INSERT INTO iam.user_roles(user_id, role_id) SELECT $1::text::bigint, id FROM iam.roles WHERE name = ANY($2::text[]) ON CONFLICT DO NOTHING`
+	query := `INSERT INTO iam.arena_user_roles(arena_id, user_id, role_id) SELECT NULL, $1::text::bigint, id FROM iam.roles WHERE name = ANY($2::text[]) ON CONFLICT (arena_id, user_id, role_id) DO NOTHING`
 	return r.store.ExecSQL(ctx, query, id, roles)
 }
 
 func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.UserView, error) {
 	query := `
 		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
-		       COALESCE(ARRAY(SELECT r.name::text FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}'::text[]) AS roles,
+		       EXISTS(SELECT 1 FROM iam.arena_user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND ur.arena_id IS NULL AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
+		       COALESCE(ARRAY(SELECT r.name::text FROM iam.arena_user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND ur.arena_id IS NULL ORDER BY r.name), '{}'::text[]) AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
 		       v.nickname, v.address
 		FROM iam.users v
@@ -93,8 +93,8 @@ func (r *userRepositoryImpl) GetByID(ctx context.Context, id string) (*model.Use
 func (r *userRepositoryImpl) GetByEmail(ctx context.Context, email string) (*model.UserView, error) {
 	query := `
 		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
-		       COALESCE(ARRAY(SELECT r.name::text FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}'::text[]) AS roles,
+		       EXISTS(SELECT 1 FROM iam.arena_user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND ur.arena_id IS NULL AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
+		       COALESCE(ARRAY(SELECT r.name::text FROM iam.arena_user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND ur.arena_id IS NULL ORDER BY r.name), '{}'::text[]) AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
 		       v.nickname, v.address
 		FROM iam.users v
@@ -109,34 +109,15 @@ func (r *userRepositoryImpl) GetProfile(ctx context.Context, id string) (*model.
 		return nil, err
 	}
 	profile := &model.UserProfile{
-		UserView:   *user,
-		Roles:      []string{},
-		ArenaRoles: []model.ArenaRoleScope{},
-	}
-
-	rolesQuery := `
-		SELECT r.name
-		FROM iam.user_roles u
-		JOIN iam.roles r ON r.id = u.role_id
-		WHERE u.user_id = $1::text::bigint
-		ORDER BY r.name
-	`
-	type roleName struct {
-		Name string `db:"name"`
-	}
-	roles, err := postgres.QueryMany[roleName](ctx, r.store, rolesQuery, id)
-	if err != nil {
-		return nil, err
-	}
-	for _, rn := range roles {
-		profile.Roles = append(profile.Roles, rn.Name)
+		UserView: *user,
+		Roles:    user.Roles,
 	}
 
 	arenaRolesQuery := `
 		SELECT a.arena_id, r.name AS role
 		FROM iam.arena_user_roles a
 		JOIN iam.roles r ON r.id = a.role_id
-		WHERE a.user_id = $1::text::bigint
+		WHERE a.user_id = $1::text::bigint AND a.arena_id IS NOT NULL
 		ORDER BY a.arena_id, r.name
 	`
 	arenaRoles, err := postgres.QueryMany[model.ArenaRoleScope](ctx, r.store, arenaRolesQuery, id)
@@ -151,14 +132,14 @@ func (r *userRepositoryImpl) GetProfile(ctx context.Context, id string) (*model.
 func (r *userRepositoryImpl) List(ctx context.Context, filter model.UserFilter) ([]model.UserView, error) {
 	query := `
 		SELECT v.id, v.name, v.phone, v.email, v.email_verified_at, v.is_active,
-		       EXISTS(SELECT 1 FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
-		       COALESCE(ARRAY(SELECT r.name::text FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id ORDER BY r.name), '{}'::text[]) AS roles,
+		       EXISTS(SELECT 1 FROM iam.arena_user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND ur.arena_id IS NULL AND r.name IN ('JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR')) AS is_juri,
+		       COALESCE(ARRAY(SELECT r.name::text FROM iam.arena_user_roles ur JOIN iam.roles r ON r.id = ur.role_id WHERE ur.user_id = v.id AND ur.arena_id IS NULL ORDER BY r.name), '{}'::text[]) AS roles,
 		       v.password_hash IS NOT NULL AS has_password, v.created_at, v.updated_at, v.version, v.deleted_at,
 		       v.nickname, v.address
 		FROM iam.users v
 		WHERE v.deleted_at IS NULL
 		  AND ($1::text::bigint IS NULL OR v.id > $1::text::bigint)
-		  AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM iam.user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.user_id = v.id AND r.name = $2) OR EXISTS(SELECT 1 FROM iam.arena_user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.user_id = v.id AND r.name = $2))
+		  AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM iam.arena_user_roles a JOIN iam.roles r ON r.id = a.role_id WHERE a.user_id = v.id AND r.name = $2))
 		  AND ($3::text IS NULL OR strpos(lower(concat_ws(' ', v.name, v.phone, v.email, v.nickname)), lower($3)) > 0)
 		ORDER BY v.id
 		LIMIT $4
@@ -188,10 +169,20 @@ func (r *userRepositoryImpl) Update(ctx context.Context, id string, req *model.U
 			address = coalesce($7, address),
 			is_active = coalesce($8, is_active)
 		WHERE id = $1::text::bigint AND version = $2 AND deleted_at IS NULL
+		RETURNING id
 	`
-	err := r.store.ExecSQL(ctx, updateQuery, id, req.ExpectedVersion, req.Name, req.Phone, req.Email, req.Nickname, req.Address, req.IsActive)
+	row, err := r.store.QueryRow(ctx, updateQuery, id, req.ExpectedVersion, req.Name, req.Phone, req.Email, req.Nickname, req.Address, req.IsActive)
 	if err != nil {
 		return nil, err
+	}
+	var updatedID int64
+	if err := row.Scan(&updatedID); errors.Is(err, pgx.ErrNoRows) {
+		if _, err := r.GetByID(ctx, id); err != nil {
+			return nil, err
+		}
+		return nil, apperror.ErrConflict
+	} else if err != nil {
+		return nil, postgres.Classify(err)
 	}
 	return r.GetByID(ctx, id)
 }

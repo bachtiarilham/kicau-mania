@@ -21,19 +21,20 @@ WITH eligible AS (
       AND r.name = 'SUPERADMIN'
     FOR UPDATE OF u
 ), granted AS (
-    INSERT INTO iam.user_roles (user_id, role_id)
-    SELECT user_id, role_id FROM eligible
-    ON CONFLICT (user_id, role_id) DO NOTHING
+    INSERT INTO iam.arena_user_roles (arena_id, user_id, role_id)
+    SELECT NULL, user_id, role_id FROM eligible
+    ON CONFLICT (arena_id, user_id, role_id) DO NOTHING
     RETURNING user_id
 )
 SELECT EXISTS (SELECT FROM granted) OR EXISTS (
     SELECT FROM eligible
-    JOIN iam.user_roles AS ur USING (user_id, role_id)
+    JOIN iam.arena_user_roles AS ur USING (user_id, role_id)
+    WHERE ur.arena_id IS NULL
 );
 SQL
 )
 [[ $granted == t ]] || {
-    echo 'Akun harus aktif, terverifikasi, memiliki password, dan memakai email non-fixture. Pastikan migrasi 016 sudah diterapkan.' >&2
+    echo 'Akun harus aktif, terverifikasi, memiliki password, dan memakai email non-fixture. Pastikan migrasi 026 sudah diterapkan.' >&2
     exit 1
 }
 echo 'Role global SUPERADMIN tersedia. Masuk kembali di desktop dengan kredensial akun tersebut.'

@@ -251,9 +251,10 @@ func (u *UserUsecase) Bootstrap(ctx context.Context, name, emailAddress, phone, 
 			return err
 		}
 		req := &model.CreateUserRequest{
-			Name:  name,
-			Email: &emailAddress,
-			Phone: &phone,
+			Name:     name,
+			Email:    &emailAddress,
+			Phone:    &phone,
+			IsActive: true,
 		}
 		created, err := u.users.Create(txCtx, id, req, &hash)
 		if err != nil {

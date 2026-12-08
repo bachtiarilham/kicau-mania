@@ -65,6 +65,8 @@ GET/POST `/registrations`; GET/PUT/DELETE `/registrations/{id}`; query `arena_id
 
 Edit hanya ketika tiket PENDING_PAYMENT, belum VERIFIED, dan ronde asal/tujuan PREPARED dalam arena sama. Pembatalan memakai POST `/{id}/cancel`, bukan DELETE. Registrasi, pembayaran, dan peserta mempunyai status terpisah.
 
+Saat membuat atau mengubah pendaftaran, `bird_id` harus menunjuk burung milik peserta yang dipilih lewat `user_id`. Spesies burung harus sama dengan spesies ronde. Jika salah satu syarat ini gagal, API mengembalikan HTTP 400.
+
 POST `/{id}/verify`, `/reject`, `/cancel`, `/disqualify`, `/requalify` menerima JSON `{reason}` (wajib tidak kosong untuk diskualifikasi). Verifikasi tunai eksplisit; transfer wajib ada bukti. Pembayaran/batal tiket dilakukan sebelum ronde mulai. Diskualifikasi/pemulihan diperbolehkan sebelum CLOSED/CANCELLED dan tidak mengubah pembayaran.
 
 POST `/{id}/proof`: multipart `file`, JPEG/PNG maksimal 5 MiB; pemeriksaan signature dan decode config gambar, bukan ekstensi/MIME browser saja. GET pada path yang sama mengembalikan bytes setelah otorisasi. Bytes tidak masuk envelope daftar. Reverse proxy dan SvelteKit perlu mengizinkan body multipart 6 MiB; JSON tetap dibatasi 2 MiB di Go.

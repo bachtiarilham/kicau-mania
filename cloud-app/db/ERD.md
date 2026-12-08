@@ -1,6 +1,25 @@
 # Rancangan ERD Lengkap Kicau Mania (Multi-Arena & EO)
 
-> **Skema aktif setelah migrasi 020.** `iam.user_master_history` dan `asset.bird_master_history` telah dihapus dari rancangan aktif. `asset.gantangan` dan `asset.bird_ownership_history` tetap dipakai. Diagram di bawah adalah snapshot rancangan 011. Lihat [panduan database aktif](README.md).
+## Penugasan role pada skema 026
+
+`iam.arena_user_roles` menyimpan semua penugasan. Role global memakai `arena_id = NULL`. Role arena memakai ID yang mengacu ke `asset.arenas`. Kombinasi arena, pengguna, dan role unik, termasuk untuk lingkup global.
+
+```mermaid
+erDiagram
+    iam_arena_user_roles {
+        bigint id PK
+        bigint arena_id FK "opsional"
+        bigint user_id FK
+        bigint role_id FK
+    }
+    iam_users ||--o{ iam_arena_user_roles : user_id
+    iam_roles ||--o{ iam_arena_user_roles : role_id
+    asset_arenas |o--o{ iam_arena_user_roles : arena_id
+```
+
+Bagian berikut mencatat rancangan 011. Untuk tabel yang berlaku, lihat [panduan database aktif](README.md).
+
+---
 
 > **Status — RANCANGAN SCHEMA 011, HISTORY MASTER, SOFT DELETE DAN MEDIA DESKTOP**
 >

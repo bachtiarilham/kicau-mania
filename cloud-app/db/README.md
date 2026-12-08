@@ -1,18 +1,20 @@
 # Database dan SQL cloud-app
 
-Repo memuat migrasi sampai **025**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
+Repo memuat migrasi sampai **026**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
 
 ## Skema yang berlaku
 
 | Schema | Tabel |
 | --- | --- |
-| `iam` | `users`, `roles`, `user_roles`, `arena_user_roles`, `user_sessions`, `user_auth_providers` |
+| `iam` | `users`, `roles`, `arena_user_roles`, `user_sessions`, `user_auth_providers` |
 | `asset` | `arenas`, `gantangan`, `bird_species`, `birds`, `bird_ownership_history`, `bird_award_certificate_history` |
 | `competition` | `events`, `categories`, `rounds`, `registrations` |
 | `judging` | `score_criteria`, `round_judges`, `round_scores` |
 | `media` | Rekaman ronde, metadata aset desktop, pairing, pemetaan sesi, dan siaran publik |
 
-EO adalah akun dengan `is_eo=true`, terpisah dari role/hak akses. Pemilik burung dan pendaftar mengacu ke akun; spesies memakai master bersama. Satu tiket mewakili satu burung pada satu ronde/gantangan. Pembayaran/BYTEA bukti transfer ada pada tiket; diskualifikasi terpisah dari pembayaran. Skor 1–10 mendukung desimal dan revisi langsung UPDATE. Ronde mandiri tidak menyimpan bracket otomatis atau pengesahan pemenang resmi.
+Penugasan role disimpan di `iam.arena_user_roles`. Role global memiliki `arena_id = NULL`, termasuk `SUPERADMIN` dan `PEMILIK_EVENT_ORGANIZER`. Kombinasi arena, pengguna, dan role unik untuk setiap lingkup. API profil mengirim role global di `roles` dan penugasan per arena di `arena_roles`.
+
+Pemilik burung dan pendaftar mengacu ke akun; spesies memakai master bersama. Satu tiket mewakili satu burung pada satu ronde/gantangan. Pembayaran/BYTEA bukti transfer ada pada tiket; diskualifikasi terpisah dari pembayaran. Skor 1–10 mendukung desimal dan revisi langsung UPDATE. Ronde mandiri tidak menyimpan bracket otomatis atau pengesahan pemenang resmi.
 
 `asset.gantangan` menyediakan slot registrasi dan pemetaan rekaman. `asset.bird_ownership_history` mencatat kepemilikan dengan tanggal dan catatan transfer. Penghargaan disimpan pada tabel sertifikat burung.
 
@@ -34,12 +36,15 @@ EO adalah akun dengan `is_eo=true`, terpisah dari role/hak akses. Pemilik burung
 | 020 | Menghapus `iam.user_master_history` dan `asset.bird_master_history`. Versi, soft delete, dan pencabutan sesi akun tetap berlaku. |
 | 024 | Menyimpan kategori dan jam event di kolom terstruktur serta menormalkan kontak registrasi. |
 | 025 | Menyimpan letak petak gantangan dari Edge untuk fokus layar penuh di web. |
+| 026 | Memindahkan role global ke `iam.arena_user_roles` dengan `arena_id = NULL` dan menghapus `iam.user_roles`. |
 
 Periksa versi database tujuan sebelum menerapkan migrasi. Jalankan hanya file yang belum diterapkan, berurutan, sesuai [runbook](../deployment/devops_runbook.md). Migrasi 008 adalah reset destruktif untuk skema lama. Untuk tes CRUD, gunakan database terpisah dan ikuti [panduan seed](seeds/README.md).
 
 Migrasi 020 menghapus isi dua tabel histori secara permanen. Ambil backup sebelum menerapkannya jika histori tersebut perlu disimpan. Deploy versi aplikasi yang sudah tidak memeriksa tabel histori pada readiness sebelum menerapkan 020.
 
 Ambil backup database sebelum rilis 024. Jalankan migrasi bersama pembaruan Cloud, web, dan desktop. Gunakan backup untuk memulihkan data kolom yang dihapus jika rilis perlu dibatalkan.
+
+Rilis 026 membutuhkan satu jendela pemeliharaan untuk migrasi dan pembaruan Cloud app. Migrasi turun memulihkan penugasan global dengan ID baris baru. Ikuti prosedur rilis dan rollback 026 di [runbook deployment](../deployment/devops_runbook.md).
 
 ## Context mutasi dan optimistic concurrency
 

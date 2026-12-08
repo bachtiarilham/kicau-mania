@@ -1,6 +1,6 @@
 # Seed mock Cloud
 
-Gunakan `mock_data.sql` untuk database pengembangan yang sudah menjalankan migrasi sampai `024`. Seed menyiapkan dua arena, data lomba, dan 19 akun aktif dengan akses yang mencakup seluruh 10 role. Akun fixture menggunakan password uji yang sama, `KicauMock2026!`.
+Gunakan `mock_data.sql` untuk database pengembangan yang sudah menjalankan migrasi sampai `026`. Seed menyiapkan dua arena, data lomba, dan 19 akun aktif dengan akses yang mencakup seluruh 10 role. Akun fixture menggunakan password uji yang sama, `KicauMock2026!`.
 
 | Role | Contoh akun | Penugasan |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Gunakan `mock_data.sql` untuk database pengembangan yang sudah menjalankan migra
 | `PEMILIK_EVENT_ORGANIZER` | `admin`, `admin.a` | Global. |
 | `SUPERADMIN` | `superadmin` | Global. |
 
-Tambahkan `@mock.kicau.test` ke nama akun pada tabel untuk mendapatkan alamat email. `iam.user_roles` menyimpan role global. `iam.arena_user_roles` menyimpan penugasan dengan `arena_id`, sehingga satu akun dapat memegang role berbeda di setiap arena. Keduanya memakai katalog `iam.roles` yang sama.
+Tambahkan `@mock.kicau.test` ke nama akun pada tabel untuk mendapatkan alamat email. Penugasan ada di `iam.arena_user_roles`. Untuk role global, seed memakai `arena_id = NULL`. Penugasan arena memakai ID arena terkait.
 
 ## Menjalankan
 

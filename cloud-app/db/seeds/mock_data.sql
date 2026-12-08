@@ -1,4 +1,4 @@
--- Development fixture for schema 024; never startup/deploy automatically.
+-- Development fixture for schema 026; never startup/deploy automatically.
 -- Invoke psql -X -1 -v ON_ERROR_STOP=1 -f db/seeds/mock_data.sql.
 -- Fictional accounts share KicauMock2026!; Argon2id hashes match the application.
 DO $schema$
@@ -7,13 +7,17 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iam' AND table_name='users' AND column_name='nickname')
  OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='competition' AND table_name='registrations' AND column_name='registration_number')
  OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='competition' AND table_name='events' AND column_name='event_time_start')
+ OR NOT EXISTS (
+  SELECT FROM pg_index
+  WHERE indexrelid=to_regclass('iam.arena_user_roles_arena_id_user_id_role_id_key') AND indnullsnotdistinct AND indisvalid
+ )
  OR EXISTS (
   SELECT FROM unnest(ARRAY[
    'PEMILIK_BURUNG', 'PESERTA_LOMBA', 'JURI_KEPALA', 'JURI_LAPANGAN', 'JURI_MONITOR',
    'KOORDINATOR', 'OPERATOR_MEGA_APPS', 'ADMINISTRATOR_MEGA_APPS', 'PEMILIK_EVENT_ORGANIZER', 'SUPERADMIN'
   ]) role(name) WHERE NOT EXISTS (SELECT FROM iam.roles r WHERE r.name=role.name)
  ) THEN
-  RAISE EXCEPTION 'Mock seed requires migrations through 024';
+  RAISE EXCEPTION 'Mock seed requires migrations through 026';
  END IF;
 END $schema$;
 
@@ -169,14 +173,7 @@ INSERT INTO _kicau_mock_expected(entity,id,identity,payload) VALUES
  ('asset.bird_award_certificate_history','6d6f636b-0010-4000-8000-000000000005','{"id":"6d6f636b-0010-4000-8000-000000000005"}'::jsonb,'{"id":"6d6f636b-0010-4000-8000-000000000005","bird_id":"6d6f636b-0009-4000-8000-000000000005","registration_id":null,"award_name":"Juara 1 Cucak Ijo Bintang","event_name":"BnR Award Jabodetabek 2026","organizer_name":"Yayasan BnR Indonesia","rank":1,"awarded_at":"2026-07-19","certificate_url":"https://cdn.megaallstararena.com/certificates/2026/bnr-bintang-timur.pdf"}'::jsonb),
  ('asset.bird_award_certificate_history','6d6f636b-0010-4000-8000-000000000006','{"id":"6d6f636b-0010-4000-8000-000000000006"}'::jsonb,'{"id":"6d6f636b-0010-4000-8000-000000000006","bird_id":"6d6f636b-0009-4000-8000-000000000007","registration_id":null,"award_name":"Juara 2 Kacer Umum","event_name":"Bandung Lautan Api Cup 2026","organizer_name":"Ronggolawe Nusantara","rank":2,"awarded_at":"2026-08-24","certificate_url":"https://cdn.megaallstararena.com/certificates/2026/bla-krakatau.pdf"}'::jsonb),
 
- -- 13. iam.user_roles (global roles)
- ('iam.user_roles','6d6f636b-000a-4000-8000-000000000001','{"id":"6d6f636b-000a-4000-8000-000000000001"}'::jsonb,'{"id":"6d6f636b-000a-4000-8000-000000000001","user_id":"6d6f636b-0001-4000-8000-000000000001","_role":"ADMINISTRATOR_MEGA_APPS"}'::jsonb),
- ('iam.user_roles','6d6f636b-000a-4000-8000-000000000002','{"id":"6d6f636b-000a-4000-8000-000000000002"}'::jsonb,'{"id":"6d6f636b-000a-4000-8000-000000000002","user_id":"6d6f636b-0001-4000-8000-000000000007","_role":"PESERTA_LOMBA"}'::jsonb),
- ('iam.user_roles','6d6f636b-000a-4000-8000-000000000003','{"id":"6d6f636b-000a-4000-8000-000000000003"}'::jsonb,'{"id":"6d6f636b-000a-4000-8000-000000000003","user_id":"6d6f636b-0001-4000-8000-000000000008","_role":"PESERTA_LOMBA"}'::jsonb),
- ('iam.user_roles','6d6f636b-000a-4000-8000-000000000004','{"id":"6d6f636b-000a-4000-8000-000000000004"}'::jsonb,'{"id":"6d6f636b-000a-4000-8000-000000000004","user_id":"6d6f636b-0001-4000-8000-000000000011","_role":"PESERTA_LOMBA"}'::jsonb),
- ('iam.user_roles','6d6f636b-000a-4000-8000-000000000005','{"id":"6d6f636b-000a-4000-8000-000000000005"}'::jsonb,'{"id":"6d6f636b-000a-4000-8000-000000000005","user_id":"6d6f636b-0001-4000-8000-000000000012","_role":"PESERTA_LOMBA"}'::jsonb),
-
- -- 14. iam.arena_user_roles (arena assignments)
+ -- 13. iam.arena_user_roles (arena assignments)
  ('iam.arena_user_roles','6d6f636b-000b-4000-8000-000000000001','{"id":"6d6f636b-000b-4000-8000-000000000001"}'::jsonb,'{"id":"6d6f636b-000b-4000-8000-000000000001","user_id":"6d6f636b-0001-4000-8000-000000000002","arena_id":"6d6f636b-0002-4000-8000-000000000001","_role":"ADMINISTRATOR_MEGA_APPS"}'::jsonb),
  ('iam.arena_user_roles','6d6f636b-000b-4000-8000-000000000002','{"id":"6d6f636b-000b-4000-8000-000000000002"}'::jsonb,'{"id":"6d6f636b-000b-4000-8000-000000000002","user_id":"6d6f636b-0001-4000-8000-000000000003","arena_id":"6d6f636b-0002-4000-8000-000000000001","_role":"OPERATOR_MEGA_APPS"}'::jsonb),
  ('iam.arena_user_roles','6d6f636b-000b-4000-8000-000000000003','{"id":"6d6f636b-000b-4000-8000-000000000003"}'::jsonb,'{"id":"6d6f636b-000b-4000-8000-000000000003","user_id":"6d6f636b-0001-4000-8000-000000000004","arena_id":"6d6f636b-0002-4000-8000-000000000002","_role":"OPERATOR_MEGA_APPS"}'::jsonb),
@@ -271,9 +268,14 @@ BEGIN
  END LOOP;
 END $insert$;
 
-INSERT INTO iam.user_roles (user_id, role_id)
-SELECT u.numeric_id, r.id
+INSERT INTO iam.arena_user_roles (arena_id, user_id, role_id)
+SELECT NULL, u.numeric_id, r.id
 FROM (VALUES
+        ('6d6f636b-0001-4000-8000-000000000001'::uuid, 'ADMINISTRATOR_MEGA_APPS'),
+        ('6d6f636b-0001-4000-8000-000000000007'::uuid, 'PESERTA_LOMBA'),
+        ('6d6f636b-0001-4000-8000-000000000008'::uuid, 'PESERTA_LOMBA'),
+        ('6d6f636b-0001-4000-8000-000000000011'::uuid, 'PESERTA_LOMBA'),
+        ('6d6f636b-0001-4000-8000-000000000012'::uuid, 'PESERTA_LOMBA'),
         ('6d6f636b-0001-4000-8000-000000000001'::uuid, 'PEMILIK_EVENT_ORGANIZER'),
         ('6d6f636b-0001-4000-8000-000000000002'::uuid, 'PEMILIK_EVENT_ORGANIZER'),
         ('6d6f636b-0001-4000-8000-000000000007'::uuid, 'PEMILIK_BURUNG'),
@@ -284,7 +286,7 @@ FROM (VALUES
 ) AS assignment(user_uuid, role_name)
 JOIN _kicau_mock_expected u ON u.id=assignment.user_uuid
 JOIN iam.roles r ON r.name=assignment.role_name
-ON CONFLICT (user_id, role_id) DO NOTHING;
+ON CONFLICT (arena_id, user_id, role_id) DO NOTHING;
 
 INSERT INTO iam.arena_user_roles (user_id, arena_id, role_id)
 SELECT u.numeric_id, a.numeric_id, r.id

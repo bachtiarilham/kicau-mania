@@ -31,6 +31,7 @@ type RoundRepository interface {
 }
 
 type RegistrationRepository interface {
+	LockRegistrationBird(ctx context.Context, arenaID, roundID, birdID string) (*model.RegistrationBird, error)
 	Delete(ctx context.Context, arenaID, id string) error
 	GetByID(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
 	List(ctx context.Context, arenaID string, eventID, roundID, cursor *string, limit int) ([]model.RegistrationView, error)

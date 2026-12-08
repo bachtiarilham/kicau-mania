@@ -227,7 +227,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	refresh = rotated
 	arena := call("POST", "/arenas", map[string]any{"name": "Arena test"}, 200)
 	a := arena["id"].(string)
-	user := call("POST", "/users", map[string]any{"name": "Peserta", "phone": "081200000002", "email": "owner@example.test", "roles": []string{"PEMILIK_EVENT_ORGANIZER"}}, 200)
+	user := call("POST", "/users", map[string]any{"name": "Peserta", "phone": "081200000002", "email": "owner@example.test", "is_active": true, "roles": []string{"PEMILIK_EVENT_ORGANIZER"}}, 200)
 	uid := user["id"].(string)
 	noOp := call("PATCH", "/users/"+uid, map[string]any{"name": "Peserta", "expected_version": 1}, 200)
 	if noOp["version"] != float64(1) {
@@ -240,8 +240,9 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	event := call("POST", "/arenas/"+a+"/events", map[string]any{"owner_id": uid, "title": "Event", "event_date": "2026-11-15", "status": "SCHEDULED"}, 200)
 	round := call("POST", "/arenas/"+a+"/rounds", map[string]any{"event_id": event["id"], "bird_species_id": species["id"], "title": "Ronde", "round_number": 1}, 200)
 	gantangan := call("POST", "/arenas/"+a+"/gantangan", map[string]any{"number": 1, "baris": 1, "kolom": 1}, 200)
-	ticketInput := map[string]any{"user_id": uid, "arena_id": a, "round_id": round["id"], "bird_id": bird["id"], "gantangan_id": gantangan["id"], "entry_fee": "150000.50", "payment_method": "CASH"}
-	ticket := call("POST", "/registrations", ticketInput, 200)
+	arenaQuery := "?arena_id=" + a
+	ticketInput := map[string]any{"user_id": uid, "round_id": round["id"], "bird_id": bird["id"], "gantangan_id": gantangan["id"], "entry_fee": "150000.50", "payment_method": "CASH"}
+	ticket := call("POST", "/registrations"+arenaQuery, ticketInput, 200)
 	if frontend := os.Getenv("KICAU_TEST_FRONTEND_DIR"); frontend != "" {
 		cmd := exec.CommandContext(ctx, "node", "tests/live-contract.mjs")
 		cmd.Dir = frontend
@@ -253,9 +254,9 @@ func TestSchema010BusinessFlows(t *testing.T) {
 		t.Log(strings.TrimSpace(string(output)))
 	}
 	tid := ticket["id"].(string)
-	call("POST", "/registrations", ticketInput, 409)
+	call("POST", "/registrations"+arenaQuery, ticketInput, 409)
 	call("POST", "/registrations/"+tid+"/verify?arena_id="+a, map[string]any{}, 200)
-	call("PUT", "/registrations/"+tid, ticketInput, 409)
+	call("PUT", "/registrations/"+tid+arenaQuery, ticketInput, 409)
 	call("POST", "/registrations/"+tid+"/disqualify?arena_id="+a, map[string]any{"reason": ""}, 400)
 	dq := call("POST", "/registrations/"+tid+"/disqualify?arena_id="+a, map[string]any{"reason": "Melanggar aturan"}, 200)
 	if dq["payment_status"] != "VERIFIED" {
@@ -273,9 +274,9 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	}
 	transferInput["round_id"] = round2["id"]
 	transferInput["payment_method"] = "TRANSFER"
-	transferTicket := call("POST", "/registrations", transferInput, 200)["id"].(string)
+	transferTicket := call("POST", "/registrations"+arenaQuery, transferInput, 200)["id"].(string)
 	transferInput["entry_fee"] = "175000.25"
-	call("PUT", "/registrations/"+transferTicket, transferInput, 200)
+	call("PUT", "/registrations/"+transferTicket+arenaQuery, transferInput, 200)
 	wrongSpecies := call("POST", "/bird-species", map[string]any{"name": "Kenari"}, 200)
 	wrongBird := call("POST", "/birds", map[string]any{"name": "Kenari", "owner_id": uid, "bird_species_id": wrongSpecies["id"]}, 200)
 	badInput := map[string]any{}
@@ -283,7 +284,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 		badInput[k] = v
 	}
 	badInput["bird_id"] = wrongBird["id"]
-	call("POST", "/registrations", badInput, 400)
+	call("POST", "/registrations"+arenaQuery, badInput, 400)
 	call("POST", "/registrations/"+transferTicket+"/verify?arena_id="+a, map[string]any{}, 409)
 	upload := func(b []byte, want int) {
 		t.Helper()

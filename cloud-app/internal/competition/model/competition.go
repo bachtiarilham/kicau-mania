@@ -202,6 +202,12 @@ type RoundBatchItem struct {
 	BirdSpeciesID string `json:"bird_species_id"`
 }
 
+type RegistrationBird struct {
+	OwnerID        string `db:"owner_id"`
+	BirdSpeciesID  string `db:"bird_species_id"`
+	RoundSpeciesID string `db:"round_species_id"`
+}
+
 type CreateRegistrationRequest struct {
 	UserID             string  `json:"user_id"`
 	RoundID            string  `json:"round_id"`

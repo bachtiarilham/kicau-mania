@@ -90,7 +90,7 @@ func TestJuriMonitorRoundStaff(t *testing.T) {
 		t.Fatal(err)
 	}
 	monitorRoleQuery := `SELECT r.id::text FROM iam.roles r
-		JOIN iam.user_roles g ON g.role_id=r.id AND g.user_id=$1::bigint
+		JOIN iam.arena_user_roles g ON g.role_id=r.id AND g.user_id=$1::bigint AND g.arena_id IS NULL
 		JOIN iam.arena_user_roles a ON a.role_id=r.id AND a.user_id=$2::bigint AND a.arena_id=$3::bigint`
 	var monitorRoleID string
 	if err := db.QueryRow(ctx, monitorRoleQuery+" WHERE r.name=$4", globalMonitor.ID, arenaMonitor.ID, arena.ID, model.RoleJuriMonitor).Scan(&monitorRoleID); err != nil {

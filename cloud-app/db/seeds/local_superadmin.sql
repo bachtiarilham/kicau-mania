@@ -35,7 +35,7 @@ BEGIN
         RAISE EXCEPTION 'Local Superadmin fixture ID is already in use';
     END IF;
 
-    INSERT INTO iam.user_roles (user_id, role_id)
-    VALUES (fixture_id, superadmin_role)
-    ON CONFLICT (user_id, role_id) DO NOTHING;
+    INSERT INTO iam.arena_user_roles (arena_id, user_id, role_id)
+    VALUES (NULL, fixture_id, superadmin_role)
+    ON CONFLICT (arena_id, user_id, role_id) DO NOTHING;
 END $fixture$;

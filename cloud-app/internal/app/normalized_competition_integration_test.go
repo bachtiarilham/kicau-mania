@@ -166,12 +166,29 @@ func TestNormalizedCompetition(t *testing.T) {
 	newRound := call("POST", "/arenas/"+arena+"/rounds", map[string]any{
 		"event_id": created["id"], "title": "Ronde Baru", "bird_species_id": speciesID, "round_number": 1,
 	}, 200)
+	eligibleBird := call("POST", "/birds", map[string]any{
+		"name": "Burung peserta", "owner_id": participant, "bird_species_id": speciesID,
+	}, 200)["id"]
+	otherSpecies := call("POST", "/bird-species", map[string]any{"name": "Spesies uji registrasi"}, 200)["id"]
+	wrongSpeciesBird := call("POST", "/birds", map[string]any{
+		"name": "Burung beda spesies", "owner_id": participant, "bird_species_id": otherSpecies,
+	}, 200)["id"]
 	registration := map[string]any{
-		"user_id": participant, "bird_id": bird, "round_id": newRound["id"], "entry_fee": "50000", "payment_method": "CASH",
+		"user_id": participant, "bird_id": eligibleBird, "round_id": newRound["id"], "entry_fee": "50000", "payment_method": "CASH",
 	}
 	newTicket := call("POST", "/registrations?arena_id="+arena, registration, 200)
+	registrationPath := "/registrations/" + newTicket["id"].(string) + "?arena_id=" + arena
+	for _, invalidBirdID := range []any{bird, wrongSpeciesBird} {
+		registration["bird_id"] = invalidBirdID
+		call("POST", "/registrations?arena_id="+arena, registration, 400)
+		call("PATCH", registrationPath, registration, 400)
+	}
+	if saved := call("GET", registrationPath, nil, 200); saved["bird_id"] != eligibleBird {
+		t.Fatalf("invalid edit changed the saved bird: %#v", saved)
+	}
+	registration["bird_id"] = eligibleBird
 	registration["entry_fee"] = "60000"
-	editedTicket := call("PATCH", "/registrations/"+newTicket["id"].(string)+"?arena_id="+arena, registration, 200)
+	editedTicket := call("PATCH", registrationPath, registration, 200)
 	if newTicket["user_id"] != participant || editedTicket["entry_fee"] != "60000.00" {
 		t.Fatalf("unexpected normalized registration: %#v", editedTicket)
 	}

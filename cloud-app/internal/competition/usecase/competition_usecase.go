@@ -226,10 +226,33 @@ func (u *CompetitionUsecase) ListRegistrations(ctx context.Context, arenaID stri
 }
 
 func (u *CompetitionUsecase) CreateRegistration(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {
+	var created *model.RegistrationView
+	err := u.tx.Do(ctx, func(txCtx context.Context) error {
+		if err := u.validateRegistrationBird(txCtx, arenaID, req); err != nil {
+			return err
+		}
+		var err error
+		created, err = u.regs.Create(txCtx, arenaID, req)
+		return err
+	})
+	return created, err
+}
+
+func (u *CompetitionUsecase) validateRegistrationBird(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) error {
 	if req.UserID == "" || req.RoundID == "" || req.BirdID == "" {
-		return nil, apperror.Invalid("Data pendaftaran tidak lengkap")
+		return apperror.Invalid("Data pendaftaran tidak lengkap")
 	}
-	return u.regs.Create(ctx, arenaID, req)
+	bird, err := u.regs.LockRegistrationBird(ctx, arenaID, req.RoundID, req.BirdID)
+	if err != nil {
+		return err
+	}
+	if bird.OwnerID != req.UserID {
+		return apperror.Invalid("Burung bukan milik peserta yang dipilih")
+	}
+	if bird.BirdSpeciesID != bird.RoundSpeciesID {
+		return apperror.Invalid("Spesies burung harus sesuai dengan ronde")
+	}
+	return nil
 }
 
 func (u *CompetitionUsecase) UpdateRegistration(ctx context.Context, arenaID, id string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {
@@ -240,6 +263,9 @@ func (u *CompetitionUsecase) UpdateRegistration(ctx context.Context, arenaID, id
 			return err
 		}
 		if reg.Status == "PENDING_PAYMENT" && reg.PaymentStatus != "VERIFIED" {
+			if err := u.validateRegistrationBird(txCtx, arenaID, req); err != nil {
+				return err
+			}
 			updated, err = u.regs.Update(txCtx, arenaID, id, req)
 			return err
 		}
@@ -247,8 +273,7 @@ func (u *CompetitionUsecase) UpdateRegistration(ctx context.Context, arenaID, id
 			updated, err = u.regs.AssignGantangan(txCtx, arenaID, id, strings.TrimSpace(*req.GantanganID))
 			return err
 		}
-		updated, err = u.regs.GetByID(txCtx, arenaID, id)
-		return err
+		return apperror.ErrConflict
 	})
 	return updated, err
 }

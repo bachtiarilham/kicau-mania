@@ -110,7 +110,7 @@ Perubahan sumber CI/deploy di workspace harus di-commit dan di-push agar workflo
 
 PR menjalankan build/vet, validasi workflow/shell/Compose/Nginx, acceptance container, serta build image kedua arsitektur. Main memublikasikan image AMD64/ARM64 dan melakukan deploy melalui SSH. Tidak ada suite tes Go otomatis. Perubahan local-app saja tidak memicu deploy cloud.
 
-Deployment tidak menjalankan git pull/build di VPS, migrasi, reset, restart PostgreSQL, atau perubahan gateway. File Compose dan app.env disnapshot dalam rilis; hanya service app diganti. Lock host mencegah deployment bersamaan operasi database. Readiness internal dan https://dev.megaallstararena.com/readyz diperiksa hingga 120 detik. Gagal berarti rollback image/config sebelumnya; job tetap gagal. current hanya berubah sesudah siap. Tidak ada pruning image otomatis.
+Deployment menerapkan migrasi dalam bundle yang checksum-nya belum tercatat sebelum mengganti Cloud app. File Compose dan app.env disnapshot dalam rilis. Lock host mencegah deployment bersamaan operasi database. Readiness internal dan https://dev.megaallstararena.com/readyz diperiksa hingga 120 detik. Deployment yang gagal mencoba memulihkan image dan konfigurasi sebelumnya. Skema database yang sudah ter-migrasi memerlukan rollback tersendiri.
 
 Validasi operasional:
 
@@ -127,7 +127,13 @@ API mengembalikan envelope JSON; tanpa token, resource terlindungi menghasilkan 
 
 PostgreSQL 18 memakai data/postgres18 yang dimount ke /var/lib/postgresql; port host hanya 127.0.0.1:5432. Akun aplikasi cloud_service bukan superuser. Semua password hanya berada di database.env/app.env mode 600. DATABASE_URL menggunakan host postgres:5432 dari jaringan aplikasi.
 
-Migrasi tetap manual. Hentikan app saat perubahan skema yang membutuhkannya, lalu jalankan `bash /opt/scripts/db/migrate.sh /path/008_description.up.sql`. Script menjalankan psql -1 -f - dan ON_ERROR_STOP, serta mencatat checksum sesudah commit. Operator memastikan versi belum diterapkan. Restore/backward migration tidak dijalankan otomatis ketika rollback image.
+Untuk migrasi manual, hentikan app lalu jalankan `bash /opt/scripts/db/migrate.sh /path/NNN_description.up.sql`. Skrip memakai `ON_ERROR_STOP` dan mencatat checksum setelah migrasi berhasil. Periksa bahwa versi tujuan belum diterapkan.
+
+### Rilis migrasi 026
+
+1. Jadwalkan pemeliharaan sebelum merge yang memicu deploy Cloud. Hentikan Cloud app dan ambil backup database.
+2. Deploy rilis 026 melalui pipeline. Pipeline menerapkan migrasi sebelum menyalakan image baru. Periksa `/readyz` dan login dengan akun admin global atau Superadmin serta akun yang punya penugasan arena.
+3. Jika perlu kembali ke image 025 setelah migrasi berhasil, hentikan Cloud app. Dengan lock deployment yang sama, jalankan `026_consolidate_user_roles.down.sql` melalui `psql -X -v ON_ERROR_STOP=1` sebagai administrator database. Setelah commit, hapus hanya entri checksum `026_consolidate_user_roles.up.sql` dari `state/migrations.log`. Nyalakan kembali image lama lalu periksa readiness dan login.
 
 Backup: `bash /opt/scripts/db/backup-db.sh`; snapshot .partial di-rename sesudah sukses dan retensi >7 hari berjalan setelah keberhasilan. Restore: `bash /opt/scripts/db/restore-db.sh /host/path/snapshot.dump --replace`; memakai staging dan membiarkan app berhenti untuk pemeriksaan kompatibilitas. Profil akses: reader, admin-reader, maintainer, app; grant menolak role group yang belum dibuat migrasi sebelum membuat login.
 

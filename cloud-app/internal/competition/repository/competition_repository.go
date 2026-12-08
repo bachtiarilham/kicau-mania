@@ -332,6 +332,18 @@ func (r *registrationRepoImpl) List(ctx context.Context, arenaID string, eventID
 	return postgres.QueryMany[model.RegistrationView](ctx, r.store, query, arenaID, roundID, cursor, eventID, limit)
 }
 
+func (r *registrationRepoImpl) LockRegistrationBird(ctx context.Context, arenaID, roundID, birdID string) (*model.RegistrationBird, error) {
+	query := `
+		SELECT b.owner_id, b.bird_species_id, r.bird_species_id AS round_species_id
+		FROM competition.rounds r
+		JOIN competition.events e ON e.id = r.event_id AND NOT e.is_deleted
+		JOIN asset.birds b ON b.id = $3::text::bigint AND b.deleted_at IS NULL
+		WHERE r.arena_id = $1::text::bigint AND r.id = $2::text::bigint AND NOT r.is_deleted
+		FOR SHARE OF b, r, e
+	`
+	return postgres.QueryOne[model.RegistrationBird](ctx, r.store, query, arenaID, roundID, birdID)
+}
+
 func (r *registrationRepoImpl) Create(ctx context.Context, arenaID string, req *model.CreateRegistrationRequest) (*model.RegistrationView, error) {
 	query := `
 		INSERT INTO competition.registrations(user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee, payment_method,
