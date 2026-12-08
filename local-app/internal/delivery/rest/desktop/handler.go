@@ -6,6 +6,7 @@ import (
 	"kicau.local/edge/internal/apperror"
 	bridge "kicau.local/edge/internal/cloud/model"
 	"kicau.local/edge/internal/delivery/rest/response"
+	"kicau.local/edge/internal/recording/model"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 type Cloud interface {
 	Configure(bridge.Pairing) error
+	Unpair(context.Context, string, []model.Recording) error
 	Status() map[string]any
 	Bind(bridge.Ingestion) error
 	Progress(string) bridge.Progress
@@ -23,8 +25,9 @@ type Saving interface {
 	RetryRecording(context.Context, string) error
 }
 type Handler struct {
-	Cloud  Cloud
-	Saving Saving
+	Cloud       Cloud
+	Saving      Saving
+	UnpairReady func(context.Context) ([]model.Recording, error)
 }
 
 func result(c *gin.Context, e error) {
@@ -37,6 +40,7 @@ func result(c *gin.Context, e error) {
 func (h *Handler) Routes(g *gin.RouterGroup) {
 	g.GET("/desktop/cloud", h.cloudStatus)
 	g.POST("/desktop/cloud", h.configureCloud)
+	g.DELETE("/desktop/cloud", h.unpairCloud)
 	g.POST("/desktop/mappings", h.bindMapping)
 	g.GET("/recordings/:id/upload", h.uploadStatus)
 	g.POST("/recordings/:id/retry", h.retryUpload)
@@ -70,6 +74,23 @@ func (h *Handler) configureCloud(c *gin.Context) {
 		return
 	}
 	result(c, h.Cloud.Configure(p))
+}
+
+func (h *Handler) unpairCloud(c *gin.Context) {
+	if h.UnpairReady == nil {
+		result(c, apperror.ErrUnavailable)
+		return
+	}
+	engineID := c.Query("engine_id")
+	if engineID == "" {
+		result(c, apperror.ErrInvalid)
+		return
+	}
+	pending, err := h.UnpairReady(c.Request.Context())
+	if err == nil {
+		err = h.Cloud.Unpair(c.Request.Context(), engineID, pending)
+	}
+	result(c, err)
 }
 
 // bindMapping godoc

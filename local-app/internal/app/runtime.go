@@ -66,7 +66,7 @@ func NewCoordinator(ctx context.Context, c config.Config) (*Coordinator, error) 
 		return nil, e
 	}
 	m.bridge = bridge
-	m.shell = delivery.Router(c, delivery.Handlers{Setup: m.setup, Desktop: &desktopDelivery.Handler{Cloud: bridge}, Rounds: m.rounds, Program: &streamingDelivery.ProgramHandler{Ads: bridge}})
+	m.shell = delivery.Router(c, delivery.Handlers{Setup: m.setup, Desktop: &desktopDelivery.Handler{Cloud: bridge, UnpairReady: m.cloudUnpairReady}, Rounds: m.rounds, Program: &streamingDelivery.ProgramHandler{Ads: bridge}})
 	return m, nil
 }
 
@@ -112,6 +112,7 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 	}
 	r.container.Handlers.Setup = m.setup
 	r.container.Handlers.Rounds = m.rounds
+	r.container.Handlers.Desktop.UnpairReady = m.cloudUnpairReady
 	var sources []string
 	var cameras []streamingModel.ProgramAudioCamera
 	var audioSource string

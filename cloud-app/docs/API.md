@@ -79,6 +79,8 @@ GET `/judge/rounds` hanya tugas akun sendiri. GET/PUT `/arenas/{arena}/rounds/{i
 
 Pairing dan pemetaan sesi memakai autentikasi pengguna arena. `/engine/media/uploads` memakai credential engine khusus. Aset disimpan pada bucket privat. Superadmin global dapat melihat daftar, membuka detail, dan mengunduh arsip. Admin dan Operator tetap mengikuti kewenangan API. Peserta hanya mengakses rekaman miliknya. Lihat [kontrak media desktop](desktop-media-contract.md).
 
+`DELETE /api/v1/media/engine-pairing` menerima token engine dan mencabut akses token tersebut. Local App memakai endpoint ini saat superadmin melepas hubungan arena.
+
 Migrasi 011 bersifat additif dan wajib diterapkan secara eksplisit sebelum menjalankan release baru; `/readyz` memeriksa tabel ingestion. Konfigurasi `MEDIA_S3_ENDPOINT`, `MEDIA_S3_REGION`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY` hanya di server cloud. Tanpa konfigurasi storage, CRUD lama tetap berjalan tetapi operasi upload/download media menghasilkan 503. Mode desktop tidak memerlukan endpoint command/heartbeat/WHEP cloud lama.
 
 ## Siaran publik

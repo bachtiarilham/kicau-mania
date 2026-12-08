@@ -19,6 +19,7 @@ import (
 type Business interface {
 	Pair(context.Context, string, string, string) (core.Record, error)
 	Revoke(context.Context, string, string) error
+	RevokeToken(context.Context, string) error
 	Authenticate(context.Context, string) (core.Record, error)
 	Ingest(context.Context, string, model.Ingestion) (core.Record, error)
 	Create(context.Context, core.Record, model.Upload) (core.Record, error)
@@ -102,6 +103,14 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 		baseURL := getBaseURL(c)
 		r, e := h.UC.BroadcastRoundWhatsApp(c.Request.Context(), request.Actor(c), c.Param("arena"), c.Param("id"), baseURL)
 		send(c, r, e)
+	})
+	engine.DELETE("/engine-pairing", func(c *gin.Context) {
+		token, ok := middleware.Bearer(c)
+		if !ok {
+			response.WriteError(c, apperror.ErrUnauthorized)
+			return
+		}
+		send(c, nil, h.UC.RevokeToken(c.Request.Context(), token))
 	})
 	engine.Use(func(c *gin.Context) {
 		token, ok := middleware.Bearer(c)

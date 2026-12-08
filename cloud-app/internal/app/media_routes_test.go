@@ -29,6 +29,13 @@ func (routeMedia) Authenticate(_ context.Context, token string) (core.Record, er
 	return nil, apperror.ErrUnauthorized
 }
 
+func (routeMedia) RevokeToken(_ context.Context, token string) error {
+	if token == "paired-engine" {
+		return nil
+	}
+	return apperror.ErrUnauthorized
+}
+
 func (routeMedia) PublicWatch(context.Context, string) (*media.PublicVideoWatch, error) {
 	return &media.PublicVideoWatch{RecordingID: "1"}, nil
 }
@@ -84,6 +91,8 @@ func TestMediaResourceRoutes(t *testing.T) {
 		{"POST", "/api/v1/media/livestream-sessions", "user-token", http.StatusUnauthorized},
 		{"PUT", "/api/v1/media/recording-uploads/1/completion", "user-token", http.StatusUnauthorized},
 		{"POST", "/api/v1/media/engine-pairings/1", "paired-engine", http.StatusUnauthorized},
+		{"DELETE", "/api/v1/media/engine-pairing", "paired-engine", http.StatusOK},
+		{"DELETE", "/api/v1/media/engine-pairing", "", http.StatusUnauthorized},
 		{"POST", "/api/v1/media/recording-ingestions", "paired-engine", http.StatusUnauthorized},
 		{"POST", "/api/v1/engine/media/uploads", "", http.StatusNotFound},
 		{"POST", "/api/v1/engine/media/uploads/named", "", http.StatusNotFound},

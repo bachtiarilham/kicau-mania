@@ -24,6 +24,9 @@ SELECT to_jsonb(e)-'token_hash' FROM media.ingest_engines e WHERE token_hash=$1 
 -- params: id bigint
 UPDATE media.ingest_engines SET revoked_at=COALESCE(revoked_at,now()) WHERE id=$1::text::bigint;
 
+-- name: DesktopEngineRevokeToken
+UPDATE media.ingest_engines SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL;
+
 -- name: DesktopSessionGet
 -- params: engine bigint, session text
 SELECT to_jsonb(s) FROM media.ingest_sessions s WHERE engine_id=$1::text::bigint AND local_session_id=$2;

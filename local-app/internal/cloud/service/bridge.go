@@ -306,7 +306,7 @@ func (b *Bridge) PutRecording(c context.Context, r model.Recording) (err error) 
 			b.progress(r.ID, progress)
 		}
 	}()
-	if pe != nil || me != nil {
+	if pe != nil || me != nil || mapping.EngineID != p.EngineID {
 		return model.ErrNotMapped
 	}
 	found := false

@@ -124,6 +124,9 @@ func testDesktopMedia(t *testing.T, c *Container, call func(string, string, any,
 	rotated := call("POST", "/media/engine-pairings/"+engineID, map[string]any{"arena_id": arena}, 200)
 	*token = rotated["token"].(string)
 	call("GET", "/media/recording-uploads/"+id, nil, 200)
+	call("DELETE", "/media/engine-pairing", nil, 200)
+	call("DELETE", "/media/engine-pairing", nil, 200)
+	call("GET", "/media/recording-uploads/"+id, nil, 401)
 	*token = engineToken
 	call("GET", "/media/recording-uploads/"+id, nil, 401)
 	*token = actorToken

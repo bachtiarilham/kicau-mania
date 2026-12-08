@@ -95,6 +95,13 @@ func (u *UseCase) Revoke(c context.Context, actor, id string) error {
 	}
 	return u.DB.Exec(c, "DesktopEngineRevoke", id)
 }
+func (u *UseCase) RevokeToken(c context.Context, token string) error {
+	if len(token) != 64 {
+		return apperror.ErrUnauthorized
+	}
+	return u.DB.Exec(c, "DesktopEngineRevokeToken", hash(token))
+}
+
 func (u *UseCase) Authenticate(c context.Context, token string) (core.Record, error) {
 	if len(token) != 64 {
 		return nil, apperror.ErrUnauthorized
