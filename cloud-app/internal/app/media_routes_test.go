@@ -36,10 +36,6 @@ func (routeMedia) RevokeToken(_ context.Context, token string) error {
 	return apperror.ErrUnauthorized
 }
 
-func (routeMedia) PublicWatch(context.Context, string) (*media.PublicVideoWatch, error) {
-	return &media.PublicVideoWatch{RecordingID: "1"}, nil
-}
-
 func (routeMedia) PublicLiveAd(context.Context, string, string) (string, error) {
 	return "https://storage.example.test/ad.mp4", nil
 }
@@ -82,7 +78,8 @@ func TestMediaResourceRoutes(t *testing.T) {
 		method, path, token string
 		want                int
 	}{
-		{"GET", "/api/v1/media/shared-recordings/00000000-0000-4000-8000-000000000000", "", http.StatusOK},
+		{"GET", "/api/v1/media/shared-recordings/00000000-0000-4000-8000-000000000000", "", http.StatusUnauthorized},
+		{"GET", "/api/v1/media/my-recordings", "", http.StatusUnauthorized},
 		{"GET", "/api/v1/media/livestream-programs/1/ads/1234567890abcdef1234567890abcdef", "", http.StatusTemporaryRedirect},
 		{"GET", "/api/v1/media/livestream-programs/1/audio-metrics?run_id=0123456789abcdef0123456789abcdef&from_ms=1000&to_ms=2000", "", http.StatusOK},
 		{"GET", "/api/v1/media/livestream-programs/1/audio-metrics?run_id=0123456789abcdef0123456789abcdef", "", http.StatusBadRequest},

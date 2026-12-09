@@ -247,7 +247,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	refresh = rotated
 	arena := call("POST", "/arenas", map[string]any{"name": "Arena test"}, 200)
 	a := arena["id"].(string)
-	user := call("POST", "/users", map[string]any{"name": "Peserta", "phone": "081200000002", "email": "owner@example.test", "is_active": true, "roles": []string{"PEMILIK_EVENT_ORGANIZER"}}, 200)
+	user := call("POST", "/users", map[string]any{"name": "Peserta", "phone": "081200000002", "email": "owner@example.test", "password": "test-password-owner-010", "is_active": true, "roles": []string{"PEMILIK_EVENT_ORGANIZER", "PESERTA_LOMBA"}}, 200)
 	uid := user["id"].(string)
 	noOp := call("PATCH", "/users/"+uid, map[string]any{"name": "Peserta", "expected_version": 1}, 200)
 	if noOp["version"] != float64(1) {
@@ -284,7 +284,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	}
 	call("POST", "/registrations/"+tid+"/requalify?arena_id="+a, map[string]any{}, 200)
 	t.Run("DesktopMedia", func(t *testing.T) {
-		testDesktopMedia(t, c, call, &token, a, round["id"].(string), tid, gantangan["id"].(string))
+		testDesktopMedia(t, c, db, call, &token, &refresh, a, round["id"].(string), tid, gantangan["id"].(string))
 	})
 	// Ticket edits remain possible before verification; wrong species/arena fail.
 	round2 := call("POST", "/arenas/"+a+"/rounds", map[string]any{"event_id": event["id"], "bird_species_id": species["id"], "title": "Ronde kedua", "round_number": 2}, 200)

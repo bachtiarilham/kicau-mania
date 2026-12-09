@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"kicau.cloud/control/internal/apperror"
 	core "kicau.cloud/control/internal/core/model"
@@ -404,30 +405,41 @@ func (u *UseCase) List(c context.Context, actor, arena, round, session, channel,
 	}
 	return assets, err
 }
-func (u *UseCase) Download(c context.Context, actor, id string) (string, error) {
-	r, e := u.Read(c, actor, id)
-	if e != nil {
-		return "", e
+func (u *UseCase) Download(c context.Context, actor, id string) (model.SignedRecording, error) {
+	r, err := u.Read(c, actor, id)
+	if err != nil {
+		return model.SignedRecording{}, err
 	}
 	if text(r, "state") != "UPLOADED" {
-		return "", apperror.ErrConflict
+		return model.SignedRecording{}, apperror.ErrConflict
+	}
+	expiresAt := recordingExpiry(r)
+	if !time.Now().Before(expiresAt) {
+		return model.SignedRecording{}, apperror.Public(apperror.ErrNotFound, "Masa akses rekaman telah berakhir.")
 	}
 	if u.Objects == nil {
-		return "", apperror.ErrUnavailable
+		return model.SignedRecording{}, apperror.ErrUnavailable
 	}
-	return u.Objects.Download(c, text(r, "object_key"))
+	return u.Objects.RecordingURL(c, text(r, "object_key"), false, expiresAt)
 }
 
 func (u *UseCase) DeliverWhatsApp(c context.Context, actor, assetID, baseURL string) (*model.WhatsAppDeliveryResult, error) {
 	if !core.NumericID(assetID) {
 		return nil, apperror.ErrInvalid
 	}
-	r, err := u.read(c, actor, assetID, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS")
+	r, err := u.DB.One(c, "DesktopAssetRead", assetID)
 	if err != nil {
+		return nil, err
+	}
+	if err := u.ACL.Require(c, actor, text(r, "arena_id"), "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS"); err != nil {
 		return nil, err
 	}
 	if text(r, "state") != "UPLOADED" {
 		return nil, apperror.ErrConflict
+	}
+
+	if !time.Now().Before(recordingExpiry(r)) {
+		return nil, apperror.ErrNotFound
 	}
 
 	regID := text(r, "registration_id")
@@ -463,7 +475,7 @@ func (u *UseCase) DeliverWhatsApp(c context.Context, actor, assetID, baseURL str
 		return res, nil
 	}
 
-	title, videoNote := "Tonton Rekaman CCTV Full HD (10 Menit)", "Dapat diputar langsung di HP tanpa install aplikasi & tersedia tombol download"
+	title, videoNote := "Tonton Rekaman CCTV Full HD (10 Menit)", "Masuk dengan akun peserta untuk menonton atau mengunduh sebelum masa akses berakhir"
 	if model.LimitedRecording(text(r, "object_key")) {
 		title, videoNote = "Rekaman Terbatas", model.LimitedRecordingNote
 	}
@@ -512,7 +524,7 @@ func (u *UseCase) BroadcastRoundWhatsApp(c context.Context, actor, arenaID, roun
 
 	var results []model.WhatsAppDeliveryResult
 	for _, a := range assets {
-		if text(a, "state") != "UPLOADED" {
+		if text(a, "state") != "UPLOADED" || !time.Now().Before(recordingExpiry(a)) {
 			continue
 		}
 		res, err := u.DeliverWhatsApp(c, actor, text(a, "id"), baseURL)
@@ -527,50 +539,4 @@ func (u *UseCase) BroadcastRoundWhatsApp(c context.Context, actor, arenaID, roun
 		results = append(results, *res)
 	}
 	return results, nil
-}
-
-func (u *UseCase) PublicWatch(c context.Context, assetID string) (*model.PublicVideoWatch, error) {
-	if !core.UUID(assetID) {
-		return nil, apperror.ErrInvalid
-	}
-	r, err := u.DB.One(c, "DesktopPublicWatch", assetID)
-	if err != nil {
-		return nil, err
-	}
-	if text(r, "state") != "UPLOADED" {
-		return nil, apperror.ErrNotFound
-	}
-	if u.Objects == nil {
-		return nil, apperror.ErrUnavailable
-	}
-	downloadURL, err := u.Objects.Download(c, text(r, "object_key"))
-	if err != nil {
-		return nil, err
-	}
-
-	birdName := "Burung Peserta"
-	ownerName := "Peserta Lomba"
-	if snap, ok := r["snapshot"].(map[string]any); ok {
-		if b, ok := snap["bird_name"].(string); ok && b != "" {
-			birdName = b
-		}
-		if o, ok := snap["registrant_name"].(string); ok && o != "" {
-			ownerName = o
-		}
-	}
-
-	watch := &model.PublicVideoWatch{
-		RecordingID:     text(r, "id"),
-		BirdName:        birdName,
-		OwnerName:       ownerName,
-		GantanganCode:   strings.ToUpper(text(r, "channel_id")),
-		StreamingURL:    downloadURL,
-		DownloadURL:     downloadURL,
-		Duration:        "10:00 Menit",
-		DisplayFilename: model.RecordingName(text(r, "object_key")),
-	}
-	if model.LimitedRecording(text(r, "object_key")) {
-		watch.Duration, watch.VideoNote = "", model.LimitedRecordingNote
-	}
-	return watch, nil
 }

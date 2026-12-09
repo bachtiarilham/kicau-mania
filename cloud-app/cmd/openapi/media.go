@@ -26,7 +26,7 @@ func operationAccess(path string) (tag, auth string) {
 	case model.LivestreamProgramsPath + "/:arena/ads/:id":
 		return "Livestream Ads", ""
 	case "/api/v1/media/shared-recordings/:id":
-		return "Shared Recordings", ""
+		return "Shared Recordings", "BearerAuth"
 	}
 	resource, _, media := strings.Cut(strings.TrimPrefix(path, "/api/v1/"), "/")
 	if resource != "media" || !media {
@@ -44,7 +44,7 @@ func operationAccess(path string) (tag, auth string) {
 		return "Engine Pairings", "BearerAuth"
 	case "recording-ingestions":
 		return "Recording Ingestions", "BearerAuth"
-	case "recordings":
+	case "recordings", "my-recordings":
 		return "Recordings", "BearerAuth"
 	default:
 		panic("missing OpenAPI media tag and security for " + path)
@@ -65,7 +65,7 @@ func describeMediaPathParam(parameter object, path, method string) {
 		switch path {
 		case "/api/v1/media/shared-recordings/:id":
 			parameter["format"] = "uuid"
-			parameter["description"] = "Public recording ID from a shared link."
+			parameter["description"] = "Recording UUID from the shared link."
 		case model.LivestreamProgramsPath + "/:arena/ads/:id":
 			parameter["pattern"] = "^[a-f0-9]{32}$"
 		default:
@@ -93,7 +93,13 @@ func addMediaSchemas(paths, definitions object) {
 	definitions["LivestreamPlaylist"] = catalogSchema(reflect.TypeFor[model.Playlist]())
 	definitions["LiveGrant"] = catalogSchema(reflect.TypeFor[model.LiveGrant]())
 	definitions["LivestreamProgramGrant"] = catalogSchema(reflect.TypeFor[model.ProgramGrant]())
-	definitions["SharedRecording"] = catalogSchema(reflect.TypeFor[model.PublicVideoWatch]())
+	definitions["SharedRecording"] = catalogSchema(reflect.TypeFor[model.ParticipantRecordingWatch]())
+	definitions["ParticipantRecording"] = catalogSchema(reflect.TypeFor[model.ParticipantRecording]())
+	definitions["ParticipantRecordingPage"] = object{"type": "object", "properties": object{
+		"items":       object{"type": "array", "items": object{"$ref": "#/definitions/ParticipantRecording"}},
+		"next_cursor": object{"type": "string"}, "has_more": object{"type": "boolean"},
+	}, "required": []string{"items", "has_more"}}
+	definitions["SignedRecording"] = catalogSchema(reflect.TypeFor[model.SignedRecording]())
 	addAudioMetricSchemas(paths, definitions)
 
 	describe := func(path, method, summary, description, successSchema string, array bool) {
@@ -133,10 +139,11 @@ func addMediaSchemas(paths, definitions object) {
 		"Request RTMPS publishing grants for the supplied channels.", "LiveGrant", true)
 	shared := "/api/v1/media/shared-recordings/{id}"
 	describe(shared, "get", "Open a shared recording",
-		"Use the public recording ID from the shared link to retrieve playback and download URLs.", "SharedRecording", false)
-	for _, status := range []string{"401", "403", "409"} {
-		delete(paths[shared].(object)["get"].(object)["responses"].(object), status)
-	}
+		"Requires the participant scope and ownership of the registration. Unavailable and expired recordings return 404.", "SharedRecording", false)
+	describe("/api/v1/media/my-recordings", "get", "List the participant's active recordings",
+		"Requires the participant scope. Lists recordings newest first across all arenas for the authenticated registration owner.", "ParticipantRecordingPage", false)
+	describe("/api/v1/media/recordings/{id}/download", "get", "Download an active recording",
+		"The signed URL is valid for up to 60 seconds and cannot outlive the recording. Expired recordings return 404.", "SignedRecording", false)
 }
 
 func addAudioMetricSchemas(paths, definitions object) {

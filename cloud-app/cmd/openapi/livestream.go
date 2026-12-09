@@ -3,6 +3,7 @@ package main
 import (
 	"reflect"
 	"strings"
+	"time"
 
 	"kicau.cloud/control/internal/livestream"
 	"kicau.cloud/control/internal/media/model"
@@ -71,6 +72,9 @@ func catalogResponses(definition string) object {
 }
 
 func catalogSchema(value reflect.Type) object {
+	if value == reflect.TypeFor[time.Time]() {
+		return object{"type": "string", "format": "date-time"}
+	}
 	switch value.Kind() {
 	case reflect.String:
 		return object{"type": "string"}

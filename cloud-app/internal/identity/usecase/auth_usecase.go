@@ -394,7 +394,9 @@ func (u *AuthUsecase) AuthenticateUser(ctx context.Context, bearerToken string) 
 	}
 
 	return authModel.UserIdentity{
-		UserID: user.ID,
+		UserID:        user.ID,
+		ActiveRole:    session.ActiveRole,
+		ActiveArenaID: session.ActiveArenaID,
 	}, nil
 }
 

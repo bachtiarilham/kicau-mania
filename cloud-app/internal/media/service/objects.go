@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -13,6 +14,7 @@ import (
 	"kicau.cloud/control/internal/apperror"
 	"kicau.cloud/control/internal/media/model"
 	"mime"
+	"net/url"
 	"path"
 	"strings"
 	"time"
@@ -61,7 +63,15 @@ func (o *Objects) Sign(c context.Context, key, id string, p model.SignPart) (mod
 	if e != nil || len(b) != 32 {
 		return model.Signed{}, apperror.ErrInvalid
 	}
-	r, e := s3.NewPresignClient(o.Client).PresignUploadPart(c, &s3.UploadPartInput{Bucket: aws.String(o.Bucket), Key: aws.String(key), UploadId: aws.String(id), PartNumber: aws.Int32(p.Number), ChecksumSHA256: aws.String(p.SHA256)}, s3.WithPresignExpires(15*time.Minute))
+	signedPart := s3.NewPresignClient(o.Client, func(options *s3.PresignOptions) {
+		options.Presigner = v4.NewSigner(func(options *v4.SignerOptions) {
+			options.DisableHeaderHoisting = true
+		})
+	})
+	r, e := signedPart.PresignUploadPart(c, &s3.UploadPartInput{
+		Bucket: aws.String(o.Bucket), Key: aws.String(key), UploadId: aws.String(id),
+		PartNumber: aws.Int32(p.Number), ChecksumSHA256: aws.String(p.SHA256),
+	}, s3.WithPresignExpires(15*time.Minute))
 	if e != nil {
 		return model.Signed{}, failure(e)
 	}
@@ -71,7 +81,6 @@ func (o *Objects) Sign(c context.Context, key, id string, p model.SignPart) (mod
 			headers[k] = v[0]
 		}
 	}
-	headers["X-Amz-Checksum-Sha256"] = p.SHA256
 	return model.Signed{URL: r.URL, Headers: headers}, nil
 }
 func (o *Objects) Parts(c context.Context, key, id string) ([]model.Part, error) {
@@ -109,17 +118,39 @@ func (o *Objects) Exists(c context.Context, key string, size int64, hash string)
 	}
 	return true, nil
 }
-func (o *Objects) Download(c context.Context, key string) (string, error) {
+func (o *Objects) RecordingURL(ctx context.Context, key string, inline bool, deadline time.Time) (model.SignedRecording, error) {
 	name := model.RecordingName(key)
 	if name == "" {
 		name = "recording" + path.Ext(key)
 	}
-	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": name})
-	r, e := s3.NewPresignClient(o.Client).PresignGetObject(c, &s3.GetObjectInput{Bucket: aws.String(o.Bucket), Key: aws.String(key), ResponseContentDisposition: aws.String(disposition)}, s3.WithPresignExpires(time.Minute))
-	if e != nil {
-		return "", failure(e)
+	disposition := "attachment"
+	maxTTL := int64(60)
+	if inline {
+		disposition = "inline"
+		maxTTL = 900
 	}
-	return r.URL, nil
+	seconds := min(maxTTL, deadline.Unix()-time.Now().Unix())
+	if seconds <= 0 {
+		return model.SignedRecording{}, apperror.ErrNotFound
+	}
+	result, err := s3.NewPresignClient(o.Client).PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(o.Bucket), Key: aws.String(key),
+		ResponseContentDisposition: aws.String(mime.FormatMediaType(disposition, map[string]string{"filename": name})),
+		ResponseCacheControl:       aws.String("private, no-store"),
+	}, s3.WithPresignExpires(time.Duration(seconds)*time.Second))
+	if err != nil {
+		return model.SignedRecording{}, failure(err)
+	}
+	// SigV4 records its own signing time. Discard a signature if signing crossed the deadline boundary.
+	signedURL, err := url.Parse(result.URL)
+	if err != nil {
+		return model.SignedRecording{}, err
+	}
+	signedAt, err := time.Parse("20060102T150405Z", signedURL.Query().Get("X-Amz-Date"))
+	if err != nil || signedAt.Unix()+seconds > deadline.Unix() {
+		return model.SignedRecording{}, apperror.ErrNotFound
+	}
+	return model.SignedRecording{URL: result.URL, ExpiresIn: seconds}, nil
 }
 
 func contentType(key string) string {

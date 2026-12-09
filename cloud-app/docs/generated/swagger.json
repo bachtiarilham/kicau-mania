@@ -841,6 +841,74 @@
       },
       "type": "object"
     },
+    "ParticipantRecording": {
+      "properties": {
+        "bird_name": {
+          "type": "string"
+        },
+        "event_title": {
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "gantangan_number": {
+          "type": "integer"
+        },
+        "playback_status": {
+          "type": "string"
+        },
+        "public_code": {
+          "type": "string"
+        },
+        "recording_id": {
+          "type": "string"
+        },
+        "round_number": {
+          "type": "integer"
+        },
+        "round_title": {
+          "type": "string"
+        },
+        "video_note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "recording_id",
+        "public_code",
+        "bird_name",
+        "event_title",
+        "round_title",
+        "round_number",
+        "gantangan_number",
+        "expires_at",
+        "playback_status"
+      ],
+      "type": "object"
+    },
+    "ParticipantRecordingPage": {
+      "properties": {
+        "has_more": {
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/ParticipantRecording"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "has_more"
+      ],
+      "type": "object"
+    },
     "Password": {
       "additionalProperties": false,
       "properties": {
@@ -1009,22 +1077,32 @@
         "bird_name": {
           "type": "string"
         },
-        "display_filename": {
-          "type": "string"
-        },
         "download_url": {
           "type": "string"
         },
-        "duration": {
+        "event_title": {
           "type": "string"
         },
-        "gantangan_code": {
+        "expires_at": {
+          "format": "date-time",
           "type": "string"
         },
-        "owner_name": {
+        "gantangan_number": {
+          "type": "integer"
+        },
+        "playback_status": {
+          "type": "string"
+        },
+        "public_code": {
           "type": "string"
         },
         "recording_id": {
+          "type": "string"
+        },
+        "round_number": {
+          "type": "integer"
+        },
+        "round_title": {
           "type": "string"
         },
         "streaming_url": {
@@ -1036,12 +1114,31 @@
       },
       "required": [
         "recording_id",
+        "public_code",
         "bird_name",
-        "owner_name",
-        "gantangan_code",
-        "streaming_url",
-        "download_url",
-        "duration"
+        "event_title",
+        "round_title",
+        "round_number",
+        "gantangan_number",
+        "expires_at",
+        "playback_status",
+        "download_url"
+      ],
+      "type": "object"
+    },
+    "SignedRecording": {
+      "properties": {
+        "expires_in": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "expires_in"
       ],
       "type": "object"
     },
@@ -8471,6 +8568,99 @@
         ]
       }
     },
+    "/api/v1/media/my-recordings": {
+      "get": {
+        "description": "Requires the participant scope. Lists recordings newest first across all arenas for the authenticated registration owner.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "maximum": 100,
+            "minimum": 1,
+            "name": "limit",
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success after commit",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/ParticipantRecordingPage"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List the participant's active recordings",
+        "tags": [
+          "Recordings"
+        ]
+      }
+    },
     "/api/v1/media/recording-ingestions": {
       "post": {
         "consumes": [
@@ -9121,6 +9311,7 @@
     },
     "/api/v1/media/recordings/{id}/download": {
       "get": {
+        "description": "The signed URL is valid for up to 60 seconds and cannot outlive the recording. Expired recordings return 404.",
         "parameters": [
           {
             "in": "path",
@@ -9137,7 +9328,19 @@
           "200": {
             "description": "Success after commit",
             "schema": {
-              "$ref": "#/definitions/Envelope"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/SignedRecording"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
             }
           },
           "400": {
@@ -9188,7 +9391,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "GET /api/v1/media/recordings/{id}/download",
+        "summary": "Download an active recording",
         "tags": [
           "Recordings"
         ]
@@ -9196,10 +9399,10 @@
     },
     "/api/v1/media/shared-recordings/{id}": {
       "get": {
-        "description": "Use the public recording ID from the shared link to retrieve playback and download URLs.",
+        "description": "Requires the participant scope and ownership of the registration. Unavailable and expired recordings return 404.",
         "parameters": [
           {
-            "description": "Public recording ID from a shared link.",
+            "description": "Recording UUID from the shared link.",
             "format": "uuid",
             "in": "path",
             "name": "id",
@@ -9235,8 +9438,26 @@
               "$ref": "#/definitions/Envelope"
             }
           },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "404": {
             "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -9254,7 +9475,11 @@
             }
           }
         },
-        "security": [],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "summary": "Open a shared recording",
         "tags": [
           "Shared Recordings"

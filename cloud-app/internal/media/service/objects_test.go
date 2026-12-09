@@ -46,10 +46,10 @@ func exerciseObject(t *testing.T, o *Objects, key string) {
 	if e != nil {
 		t.Fatal("put", e)
 	}
-	io.Copy(io.Discard, res.Body)
+	body, e := io.ReadAll(io.LimitReader(res.Body, 4096))
 	res.Body.Close()
-	if res.StatusCode != 200 {
-		t.Fatal("put status", res.StatusCode)
+	if e != nil || res.StatusCode != 200 {
+		t.Fatalf("part upload HTTP %d: %s (%v)", res.StatusCode, body, e)
 	}
 	parts, e := o.Parts(ctx, key, id)
 	if e != nil || len(parts) != 1 || parts[0].SHA256 != checksum {
@@ -62,12 +62,12 @@ func exerciseObject(t *testing.T, o *Objects, key string) {
 	if e != nil || !ok {
 		t.Fatal("head", e)
 	}
-	download, e := o.Download(ctx, key)
+	download, e := o.RecordingURL(ctx, key, false, time.Now().Add(time.Minute))
 	if e != nil {
 		t.Fatal("download", e)
 	}
 	if name := model.RecordingName(key); name != "" {
-		signed, err := url.Parse(download)
+		signed, err := url.Parse(download.URL)
 		if err != nil || !strings.Contains(signed.Query().Get("response-content-disposition"), name) {
 			t.Fatal("missing readable download name")
 		}

@@ -51,7 +51,7 @@ type Objects interface {
 	Complete(context.Context, string, string, []Part) error
 	Exists(context.Context, string, int64, string) (bool, error)
 	Parts(context.Context, string, string) ([]Part, error)
-	Download(context.Context, string) (string, error)
+	RecordingURL(context.Context, string, bool, time.Time) (SignedRecording, error)
 }
 
 type WhatsAppDeliveryResult struct {
@@ -63,16 +63,28 @@ type WhatsAppDeliveryResult struct {
 	Error          string `json:"error,omitempty"`
 }
 
-type PublicVideoWatch struct {
-	RecordingID     string `json:"recording_id"`
-	BirdName        string `json:"bird_name"`
-	OwnerName       string `json:"owner_name"`
-	GantanganCode   string `json:"gantangan_code"`
-	StreamingURL    string `json:"streaming_url"`
-	DownloadURL     string `json:"download_url"`
-	Duration        string `json:"duration"`
-	DisplayFilename string `json:"display_filename,omitempty"`
-	VideoNote       string `json:"video_note,omitempty"`
+type SignedRecording struct {
+	URL       string `json:"url"`
+	ExpiresIn int64  `json:"expires_in"`
+}
+
+type ParticipantRecording struct {
+	RecordingID     string    `json:"recording_id"`
+	PublicCode      string    `json:"public_code"`
+	BirdName        string    `json:"bird_name"`
+	EventTitle      string    `json:"event_title"`
+	RoundTitle      string    `json:"round_title"`
+	RoundNumber     int       `json:"round_number"`
+	GantanganNumber int       `json:"gantangan_number"`
+	ExpiresAt       time.Time `json:"expires_at"`
+	PlaybackStatus  string    `json:"playback_status"`
+	VideoNote       string    `json:"video_note,omitempty"`
+}
+
+type ParticipantRecordingWatch struct {
+	ParticipantRecording
+	StreamingURL string `json:"streaming_url,omitempty"`
+	DownloadURL  string `json:"download_url"`
 }
 
 const LimitedRecordingNote = "Rekaman ini mungkin tidak lengkap atau tidak dapat diputar dengan lancar."

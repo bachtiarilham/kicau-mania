@@ -28,16 +28,18 @@ import (
 	mediaRepo "kicau.cloud/control/internal/media/repository"
 	mediaService "kicau.cloud/control/internal/media/service"
 	mediaUC "kicau.cloud/control/internal/media/usecase"
+	"kicau.cloud/control/internal/media/worker"
 )
 
 type Container struct {
-	Database    *pgxpool.Pool
-	Redis       *redisInfra.Store
-	Auth        *identityUC.AuthUsecase
-	User        *identityUC.UserUsecase
-	Asset       *assetUC.AssetUsecase
-	Competition *competitionUC.CompetitionUsecase
-	Handlers    delivery.Handlers
+	Database        *pgxpool.Pool
+	Redis           *redisInfra.Store
+	Auth            *identityUC.AuthUsecase
+	User            *identityUC.UserUsecase
+	Asset           *assetUC.AssetUsecase
+	Competition     *competitionUC.CompetitionUsecase
+	Handlers        delivery.Handlers
+	RecordingWorker *worker.Recordings
 }
 
 type readiness struct {
@@ -109,6 +111,9 @@ func New(ctx context.Context, cfg config.Config) (*Container, error) {
 			return nil, err
 		}
 		objects, proofs = storage, storage
+		if c.Database != nil {
+			c.RecordingWorker = &worker.Recordings{DB: db, Storage: storage, PurgeEnabled: cfg.RecordingPurgeEnabled}
+		}
 	}
 
 	// Competition Domain

@@ -29,6 +29,18 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	defer container.Close()
+	if container.RecordingWorker != nil {
+		workerCtx, cancelWorker := context.WithCancel(ctx)
+		workerDone := make(chan struct{})
+		go func() {
+			defer close(workerDone)
+			container.RecordingWorker.Run(workerCtx)
+		}()
+		defer func() {
+			cancelWorker()
+			<-workerDone
+		}()
+	}
 	serviceName := os.Getenv("SERVICE_NAME")
 	if serviceName == "" {
 		serviceName = "cloud-app"

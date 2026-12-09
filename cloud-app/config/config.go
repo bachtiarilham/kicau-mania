@@ -16,6 +16,7 @@ import (
 
 type Config struct {
 	LiveIngestURL, LiveInternalKey                                           string
+	RecordingPurgeEnabled                                                    bool
 	MediaS3Endpoint, MediaS3Region, MediaS3Bucket, MediaS3Key, MediaS3Secret string
 	WhatsAppEndpoint, WhatsAppAPIKey                                         string
 	HTTPAddress                                                              string
@@ -35,6 +36,7 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("cannot load environment file")
 	}
 	c := Config{HTTPAddress: env("HTTP_ADDR", "127.0.0.1:8091"), DatabaseURL: strings.TrimSpace(env("DATABASE_URL", ""))}
+	c.RecordingPurgeEnabled = env("MEDIA_RECORDING_PURGE_ENABLED", "false") == "true"
 	c.MediaS3Endpoint = env("MEDIA_S3_ENDPOINT", "")
 	c.MediaS3Region = env("MEDIA_S3_REGION", "us-east-1")
 	c.MediaS3Bucket = env("MEDIA_S3_BUCKET", "")

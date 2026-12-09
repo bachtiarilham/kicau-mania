@@ -8,10 +8,6 @@ UPDATE media.ingest_engines SET token_hash=$3,revoked_at=NULL WHERE id=$1::text:
 -- name: DesktopAssetNextID
 SELECT jsonb_build_object('id',nextval(pg_get_serial_sequence('media.recording_assets','id')));
 
--- name: DesktopPublicWatch
-SELECT jsonb_build_object('id',a.id,'state',a.state,'object_key',a.object_key,'channel_id',a.channel_id,'snapshot',m.snapshot) FROM media.recording_assets a JOIN media.ingest_mappings m USING(ingestion_id,channel_id) WHERE a.public_code=$1::uuid;
-
-
 -- name: DesktopEngineGet
 -- params: id bigint
 SELECT to_jsonb(e)-'token_hash' FROM media.ingest_engines e WHERE id=$1::text::bigint AND revoked_at IS NULL;
@@ -53,7 +49,7 @@ INSERT INTO media.recording_assets(id,engine_id,ingestion_id,channel_id,local_re
 
 -- name: DesktopAssetLock
 -- params: id bigint, engine bigint
-SELECT to_jsonb(a) FROM media.recording_assets a WHERE id=$1::text::bigint AND engine_id=$2::text::bigint FOR UPDATE;
+SELECT to_jsonb(a)-'preview_key'-'preview_retry_at'-'preview_ready_at' FROM media.recording_assets a WHERE id=$1::text::bigint AND engine_id=$2::text::bigint FOR UPDATE;
 
 -- name: DesktopAssetBegin
 -- params: id bigint, multipart text
@@ -65,12 +61,13 @@ UPDATE media.recording_assets SET parts=$2::jsonb,updated_at=now() WHERE id=$1::
 
 -- name: DesktopAssetComplete
 -- params: id bigint
-UPDATE media.recording_assets SET state='UPLOADED',updated_at=now() WHERE id=$1::text::bigint RETURNING to_jsonb(recording_assets);
+UPDATE media.recording_assets SET state='UPLOADED',updated_at=statement_timestamp()
+WHERE id=$1::text::bigint RETURNING to_jsonb(recording_assets)-'preview_key'-'preview_retry_at'-'preview_ready_at';
 
 -- name: DesktopAssetRead
 -- params: id bigint
-SELECT to_jsonb(a)||jsonb_build_object('arena_id',e.arena_id,'registration_id',m.registration_id,'user_id',t.user_id,'round_id',s.round_id,'snapshot',m.snapshot,'user_phone',COALESCE(u.phone, '')) FROM media.recording_assets a JOIN media.ingest_engines e ON e.id=a.engine_id JOIN media.ingest_sessions s ON s.id=a.ingestion_id JOIN media.ingest_mappings m ON m.ingestion_id=a.ingestion_id AND m.channel_id=a.channel_id JOIN competition.registrations t ON t.id=m.registration_id LEFT JOIN iam.users u ON u.id=t.user_id WHERE a.id=$1::text::bigint;
+SELECT (to_jsonb(a)-'preview_key'-'preview_retry_at'-'preview_ready_at')||jsonb_build_object('arena_id',e.arena_id,'registration_id',m.registration_id,'user_id',t.user_id,'round_id',s.round_id,'snapshot',m.snapshot,'user_phone',COALESCE(u.phone, '')) FROM media.recording_assets a JOIN media.ingest_engines e ON e.id=a.engine_id JOIN media.ingest_sessions s ON s.id=a.ingestion_id JOIN media.ingest_mappings m ON m.ingestion_id=a.ingestion_id AND m.channel_id=a.channel_id JOIN competition.registrations t ON t.id=m.registration_id LEFT JOIN iam.users u ON u.id=t.user_id WHERE a.id=$1::text::bigint;
 
 -- name: DesktopAssetList
 -- params: arena bigint, round bigint nullable, session text nullable, channel text nullable, cursor bigint nullable, limit int, user bigint nullable
-SELECT to_jsonb(a)-'multipart_id'||jsonb_build_object('registration_id',m.registration_id,'round_id',s.round_id,'local_session_id',s.local_session_id,'snapshot',m.snapshot) FROM media.recording_assets a JOIN media.ingest_engines e ON e.id=a.engine_id JOIN media.ingest_sessions s ON s.id=a.ingestion_id JOIN media.ingest_mappings m ON m.ingestion_id=a.ingestion_id AND m.channel_id=a.channel_id JOIN competition.registrations t ON t.id=m.registration_id WHERE e.arena_id=$1::text::bigint AND ($2::text::bigint IS NULL OR s.round_id=$2) AND ($3::text IS NULL OR s.local_session_id=$3) AND ($4::text IS NULL OR a.channel_id=$4) AND ($5::text::bigint IS NULL OR a.id>$5) AND ($7::text::bigint IS NULL OR t.user_id=$7) ORDER BY a.id LIMIT $6::int;
+SELECT (to_jsonb(a)-'multipart_id'-'preview_key'-'preview_retry_at'-'preview_ready_at')||jsonb_build_object('registration_id',m.registration_id,'round_id',s.round_id,'local_session_id',s.local_session_id,'snapshot',m.snapshot) FROM media.recording_assets a JOIN media.ingest_engines e ON e.id=a.engine_id JOIN media.ingest_sessions s ON s.id=a.ingestion_id JOIN media.ingest_mappings m ON m.ingestion_id=a.ingestion_id AND m.channel_id=a.channel_id JOIN competition.registrations t ON t.id=m.registration_id WHERE e.arena_id=$1::text::bigint AND ($2::text::bigint IS NULL OR s.round_id=$2) AND ($3::text IS NULL OR s.local_session_id=$3) AND ($4::text IS NULL OR a.channel_id=$4) AND ($5::text::bigint IS NULL OR a.id>$5) AND ($7::text::bigint IS NULL OR t.user_id=$7) ORDER BY a.id LIMIT $6::int;

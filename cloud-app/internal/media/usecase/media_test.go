@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	authModel "kicau.cloud/control/internal/auth/model"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"kicau.cloud/control/internal/apperror"
 	core "kicau.cloud/control/internal/core/model"
@@ -163,7 +165,7 @@ func TestSuperadminArchiveAccess(t *testing.T) {
 	var ownerFilter any
 	db := &mockData{
 		oneFn: func(context.Context, string, ...any) (core.Record, error) {
-			return core.Record{"user_id": "2", "arena_id": "3", "state": "UPLOADED"}, nil
+			return core.Record{"user_id": "2", "arena_id": "3", "state": "UPLOADED", "expires_at": time.Now().Add(time.Hour).Format(time.RFC3339Nano)}, nil
 		},
 		manyFn: func(_ context.Context, _ string, args ...any) ([]core.Record, error) {
 			ownerFilter = args[len(args)-1]
@@ -179,8 +181,8 @@ func TestSuperadminArchiveAccess(t *testing.T) {
 	if _, err := uc.List(ctx, "1", "3", "", "", "", "", 25); err != nil || ownerFilter != nil {
 		t.Fatalf("Superadmin archive list filtered by owner: %v, %v", ownerFilter, err)
 	}
-	if url, err := uc.Download(ctx, "1", "4"); err != nil || url == "" {
-		t.Fatalf("Superadmin download failed: %q, %v", url, err)
+	if url, err := uc.Download(ctx, "1", "4"); err != nil || url.URL == "" {
+		t.Fatalf("Superadmin download failed: %v, %v", url, err)
 	}
 	if _, err := uc.DeliverWhatsApp(ctx, "1", "4", ""); !errors.Is(err, apperror.ErrForbidden) {
 		t.Fatalf("expected archive access to exclude sending another user's recording: %v", err)
@@ -211,8 +213,8 @@ func (m *mockObjects) Exists(context.Context, string, int64, string) (bool, erro
 func (m *mockObjects) Parts(context.Context, string, string) ([]mediaModel.Part, error) {
 	return nil, nil
 }
-func (m *mockObjects) Download(context.Context, string) (string, error) {
-	return m.downloadURL, nil
+func (m *mockObjects) RecordingURL(context.Context, string, bool, time.Time) (mediaModel.SignedRecording, error) {
+	return mediaModel.SignedRecording{URL: m.downloadURL}, nil
 }
 
 type mockWhatsApp struct {
@@ -240,6 +242,7 @@ func TestUseCase_DeliverWhatsApp(t *testing.T) {
 				return core.Record{
 					"public_code": publicCode, "id": assetID,
 					"state":           "UPLOADED",
+					"expires_at":      time.Now().Add(time.Hour).Format(time.RFC3339Nano),
 					"registration_id": regID,
 					"arena_id":        arenaID,
 					"user_id":         actorID,
@@ -285,48 +288,44 @@ func TestUseCase_DeliverWhatsApp(t *testing.T) {
 	}
 }
 
-func TestUseCase_PublicWatch(t *testing.T) {
-	ctx := context.Background()
-	assetID := "018f0a00-1111-7000-8000-000000000001"
-
-	db := &mockData{
-		oneFn: func(ctx context.Context, name string, args ...any) (core.Record, error) {
-			if name == "DesktopPublicWatch" {
-				return core.Record{
-					"id":         assetID,
-					"state":      "UPLOADED",
-					"channel_id": "cam-01",
-					"object_key": "arenas/test/video.mkv",
-					"snapshot": map[string]any{
-						"bird_name":       "Petir",
-						"registrant_name": "Joko",
-					},
-				}, nil
+func TestParticipantWatchOwnershipAndExpiry(t *testing.T) {
+	ctx := t.Context()
+	code := "018f0a00-1111-7000-8000-000000000001"
+	expiry := time.Now().Add(time.Hour)
+	row := core.Record{"id": "1", "bird_name": "Petir", "object_key": "arenas/test/video.mkv",
+		"expires_at": expiry.Format(time.RFC3339Nano)}
+	db := &mockData{oneFn: func(_ context.Context, name string, args ...any) (core.Record, error) {
+		switch name {
+		case "RecordingParticipantRole":
+			return core.Record{"id": args[0]}, nil
+		case "ParticipantRecordingGet":
+			if args[0] == "1" && args[1] == code {
+				return row, nil
 			}
-			return nil, nil
-		},
+		}
+		return nil, apperror.ErrNotFound
+	}}
+	uc := &usecase.UseCase{DB: db, Objects: &mockObjects{downloadURL: "https://storage.test/signed"}}
+	owner := authModel.UserIdentity{UserID: "1", ActiveRole: identityModel.RolePesertaLomba}
+	watch, err := uc.ParticipantWatch(ctx, owner, code)
+	if err != nil || watch.BirdName != "Petir" || watch.PlaybackStatus != "PREPARING" || watch.StreamingURL != "" || watch.DownloadURL == "" {
+		t.Fatalf("unexpected preparing recording: %+v, %v", watch, err)
 	}
-
-	obj := &mockObjects{downloadURL: "https://storage.test/presigned-video.mp4"}
-
-	uc := &usecase.UseCase{
-		DB:      db,
-		ACL:     &mockACL{},
-		Objects: obj,
+	row["preview_key"], row["preview_ready_at"] = "recording-previews/1.mp4", time.Now().Format(time.RFC3339Nano)
+	watch, err = uc.ParticipantWatch(ctx, owner, code)
+	if err != nil || watch.PlaybackStatus != "READY" || watch.StreamingURL == "" {
+		t.Fatalf("unexpected playable recording: %+v, %v", watch, err)
 	}
-
-	watch, err := uc.PublicWatch(ctx, assetID)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	other := authModel.UserIdentity{UserID: "2", ActiveRole: identityModel.RolePesertaLomba}
+	if _, err := uc.ParticipantWatch(ctx, other, code); !errors.Is(err, apperror.ErrNotFound) {
+		t.Fatalf("other participant received %v", err)
 	}
-
-	if watch.BirdName != "Petir" {
-		t.Errorf("expected bird Petir, got %s", watch.BirdName)
+	row["expires_at"] = time.Now().Format(time.RFC3339Nano)
+	if _, err := uc.ParticipantWatch(ctx, owner, code); !errors.Is(err, apperror.ErrNotFound) {
+		t.Fatalf("expired recording received %v", err)
 	}
-	if watch.OwnerName != "Joko" {
-		t.Errorf("expected owner Joko, got %s", watch.OwnerName)
-	}
-	if watch.StreamingURL != "https://storage.test/presigned-video.mp4" {
-		t.Errorf("unexpected streaming url: %s", watch.StreamingURL)
+	owner.ActiveRole = identityModel.RoleAdministratorMegaApps
+	if _, err := uc.ParticipantWatch(ctx, owner, code); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("admin scope received %v", err)
 	}
 }
