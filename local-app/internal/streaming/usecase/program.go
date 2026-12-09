@@ -12,11 +12,12 @@ import (
 
 type ProgramCloud interface {
 	ProgramPairing() (string, error)
-	UpdateProgram(context.Context, string, model.ProgramRequest) (string, error)
+	UpdateProgram(context.Context, string, model.ProgramRequest) (model.ProgramGrant, error)
 }
 
-type GridPublisher interface {
+type ProgramPublisher interface {
 	PublishGrid(context.Context, []string, string, func()) error
+	PublishFocus(context.Context, string, string) error
 }
 
 type ProgramWorker interface{ Start(func()) <-chan struct{} }
@@ -30,7 +31,7 @@ type Program struct {
 	cloud      ProgramCloud
 	round      func() (arenaID, runID string)
 	worker     ProgramWorker
-	publisher  GridPublisher
+	publisher  ProgramPublisher
 	sources    []string
 	tiles      []model.ProgramTile
 	audio      *ProgramAudio
@@ -39,7 +40,7 @@ type Program struct {
 	cancel     context.CancelFunc
 }
 
-func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher GridPublisher, worker ProgramWorker, sources []string, tiles []model.ProgramTile, audio *ProgramAudio) *Program {
+func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher ProgramPublisher, worker ProgramWorker, sources []string, tiles []model.ProgramTile, audio *ProgramAudio) *Program {
 	ctx, cancel := context.WithCancel(ctx)
 	p := &Program{
 		status: model.ProgramStatus{State: "OFF"}, cloud: cloud, round: round, publisher: publisher, worker: worker, sources: sources, tiles: tiles,
@@ -98,6 +99,11 @@ func (p *Program) stopGridLocked() {
 	}
 }
 
+type programFocus struct {
+	cancel context.CancelFunc
+	done   <-chan struct{}
+}
+
 type programRun struct {
 	arena, instance, round, id string
 	next                       time.Time
@@ -106,6 +112,9 @@ type programRun struct {
 	gridReady                  <-chan struct{}
 	destination                string
 	synced                     bool
+	gridCtx                    context.Context
+	focusTargets               map[int]string
+	focus                      map[int]programFocus
 }
 
 func (p *Program) run(ctx context.Context) {
@@ -119,9 +128,7 @@ func (p *Program) run(ctx context.Context) {
 		if r.instance != "" {
 			p.off(r)
 		}
-		if r.gridDone != nil {
-			<-r.gridDone
-		}
+		r.waitForGrid()
 	}()
 	for {
 		select {
@@ -131,6 +138,47 @@ func (p *Program) run(ctx context.Context) {
 		case <-ticker.C:
 		}
 		p.step(ctx, &r)
+	}
+}
+
+func (r *programRun) waitForGrid() {
+	if r.gridDone != nil {
+		<-r.gridDone
+	}
+	for _, relay := range r.focus {
+		<-relay.done
+	}
+	r.focus, r.gridCtx = nil, nil
+}
+
+func (p *Program) syncFocus(r *programRun) {
+	for slot, relay := range r.focus {
+		if r.focusTargets[slot] == "" {
+			relay.cancel()
+		}
+		select {
+		case <-relay.done:
+			delete(r.focus, slot)
+		default:
+		}
+	}
+	for slot, target := range r.focusTargets {
+		if _, exists := r.focus[slot]; exists || slot < 0 || slot >= len(p.sources) || target == "" {
+			continue
+		}
+		ctx, cancel := context.WithCancel(r.gridCtx)
+		source := p.sources[slot]
+		r.focus[slot] = programFocus{cancel: cancel, done: p.worker.Start(func() {
+			defer cancel()
+			for ctx.Err() == nil {
+				_ = p.publisher.PublishFocus(ctx, source, target)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(2 * time.Second):
+				}
+			}
+		})}
 	}
 }
 
@@ -146,9 +194,7 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	p.mu.Unlock()
 	if r.instance != "" && (!enabled || r.instance != instance) {
 		p.off(*r)
-		if r.gridDone != nil {
-			<-r.gridDone
-		}
+		r.waitForGrid()
 		*r = programRun{}
 	}
 	if !enabled {
@@ -167,9 +213,8 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 		p.mu.Lock()
 		p.stopGridLocked()
 		p.mu.Unlock()
-		if r.gridDone != nil {
-			<-r.gridDone
-		}
+		r.waitForGrid()
+		r.focusTargets = nil
 		r.round, r.id, r.destination, r.gridDone, r.gridReady = round, "", "", nil, nil
 		r.next = time.Time{}
 		r.synced = false
@@ -183,7 +228,7 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 		update.Tiles = p.tiles
 	}
 	if !time.Now().Before(r.next) {
-		target, err := p.cloud.UpdateProgram(ctx, arena, update)
+		grant, err := p.cloud.UpdateProgram(ctx, arena, update)
 		if err != nil {
 			r.synced = false
 			p.setState(instance, "ERROR")
@@ -195,7 +240,8 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 			}
 			return
 		}
-		r.destination, r.lastSync, r.synced = target, time.Now(), true
+		r.destination, r.lastSync, r.synced = grant.URL, time.Now(), true
+		r.focusTargets = grant.Focus
 		r.next = r.lastSync.Add(3 * time.Second)
 	}
 	if !r.synced {
@@ -219,12 +265,14 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	if r.gridDone != nil {
 		select {
 		case <-r.gridDone:
+			r.waitForGrid()
 			r.gridDone, r.gridReady = nil, nil
 			p.setState(instance, "ERROR")
 			return
 		default:
 			select {
 			case <-r.gridReady:
+				p.syncFocus(r)
 				p.setState(instance, "LIVE")
 			default:
 				p.setState(instance, "CONNECTING")
@@ -245,6 +293,7 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	p.mu.Unlock()
 	ready := make(chan struct{})
 	r.gridReady = ready
+	r.gridCtx, r.focus = gridCtx, make(map[int]programFocus)
 	destination := r.destination
 	run := r.id
 	r.gridDone = p.worker.Start(func() {

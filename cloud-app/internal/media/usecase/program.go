@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,8 +22,8 @@ const gridPrefix = "web-grid-"
 
 var programID = regexp.MustCompile("^[a-f0-9]{32}$")
 
-func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token string, in model.ProgramRequest) (model.LiveGrant, error) {
-	var grant model.LiveGrant
+func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token string, in model.ProgramRequest) (model.ProgramGrant, error) {
+	var grant model.ProgramGrant
 	if !validProgramTiles(in) || !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != model.ProgramModeAds && in.Mode != model.ProgramModeRound) ||
 		(in.Mode == model.ProgramModeRound && !programID.MatchString(in.RunID)) || (in.Mode != model.ProgramModeRound && in.RunID != "") {
 		return grant, apperror.ErrInvalid
@@ -63,26 +64,105 @@ func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token stri
 			return u.DB.Exec(tx, "LiveProgramDelete", arena, engineID, in.Instance)
 		}
 		if in.Mode == model.ProgramModeRound {
-			origin, err := url.Parse(u.LiveIngestURL)
-			if err != nil || origin.Scheme != "rtmps" || origin.Hostname() == "" || origin.User != nil ||
-				(origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || len(u.LiveKey) < 32 {
-				return apperror.ErrUnavailable
-			}
-			channel := gridPrefix + in.RunID
-			path := "a-" + arena + "-e-" + engineID + "-" + channel
-			mac := hmac.New(sha256.New, []byte(u.LiveKey))
-			mac.Write([]byte(strings.Join([]string{"live/program", pairing, in.Instance, path}, "\x00")))
-			password := hex.EncodeToString(mac.Sum(nil))
-			origin.Path = "/" + path
-			origin.RawQuery = url.Values{"user": {"publisher"}, "pass": {password}}.Encode()
-			if err := u.DB.Exec(tx, "LiveProgramUpsertGrant", engineID, in.RunID, channel, path, hash(password), pairing); err != nil {
+			destination, err := u.programDestination(arena, engineID, pairing, in.Instance, gridPrefix+in.RunID)
+			if err != nil {
 				return err
 			}
-			grant = model.LiveGrant{ChannelID: channel, URL: origin.String()}
+			if err := u.upsertProgramGrant(tx, engineID, pairing, in.RunID, destination); err != nil {
+				return err
+			}
+			grant.ChannelID, grant.URL = destination.channel, destination.url
+			grant.Focus, err = u.focusDestinations(tx, arena, engineID, pairing, in)
+			if err != nil {
+				return err
+			}
 		}
 		return u.DB.Exec(tx, "LiveProgramPut", arena, engineID, pairing, in.Instance, in.Mode, in.RunID, string(layout))
 	})
 	return grant, err
+}
+
+type programDestination struct {
+	channel, path, password, url string
+}
+
+func (u *UseCase) programDestination(arena, engine, pairing, instance, channel string) (programDestination, error) {
+	origin, err := url.Parse(u.LiveIngestURL)
+	if err != nil || origin.Scheme != "rtmps" || origin.Hostname() == "" || origin.User != nil ||
+		(origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || len(u.LiveKey) < 32 {
+		return programDestination{}, apperror.ErrUnavailable
+	}
+	path := "a-" + arena + "-e-" + engine + "-" + channel
+	mac := hmac.New(sha256.New, []byte(u.LiveKey))
+	mac.Write([]byte(strings.Join([]string{"live/program", pairing, instance, path}, "\x00")))
+	password := hex.EncodeToString(mac.Sum(nil))
+	origin.Path = "/" + path
+	origin.RawQuery = url.Values{"user": {"publisher"}, "pass": {password}}.Encode()
+	return programDestination{channel: channel, path: path, password: password, url: origin.String()}, nil
+}
+
+func (u *UseCase) upsertProgramGrant(ctx context.Context, engine, pairing, run string, dest programDestination) error {
+	return u.DB.Exec(ctx, "LiveProgramUpsertGrant", engine, run, dest.channel, dest.path, hash(dest.password), pairing)
+}
+
+func (u *UseCase) focusDestinations(ctx context.Context, arena, engine, pairing string, in model.ProgramRequest) (map[int]string, error) {
+	rows, err := u.DB.Many(ctx, "LiveProgramFocusGrants", engine, in.RunID, pairing)
+	if err != nil {
+		return nil, err
+	}
+	targets := make(map[int]string, len(rows))
+	for _, row := range rows {
+		channel := text(row, "channel_id")
+		slot, ok := strings.CutPrefix(channel, model.ProgramFocusPrefix+in.RunID+"-")
+		index, err := strconv.Atoi(slot)
+		if !ok || err != nil || index < 0 || index >= len(in.Tiles) || !in.Tiles[index].Focus {
+			continue
+		}
+		dest, err := u.programDestination(arena, engine, pairing, in.Instance, channel)
+		if err != nil {
+			return nil, err
+		}
+		targets[index] = dest.url
+	}
+	return targets, nil
+}
+
+func (u *UseCase) RequestProgramFocus(ctx context.Context, arena, run, slot string) error {
+	arenaID, arenaErr := strconv.ParseInt(arena, 10, 64)
+	index, err := strconv.Atoi(slot)
+	if arenaErr != nil || arenaID <= 0 || strconv.FormatInt(arenaID, 10) != arena ||
+		!programID.MatchString(run) || err != nil || index < 0 || index >= 24 || strconv.Itoa(index) != slot {
+		return apperror.ErrInvalid
+	}
+	return u.DB.Do(ctx, func(tx context.Context) error {
+		if _, err := u.DB.One(tx, "LiveProgramLockArena", arena); err != nil {
+			return err
+		}
+		prior, err := u.DB.One(tx, "LiveProgramGet", arena)
+		if err != nil {
+			return err
+		}
+		if !core.Flag(prior, "active") || text(prior, "mode") != model.ProgramModeRound || text(prior, "run_id") != run {
+			return apperror.ErrNotFound
+		}
+		layout, err := json.Marshal(prior["tiles"])
+		if err != nil {
+			return err
+		}
+		var tiles []model.ProgramTile
+		if err := json.Unmarshal(layout, &tiles); err != nil {
+			return err
+		}
+		if index >= len(tiles) || !tiles[index].Focus {
+			return apperror.ErrNotFound
+		}
+		engine, pairing := text(prior, "engine_id"), text(prior, "pairing_hash")
+		dest, err := u.programDestination(arena, engine, pairing, text(prior, "instance"), model.ProgramFocusPrefix+run+"-"+slot)
+		if err != nil {
+			return err
+		}
+		return u.upsertProgramGrant(tx, engine, pairing, run, dest)
+	})
 }
 
 func validProgramTiles(in model.ProgramRequest) bool {

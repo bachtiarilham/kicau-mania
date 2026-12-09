@@ -2,7 +2,11 @@ package usecase_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"net/url"
+	"strings"
 	"testing"
 
 	"kicau.cloud/control/internal/apperror"
@@ -46,6 +50,68 @@ func (m *mockData) Do(ctx context.Context, fn func(context.Context) error) error
 }
 
 type mockACL struct{}
+
+func TestProgramFocusLeaseOnlyGrantsCamerasInCurrentRound(t *testing.T) {
+	const run = "0123456789abcdef0123456789abcdef"
+	const token = "pairing-test"
+	const channel = "web-focus-" + run + "-0"
+	digest := sha256.Sum256([]byte(token))
+	pairing := hex.EncodeToString(digest[:])
+	tiles := []mediaModel.ProgramTile{{Name: "gantangan01", Width: 0.5, Height: 1, Focus: true}, {Name: "gantangan02", X: 0.5, Width: 0.5, Height: 1}}
+	prior := core.Record{"active": true, "mode": "ROUND", "run_id": run, "instance": run, "engine_id": "7", "pairing_hash": pairing, "tiles": tiles}
+	var leasedPath, leasedHash string
+	uc := &usecase.UseCase{
+		LiveIngestURL: "rtmps://ingest.test", LiveKey: strings.Repeat("k", 32),
+		DB: &mockData{
+			oneFn: func(_ context.Context, name string, _ ...any) (core.Record, error) {
+				if name == "LiveProgramGet" {
+					return prior, nil
+				}
+				return core.Record{}, nil
+			},
+			manyFn: func(_ context.Context, name string, _ ...any) ([]core.Record, error) {
+				if name != "LiveProgramFocusGrants" {
+					t.Fatalf("unexpected query %s", name)
+				}
+				if leasedPath == "" {
+					return nil, nil
+				}
+				return []core.Record{{"channel_id": channel}}, nil
+			},
+			execFn: func(_ context.Context, name string, args ...any) error {
+				if name == "LiveProgramUpsertGrant" && args[2] == channel {
+					leasedPath, leasedHash = args[3].(string), args[4].(string)
+				}
+				return nil
+			},
+		},
+	}
+	if err := uc.RequestProgramFocus(t.Context(), "2", run, "1"); !errors.Is(err, apperror.ErrNotFound) {
+		t.Fatalf("request for unsupported camera: %v", err)
+	}
+	if err := uc.RequestProgramFocus(t.Context(), "2", strings.Repeat("a", 32), "0"); !errors.Is(err, apperror.ErrNotFound) {
+		t.Fatalf("request for stale round: %v", err)
+	}
+	if leasedPath != "" {
+		t.Fatal("invalid requests created a focus lease")
+	}
+	if err := uc.RequestProgramFocus(t.Context(), "2", run, "0"); err != nil {
+		t.Fatal(err)
+	}
+	in := mediaModel.ProgramRequest{Instance: run, Mode: "ROUND", RunID: run, Tiles: tiles}
+	grant, err := uc.SetProgram(t.Context(), core.Record{"id": "7", "arena_id": "2"}, token, in)
+	if err != nil || len(grant.Focus) != 1 {
+		t.Fatalf("heartbeat focus grants = %+v, %v", grant.Focus, err)
+	}
+	got, err := url.Parse(grant.Focus[0])
+	if err != nil || got.Path != "/"+leasedPath {
+		t.Fatalf("heartbeat used an unexpected destination: %v", err)
+	}
+	password := sha256.Sum256([]byte(got.Query().Get("pass")))
+	if hex.EncodeToString(password[:]) != leasedHash {
+		t.Fatal("heartbeat password does not match the lease")
+	}
+}
 
 func (m *mockACL) Require(context.Context, string, string, ...string) error {
 	return nil

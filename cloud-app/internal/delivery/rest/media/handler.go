@@ -159,7 +159,7 @@ func (h *Handler) Routes(users, engine *gin.RouterGroup) {
 }
 
 func (h *Handler) PublicRoutes(r *gin.Engine) {
-	h.publicAdRoutes(r)
+	h.publicProgramRoutes(r)
 	h.publicAudioRoutes(r)
 	r.GET("/v/:id", func(c *gin.Context) {
 		id := c.Param("id")

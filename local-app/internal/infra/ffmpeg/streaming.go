@@ -21,7 +21,7 @@ func (f Restreamer) Restream(ctx context.Context, source, target string, public 
 	}
 	args := append(input(source), "-map", "0:v:0", "-map", "0:a:0?")
 	if public {
-		return f.publish(ctx, args, target)
+		return f.publish(ctx, args, target, false)
 	}
 	args = append(args, "-c", "copy")
 	if strings.HasPrefix(target, "rtsp") {
@@ -32,11 +32,26 @@ func (f Restreamer) Restream(ctx context.Context, source, target string, public 
 	return subprocess.Start(ctx, f.Binary, args, nil)
 }
 
-func (f Restreamer) publish(ctx context.Context, args []string, target string) (media.Process, error) {
+func (f Restreamer) PublishFocus(ctx context.Context, source, target string) error {
+	args := append(input(source), "-map", "0:v:0", "-map", "0:a:0?",
+		"-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2")
+	p, err := f.publish(ctx, args, target, true)
+	if err != nil {
+		return err
+	}
+	return p.Err()
+}
+
+func (f Restreamer) publish(ctx context.Context, args []string, target string, focus bool) (media.Process, error) {
 	if !strings.HasPrefix(target, "rtmps://") {
 		return nil, errors.New("public relay requires an RTMPS destination")
 	}
-	args = publicOutput(args, target)
+	if focus {
+		args = append(args, "-threads:v", "2")
+		args = publicOutput(args, target, "20", "6M", "12M")
+	} else {
+		args = publicOutput(args, target, "23", "3M", "6M")
+	}
 	ready := make(chan struct{})
 	p, err := subprocess.StartWithDiagnostics(ctx, f.Binary, args, nil, &progress{ready: func() { close(ready) }})
 	if err != nil {
@@ -58,10 +73,10 @@ func (f Restreamer) publish(ctx context.Context, args []string, target string) (
 	}
 }
 
-func publicOutput(args []string, target string) []string {
+func publicOutput(args []string, target, crf, maxRate, buffer string) []string {
 	return append(args,
 		"-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-		"-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "3M", "-bufsize", "6M",
+		"-pix_fmt", "yuv420p", "-crf", crf, "-maxrate", maxRate, "-bufsize", buffer,
 		"-force_key_frames", "expr:gte(t,n_forced*2)",
 		"-c:a", "aac", "-b:a", "128k",
 		"-progress", "pipe:2", "-nostats", "-stats_period", "0.5",

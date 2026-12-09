@@ -30,7 +30,7 @@ func (u *UseCase) OpenLive(ctx context.Context, engine core.Record, token string
 	channels := slices.Clone(in.Channels)
 	slices.Sort(channels)
 	for i, ch := range channels {
-		if !liveID.MatchString(ch) || (ch == "arena-overview" || strings.HasPrefix(ch, gridPrefix)) || (i > 0 && channels[i-1] == ch) {
+		if !liveID.MatchString(ch) || (ch == "arena-overview" || strings.HasPrefix(ch, gridPrefix) || strings.HasPrefix(ch, model.ProgramFocusPrefix)) || (i > 0 && channels[i-1] == ch) {
 			return nil, apperror.ErrInvalid
 		}
 	}

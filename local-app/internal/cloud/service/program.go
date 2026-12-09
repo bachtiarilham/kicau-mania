@@ -31,21 +31,19 @@ func (b *Bridge) SendProgramAudio(ctx context.Context, batch model.ProgramAudioB
 	return b.call(ctx, p, http.MethodPost, currentProgramPath+"/audio-metrics", batch, nil)
 }
 
-func (b *Bridge) UpdateProgram(ctx context.Context, arena string, input model.ProgramRequest) (string, error) {
+func (b *Bridge) UpdateProgram(ctx context.Context, arena string, input model.ProgramRequest) (model.ProgramGrant, error) {
 	p, err := b.broadcastPairing()
 	if err != nil {
-		return "", err
+		return model.ProgramGrant{}, err
 	}
 	if p.ArenaID != arena {
-		return "", apperror.ErrConflict
+		return model.ProgramGrant{}, apperror.ErrConflict
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	var grant struct {
-		URL string `json:"url"`
-	}
+	var grant model.ProgramGrant
 	err = b.call(ctx, p, http.MethodPut, currentProgramPath, input, &grant)
-	return grant.URL, err
+	return grant, err
 }
 
 func (b *Bridge) LiveAds(ctx context.Context) (model.Playlist, error) {

@@ -14,21 +14,37 @@ import (
 type programCloud struct {
 	updates chan model.ProgramRequest
 	reject  atomic.Bool
+	focus   atomic.Bool
 }
 
 func (c *programCloud) ProgramPairing() (string, error) { return "42", nil }
-func (c *programCloud) UpdateProgram(_ context.Context, arena string, input model.ProgramRequest) (string, error) {
+func (c *programCloud) UpdateProgram(_ context.Context, arena string, input model.ProgramRequest) (model.ProgramGrant, error) {
 	c.updates <- input
 	if c.reject.Load() || arena != "42" {
-		return "", context.DeadlineExceeded
+		return model.ProgramGrant{}, context.DeadlineExceeded
 	}
 	if input.Mode == "ROUND" {
-		return "rtmps://grid.test", nil
+		grant := model.ProgramGrant{URL: "rtmps://grid.test"}
+		if c.focus.Load() {
+			grant.Focus = map[int]string{0: "rtmps://focus.test"}
+		}
+		return grant, nil
 	}
-	return "", nil
+	return model.ProgramGrant{}, nil
 }
 
-type testGrid struct{ stopped chan struct{} }
+type testGrid struct {
+	stopped      chan struct{}
+	focusStarted chan [2]string
+	focusStopped chan struct{}
+}
+
+func (g testGrid) PublishFocus(ctx context.Context, source, target string) error {
+	g.focusStarted <- [2]string{source, target}
+	<-ctx.Done()
+	g.focusStopped <- struct{}{}
+	return ctx.Err()
+}
 
 func (g testGrid) PublishGrid(ctx context.Context, _ []string, _ string, ready func()) error {
 	ready()
@@ -39,7 +55,7 @@ func (g testGrid) PublishGrid(ctx context.Context, _ []string, _ string, ready f
 
 func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 	cloud := &programCloud{updates: make(chan model.ProgramRequest, 30)}
-	grid := testGrid{stopped: make(chan struct{}, 5)}
+	grid := testGrid{stopped: make(chan struct{}, 5), focusStarted: make(chan [2]string, 1), focusStopped: make(chan struct{}, 1)}
 	var round atomic.Value
 	round.Store("")
 	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "42", round.Load().(string) },
@@ -57,7 +73,21 @@ func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 	round.Store("first")
 	first := awaitMode(t, cloud.updates, "ROUND")
 	awaitProgramState(t, p, "LIVE")
+	select {
+	case <-grid.focusStarted:
+		t.Fatal("published a camera before it was requested")
+	default:
+	}
+	cloud.focus.Store(true)
 	refresh := awaitMode(t, cloud.updates, "ROUND")
+	select {
+	case got := <-grid.focusStarted:
+		if got != [2]string{"rtsp://camera", "rtmps://focus.test"} {
+			t.Fatalf("incorrect focus relay: %v", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("focus relay was not started")
+	}
 	if len(ads.Tiles) != 0 || len(first.Tiles) != 1 || first.Tiles[0].Name != "Gantangan 1" {
 		t.Fatalf("unexpected public tiles: ads=%+v round=%+v", ads.Tiles, first.Tiles)
 	}
@@ -67,6 +97,12 @@ func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 	round.Store("")
 	awaitMode(t, cloud.updates, "ADS")
 	awaitGridStop(t, grid)
+	select {
+	case <-grid.focusStopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("focus relay was not stopped with the round")
+	}
+	cloud.focus.Store(false)
 	round.Store("second")
 	second := awaitMode(t, cloud.updates, "ROUND")
 	if first.RunID == "" || first.RunID == second.RunID || second.Instance != ads.Instance {

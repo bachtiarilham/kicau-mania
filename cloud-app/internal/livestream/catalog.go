@@ -103,13 +103,13 @@ func (c *Catalog) Run(ctx context.Context) {
 		if c.cloud != nil {
 			liveArenas := map[string]bool{}
 			for _, camera := range cameras {
-				if ready[camera.ID] && !strings.HasPrefix(camera.Name, "web-grid-") {
+				if ready[camera.ID] && !programChannel(camera.Name) {
 					liveArenas[camera.ArenaID] = true
 				}
 			}
 			visible = make([]Camera, 0, len(cameras))
 			for _, camera := range cameras {
-				if liveArenas[camera.ArenaID] && !strings.HasPrefix(camera.Name, "web-grid-") {
+				if liveArenas[camera.ArenaID] && !programChannel(camera.Name) {
 					visible = append(visible, camera)
 				}
 			}
@@ -152,6 +152,10 @@ func (c *Catalog) Run(ctx context.Context) {
 		case <-ticker.C:
 		}
 	}
+}
+
+func programChannel(name string) bool {
+	return strings.HasPrefix(name, "web-grid-") || strings.HasPrefix(name, model.ProgramFocusPrefix)
 }
 
 func (c *Catalog) readReady(ctx context.Context) (map[string]bool, error) {

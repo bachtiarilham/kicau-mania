@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"kicau.cloud/control/internal/media/model"
 )
@@ -15,15 +17,21 @@ type ProgramAd struct {
 	URL string `json:"url"`
 }
 
+type ProgramTile struct {
+	model.ProgramTile
+	FocusURL  string `json:"focus_url,omitempty"`
+	StreamURL string `json:"stream_url,omitempty"`
+}
+
 type Program struct {
-	ArenaID         string              `json:"arena_id"`
-	ArenaName       string              `json:"arena_name"`
-	Mode            string              `json:"mode"`
-	Revision        int64               `json:"revision"`
-	Ads             []ProgramAd         `json:"ads"`
-	StreamURL       string              `json:"stream_url,omitempty"`
-	AudioMetricsURL string              `json:"audio_metrics_url,omitempty"`
-	Tiles           []model.ProgramTile `json:"tiles,omitempty"`
+	ArenaID         string        `json:"arena_id"`
+	ArenaName       string        `json:"arena_name"`
+	Mode            string        `json:"mode"`
+	Revision        int64         `json:"revision"`
+	Ads             []ProgramAd   `json:"ads"`
+	StreamURL       string        `json:"stream_url,omitempty"`
+	AudioMetricsURL string        `json:"audio_metrics_url,omitempty"`
+	Tiles           []ProgramTile `json:"tiles,omitempty"`
 }
 
 func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
@@ -65,6 +73,23 @@ func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
 		p.AudioMetricsURL = ""
 		for i := range p.Ads {
 			p.Ads[i].URL = PublicProgramsPath + "/" + p.ArenaID + "/ads/" + p.Ads[i].ID
+		}
+		if p.Mode == model.ProgramModeRound {
+			prefix, hasRun := strings.CutSuffix(row.Path, "web-grid-"+row.RunID)
+			if row.RunID != "" {
+				for i := range p.Tiles {
+					tile := &p.Tiles[i]
+					if !tile.Focus {
+						continue
+					}
+					slot := strconv.Itoa(i)
+					tile.FocusURL = PublicProgramsPath + "/" + p.ArenaID + "/focus/" + row.RunID + "/" + slot
+					path := prefix + model.ProgramFocusPrefix + row.RunID + "-" + slot
+					if hasRun && managedPath.MatchString(path) && c.ready[path] {
+						tile.StreamURL = PublicHLSPrefix + path + HLSPlaylistSuffix
+					}
+				}
+			}
 		}
 		if p.Mode == model.ProgramModeRound && managedPath.MatchString(row.Path) && c.ready[row.Path] {
 			p.StreamURL = PublicHLSPrefix + row.Path + HLSPlaylistSuffix

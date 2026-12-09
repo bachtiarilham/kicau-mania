@@ -4,7 +4,7 @@ FROM asset.arenas WHERE id = $1::text::bigint AND is_active FOR UPDATE;
 
 -- name: LiveProgramGet
 SELECT jsonb_build_object('instance', p.instance_id, 'engine_id', p.engine_id::text,
-    'pairing_hash', p.pairing_hash, 'run_id', p.run_id, 'mode', p.mode,
+    'pairing_hash', p.pairing_hash, 'run_id', p.run_id, 'mode', p.mode, 'tiles', p.tiles,
     'active', a.is_active AND p.expires_at > now() AND e.revoked_at IS NULL AND e.token_hash = p.pairing_hash)
 FROM media.live_programs p JOIN media.ingest_engines e ON e.id = p.engine_id
 JOIN asset.arenas a ON a.id = p.arena_id
@@ -24,6 +24,12 @@ INSERT INTO media.live_grants (engine_id, session_id, channel_id, path, credenti
 VALUES ($1::text::bigint, $2, $3, $4, $5, $6, now() + interval '15 seconds')
 ON CONFLICT (engine_id, session_id, channel_id) DO UPDATE SET expires_at = excluded.expires_at,
     closed_at = NULL, credential_hash = excluded.credential_hash, pairing_hash = excluded.pairing_hash;
+
+-- name: LiveProgramFocusGrants
+SELECT jsonb_build_object('channel_id', channel_id)
+FROM media.live_grants
+WHERE engine_id = $1::text::bigint AND session_id = $2 AND pairing_hash = $3
+  AND starts_with(channel_id, 'web-focus-') AND closed_at IS NULL AND expires_at > now();
 
 -- name: LiveProgramCatalog
 SELECT jsonb_build_object('arena_id', a.id::text, 'arena_name', a.name, 'mode', p.mode,

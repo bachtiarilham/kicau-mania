@@ -8,12 +8,18 @@ type ProgramStatus struct {
 }
 
 type ProgramTile struct {
+	Focus  bool    `json:"focus,omitempty"`
 	Number int     `json:"number,omitempty"`
 	Name   string  `json:"name"`
 	X      float64 `json:"x"`
 	Y      float64 `json:"y"`
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
+}
+
+type ProgramGrant struct {
+	URL   string         `json:"url"`
+	Focus map[int]string `json:"focus,omitempty"`
 }
 
 type ProgramRequest struct {

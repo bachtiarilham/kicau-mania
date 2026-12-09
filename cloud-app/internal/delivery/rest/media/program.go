@@ -14,7 +14,8 @@ import (
 )
 
 type programBusiness interface {
-	SetProgram(context.Context, core.Record, string, model.ProgramRequest) (model.LiveGrant, error)
+	SetProgram(context.Context, core.Record, string, model.ProgramRequest) (model.ProgramGrant, error)
+	RequestProgramFocus(context.Context, string, string, string) error
 	LivePrograms(context.Context) ([]core.Record, error)
 	LiveAds(context.Context, core.Record) (model.Playlist, error)
 	UploadLiveAd(context.Context, core.Record, string, string, io.Reader) (model.Playlist, error)
@@ -69,8 +70,16 @@ func (h *Handler) programRoutes(engine *gin.RouterGroup) {
 	})
 }
 
-func (h *Handler) publicAdRoutes(r *gin.Engine) {
+func (h *Handler) publicProgramRoutes(r *gin.Engine) {
 	if uc, ok := h.UC.(programBusiness); ok {
+		r.PUT(model.LivestreamProgramsPath+"/:arena/focus/:run/:slot", func(c *gin.Context) {
+			c.Header("Cache-Control", "no-store")
+			if err := uc.RequestProgramFocus(c.Request.Context(), c.Param("arena"), c.Param("run"), c.Param("slot")); err != nil {
+				send(c, nil, err)
+				return
+			}
+			c.Status(http.StatusNoContent)
+		})
 		r.GET(model.LivestreamProgramsPath+"/:arena/ads/:id", func(c *gin.Context) {
 			c.Header("Cache-Control", "no-store")
 			url, err := uc.PublicLiveAd(c.Request.Context(), c.Param("arena"), c.Param("id"))

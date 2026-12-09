@@ -53,7 +53,7 @@ func ProgramTiles(cameras []model.ProgramAudioCamera, numbers []int) []model.Pro
 			number = numbers[i]
 		}
 		tiles[i] = model.ProgramTile{
-			Name: camera.Name, Number: number, X: float64(x) / gridWidth, Y: float64(y) / gridHeight,
+			Name: camera.Name, Number: number, Focus: true, X: float64(x) / gridWidth, Y: float64(y) / gridHeight,
 			Width: float64(layout.width) / gridWidth, Height: float64(layout.height) / gridHeight,
 		}
 	}
@@ -153,7 +153,7 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 		args = append(args, "-an")
 	}
 	started := make(chan struct{})
-	encoder, err := subprocess.StartWithInput(ctx, f.Binary, publicOutput(args, target), reader, &progress{ready: func() {
+	encoder, err := subprocess.StartWithInput(ctx, f.Binary, publicOutput(args, target, "23", "3M", "6M"), reader, &progress{ready: func() {
 		ready()
 		close(started)
 	}})
