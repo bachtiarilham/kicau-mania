@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync"
 
 	"kicau.local/edge/internal/apperror"
 	"kicau.local/edge/internal/camera/model"
@@ -22,6 +23,8 @@ type Catalog struct {
 	inputs []Input
 	byID   map[string]Input
 	base   string
+	mu     sync.RWMutex
+	crops  map[string][2]float64
 }
 
 type catalogURLError struct {
@@ -68,11 +71,23 @@ func New(inputs []Input, rtspBase string) (*Catalog, error) {
 // Inputs is reserved for infrastructure configuration; it contains credentials.
 func (c *Catalog) Inputs() []Input { return append([]Input(nil), c.inputs...) }
 func (c *Catalog) Channels() []model.Channel {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	out := make([]model.Channel, 0, len(c.inputs))
 	for _, in := range c.inputs {
-		out = append(out, model.Channel{ID: in.ID, GantanganNumber: in.GantanganNumber, CropX: in.CropX, CropY: in.CropY})
+		x, y := in.CropX, in.CropY
+		if crop, ok := c.crops[in.ID]; ok {
+			x, y = crop[0], crop[1]
+		}
+		out = append(out, model.Channel{ID: in.ID, GantanganNumber: in.GantanganNumber, CropX: x, CropY: y})
 	}
 	return out
+}
+
+func (c *Catalog) SetCrops(crops map[string][2]float64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.crops = crops
 }
 
 // HubRTSP resolves a channel to the local MediaMTX RTSP URL, never the upstream.

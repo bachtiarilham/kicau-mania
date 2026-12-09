@@ -224,4 +224,20 @@ func TestArenaSettingsApplyWithMediaMTX(t *testing.T) {
 	if state := read(); state.ApplyState != "ACTIVE" || state.NVRIP != applied.NVRIP {
 		t.Fatalf("changes remained pending after the relay stopped: %s", state.ApplyState)
 	}
+	liveRound := competition.Round{ArenaID: "test-arena", EventID: "event-1", RoundID: "round-2"}
+	if _, err := manager.roundClock.Start(liveRound); err != nil {
+		t.Fatal(err)
+	}
+	before := manager.current
+	zoom := read()
+	zoom.Channels[0].Calibration = &config.ArenaCalibration{WidthPercent: 70, HeightPercent: 80}
+	save(zoom)
+	manager.ApplyArenaSettings(rebind)
+	if state := read(); state.ApplyState != "ACTIVE" || state.ActiveRevision != state.Revision || manager.current != before {
+		t.Fatalf("zoom should be applied to the existing runtime during a round: %+v", state)
+	}
+	channel := manager.current.container.Channels.Channels()[0]
+	if channel.CropX != 0.7 || channel.CropY != 0.8 || manager.roundClock.Current().RoundID != liveRound.RoundID {
+		t.Fatalf("camera playback did not pick up the zoom during the current round: %+v", channel)
+	}
 }

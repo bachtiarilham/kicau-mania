@@ -24,6 +24,21 @@ func TestGantanganPositions(t *testing.T) {
 	}
 }
 
+func TestSameArenaExceptZoom(t *testing.T) {
+	active := Config{Channels: []Channel{{ID: "gantangan01", Source: "rtsp://192.168.1.20/live"}}}
+	next := Config{Channels: []Channel{{
+		ID: "gantangan01", Source: active.Channels[0].Source, IP: "192.168.1.20", GantanganNumber: 1,
+		Calibration: &ArenaCalibration{WidthPercent: 50, HeightPercent: 75},
+	}}}
+	if !SameArenaExceptZoom(active, next) {
+		t.Fatal("saving an existing camera's effective position and address must allow live zoom")
+	}
+	next.Channels[0].GantanganNumber = 2
+	if SameArenaExceptZoom(active, next) {
+		t.Fatal("moving the camera must use the general arena settings workflow")
+	}
+}
+
 func TestPercentCalibration(t *testing.T) {
 	for _, tt := range []struct {
 		name, data string

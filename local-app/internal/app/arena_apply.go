@@ -129,13 +129,22 @@ func (m *Coordinator) ApplyArenaSettings(rebind func(string) error) {
 	m.arenaMu.Lock()
 	raw, draft, err := m.arenaEnv()
 	m.arenaMu.Unlock()
-	if err != nil || draft == nil || draft.Failure != "" || m.applyFailure != "" || m.arenaBusy() {
+	if err != nil || draft == nil || draft.Failure != "" || m.applyFailure != "" {
 		return
 	}
 	prior := m.active
 	next, err := config.ArenaRuntime(prior, raw)
 	if err != nil {
 		m.failArenaApply(draft, "Pengaturan yang tersimpan tidak valid.")
+		return
+	}
+	if m.current != nil && config.SameArenaExceptZoom(prior, next) {
+		if failure := m.applyArenaCrop(next, raw, draft); failure != "" {
+			m.failArenaApply(draft, failure)
+		}
+		return
+	}
+	if m.arenaBusy() {
 		return
 	}
 	if next.RecordingsDir != prior.RecordingsDir && validateRecordingDir(next) != nil {
@@ -166,13 +175,8 @@ func (m *Coordinator) ApplyArenaSettings(rebind func(string) error) {
 
 	if failure == "" {
 		m.arenaMu.Lock()
-		live, err := config.ReadArenaEnv(prior)
-		switch {
-		case err != nil || config.ArenaRevision(live) != draft.BaseRevision:
-			failure = "File pengaturan berubah saat diterapkan. Muat ulang dan simpan kembali."
-		case config.WriteArenaEnv(prior.EnvPath, raw) != nil:
-			failure = "Konfigurasi aktif tidak bisa disimpan."
-		default:
+		failure = commitArenaEnv(prior, raw, draft.BaseRevision)
+		if failure == "" {
 			m.mu.Lock()
 			m.active, m.activeRevision, m.current, m.errorCode = next, config.ArenaRevision(raw), candidate, ""
 			m.shell = m.shellRouter(next)
@@ -201,6 +205,36 @@ func (m *Coordinator) ApplyArenaSettings(rebind func(string) error) {
 	}
 	m.mu.Unlock()
 	m.failArenaApply(draft, failure)
+}
+
+func (m *Coordinator) applyArenaCrop(next config.Config, raw string, draft *arenaDraft) string {
+	m.arenaMu.Lock()
+	defer m.arenaMu.Unlock()
+	if failure := commitArenaEnv(m.active, raw, draft.BaseRevision); failure != "" {
+		return failure
+	}
+	crops := make(map[string][2]float64, len(next.Channels))
+	for _, channel := range next.Channels {
+		x, y := channel.Calibration.Crop()
+		crops[channel.ID] = [2]float64{x, y}
+	}
+	m.mu.Lock()
+	m.current.container.ChannelCatalog.SetCrops(crops)
+	m.active, m.activeRevision = next, config.ArenaRevision(raw)
+	m.mu.Unlock()
+	_ = m.removeArenaDraft()
+	return ""
+}
+
+func commitArenaEnv(active config.Config, raw, baseRevision string) string {
+	live, err := config.ReadArenaEnv(active)
+	if err != nil || config.ArenaRevision(live) != baseRevision {
+		return "File pengaturan berubah saat diterapkan. Muat ulang dan simpan kembali."
+	}
+	if config.WriteArenaEnv(active.EnvPath, raw) != nil {
+		return "Konfigurasi aktif tidak bisa disimpan."
+	}
+	return ""
 }
 
 func (m *Coordinator) arenaBusy() bool {

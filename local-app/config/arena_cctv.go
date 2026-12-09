@@ -1,9 +1,50 @@
 package config
 
 import (
+	"maps"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
+
+func SameArenaExceptZoom(active, next Config) bool {
+	if active.Listen != next.Listen || active.RTSPListen != next.RTSPListen ||
+		active.LANServerIP != next.LANServerIP || active.NVRIP != next.NVRIP ||
+		active.RecordingsDir != next.RecordingsDir || !slices.Equal(active.JudgeReadCIDRs, next.JudgeReadCIDRs) ||
+		!maps.Equal(active.Destinations, next.Destinations) || len(active.Channels) != len(next.Channels) {
+		return false
+	}
+	activePositions := GantanganPositions(active.Channels)
+	nextPositions := GantanganPositions(next.Channels)
+	byID := make(map[string]Channel, len(active.Channels))
+	for _, channel := range active.Channels {
+		byID[channel.ID] = channel
+	}
+	for _, channel := range next.Channels {
+		old, found := byID[channel.ID]
+		if !found || old.Source != channel.Source || arenaCameraAddress(old) != arenaCameraAddress(channel) || old.MAC != channel.MAC ||
+			!sameHasAudio(old.HasAudio, channel.HasAudio) || activePositions[channel.ID] != nextPositions[channel.ID] {
+			return false
+		}
+	}
+	return true
+}
+
+func arenaCameraAddress(channel Channel) string {
+	if channel.IP != "" {
+		return channel.IP
+	}
+	source, err := url.Parse(channel.Source)
+	if err != nil {
+		return ""
+	}
+	return source.Hostname()
+}
+
+func sameHasAudio(a, b *bool) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
 
 type ArenaCalibration struct {
 	WidthPercent  float64 `json:"width_percent"`
