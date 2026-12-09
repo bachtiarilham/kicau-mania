@@ -7,6 +7,8 @@ import (
 	"kicau.cloud/control/internal/media/model"
 )
 
+const programFocusRoute = model.LivestreamProgramsPath + "/:arena/focus/:run/:slot"
+
 func operationAccess(path string) (tag, auth string) {
 	switch path {
 	case model.LivestreamProgramsPath + "/current" + model.AudioMetricsSuffix:
@@ -17,6 +19,8 @@ func operationAccess(path string) (tag, auth string) {
 		return "auth", ""
 	case model.LivestreamProgramsPath + "/current":
 		return "Livestream Programs", "EngineAuth"
+	case programFocusRoute:
+		return "Livestream Programs", ""
 	case model.LivestreamProgramsPath + "/current/ad-playlist", model.LivestreamAdUploadPath:
 		return "Livestream Ads", "EngineAuth"
 	case model.LivestreamProgramsPath + "/:arena/ads/:id":
@@ -69,6 +73,12 @@ func describeMediaPathParam(parameter object, path, method string) {
 		}
 	case "arena":
 		parameter["pattern"] = "^[1-9][0-9]*$"
+	case "run":
+		parameter["pattern"] = "^[a-f0-9]{32}$"
+	case "slot":
+		parameter["type"] = "integer"
+		parameter["minimum"] = 0
+		parameter["maximum"] = 23
 	}
 }
 
@@ -82,6 +92,7 @@ func addMediaSchemas(paths, definitions object) {
 	definitions["LivestreamPlaylistEdit"] = catalogSchema(reflect.TypeFor[model.PlaylistEdit]())
 	definitions["LivestreamPlaylist"] = catalogSchema(reflect.TypeFor[model.Playlist]())
 	definitions["LiveGrant"] = catalogSchema(reflect.TypeFor[model.LiveGrant]())
+	definitions["LivestreamProgramGrant"] = catalogSchema(reflect.TypeFor[model.ProgramGrant]())
 	definitions["SharedRecording"] = catalogSchema(reflect.TypeFor[model.PublicVideoWatch]())
 	addAudioMetricSchemas(paths, definitions)
 
@@ -101,7 +112,17 @@ func addMediaSchemas(paths, definitions object) {
 	}
 	programPath := model.LivestreamProgramsPath + "/current"
 	describe(programPath, "put", "Set the current arena program",
-		"The paired device selects OFF, ADS, or ROUND. ROUND returns the RTMPS grant for the composed stream.", "LiveGrant", false)
+		"The paired device selects OFF, ADS, or ROUND. ROUND returns the RTMPS publishing URL for the grid and the requested focus publishing URLs keyed by tile index.", "LivestreamProgramGrant", false)
+	focus := paths[model.LivestreamProgramsPath+"/{arena}/focus/{run}/{slot}"].(object)["put"].(object)
+	focus["summary"] = "Request a higher-quality livestream for one camera"
+	focus["operationId"] = "putLivestreamProgramFocus"
+	focus["description"] = "Send PUT to the tile's focus_url when the viewer selects the camera. Repeat every 5 seconds while focused. Play the tile's stream_url when it appears in the catalog."
+	responses := focus["responses"].(object)
+	for _, status := range []string{"200", "401", "403", "409"} {
+		delete(responses, status)
+	}
+	responses["204"] = object{"description": "Focus request accepted for 15 seconds"}
+	responses["429"].(object)["description"] = "Request rate limit exceeded"
 	describe(programPath+"/ad-playlist", "get", "Get the arena ad playlist",
 		"Read the current playlist and revision before editing.", "LivestreamPlaylist", false)
 	describe(programPath+"/ad-playlist", "put", "Replace the arena ad playlist",

@@ -16,6 +16,9 @@ func addPublicLivestream(paths, definitions object) {
 	fields["ads"].(object)["description"] = "Ordered ad playlist. Resolve each ad URL against the gateway origin."
 	fields["stream_url"].(object)["description"] = "Gateway-relative HLS playlist URL. Present only in ROUND when the stream is ready."
 	fields["audio_metrics_url"].(object)["description"] = "Gateway-relative history endpoint including run_id. Present when the ROUND stream and the camera roster are ready. Append from_ms and to_ms in Unix milliseconds."
+	tileFields := fields["tiles"].(object)["items"].(object)["properties"].(object)
+	tileFields["focus_url"].(object)["description"] = "Gateway-relative endpoint to request this camera's higher-quality stream."
+	tileFields["stream_url"].(object)["description"] = "Gateway-relative HLS playlist for the camera. Present when its focus stream is ready."
 	definitions["LivestreamProgramCatalog"] = program
 	definitions["LivestreamCameraCatalog"] = catalogSchema(reflect.TypeFor[livestream.PublicCatalog[livestream.Stream]]())
 
@@ -23,8 +26,8 @@ func addPublicLivestream(paths, definitions object) {
 		"Mobile and web viewer flow:\n\n"+
 			"1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n"+
 			"2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n"+
-			"3. In ROUND, play stream_url using an HLS player when the URL appears. Keep playing available ads while the stream is unavailable or starting. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n"+
-			"4. Resolve stream_url and ads[].url against the same HTTPS origin as this catalog. The HLS player fetches playlists and segments through the gateway.",
+			"3. In ROUND, play the program's stream_url when it appears. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n"+
+			"4. When a viewer focuses on a camera, request its focus_url and switch to its stream_url when ready. See [Request a higher-quality livestream](#/Livestream%20Programs/putLivestreamProgramFocus). Resolve media and focus URLs against the same HTTPS origin as this catalog.",
 		[]string{"application/json", "text/plain"}, nil, catalogResponses("LivestreamProgramCatalog"))
 	paths[livestream.PublicStreamsPath] = publicLivestreamGet("Livestream Cameras", "getLivestreamCameras", "Get the camera catalog",
 		"Camera-level catalog for existing viewers. Use "+livestream.PublicProgramsPath+" for the arena program shown by the web and mobile viewer.",
@@ -81,6 +84,8 @@ func catalogSchema(value reflect.Type) object {
 		return object{"type": "number", "format": "double"}
 	case reflect.Slice:
 		return object{"type": "array", "items": catalogSchema(value.Elem())}
+	case reflect.Map:
+		return object{"type": "object", "additionalProperties": catalogSchema(value.Elem())}
 	case reflect.Struct:
 		properties := object{}
 		var required []string

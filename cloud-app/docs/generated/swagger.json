@@ -510,6 +510,13 @@
               "tiles": {
                 "items": {
                   "properties": {
+                    "focus": {
+                      "type": "boolean"
+                    },
+                    "focus_url": {
+                      "description": "Gateway-relative endpoint to request this camera's higher-quality stream.",
+                      "type": "string"
+                    },
                     "height": {
                       "format": "double",
                       "type": "number"
@@ -519,6 +526,10 @@
                     },
                     "number": {
                       "type": "integer"
+                    },
+                    "stream_url": {
+                      "description": "Gateway-relative HLS playlist for the camera. Present when its focus stream is ready.",
+                      "type": "string"
                     },
                     "width": {
                       "format": "double",
@@ -566,6 +577,27 @@
       ],
       "type": "object"
     },
+    "LivestreamProgramGrant": {
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "focus": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel_id",
+        "url"
+      ],
+      "type": "object"
+    },
     "LivestreamProgramUpdate": {
       "properties": {
         "instance": {
@@ -586,6 +618,9 @@
         "tiles": {
           "items": {
             "properties": {
+              "focus": {
+                "type": "boolean"
+              },
               "height": {
                 "format": "double",
                 "type": "number"
@@ -7532,7 +7567,7 @@
     },
     "/api/v1/media/livestream-programs": {
       "get": {
-        "description": "Mobile and web viewer flow:\n\n1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n3. In ROUND, play stream_url using an HLS player when the URL appears. Keep playing available ads while the stream is unavailable or starting. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n4. Resolve stream_url and ads[].url against the same HTTPS origin as this catalog. The HLS player fetches playlists and segments through the gateway.",
+        "description": "Mobile and web viewer flow:\n\n1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n3. In ROUND, play the program's stream_url when it appears. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n4. When a viewer focuses on a camera, request its focus_url and switch to its stream_url when ready. See [Request a higher-quality livestream](#/Livestream%20Programs/putLivestreamProgramFocus). Resolve media and focus URLs against the same HTTPS origin as this catalog.",
         "operationId": "getLivestreamPrograms",
         "produces": [
           "application/json",
@@ -7564,7 +7599,7 @@
         "consumes": [
           "application/json"
         ],
-        "description": "The paired device selects OFF, ADS, or ROUND. ROUND returns the RTMPS grant for the composed stream.",
+        "description": "The paired device selects OFF, ADS, or ROUND. ROUND returns the RTMPS publishing URL for the grid and the requested focus publishing URLs keyed by tile index.",
         "parameters": [
           {
             "in": "body",
@@ -7589,7 +7624,7 @@
                 {
                   "properties": {
                     "data": {
-                      "$ref": "#/definitions/LiveGrant"
+                      "$ref": "#/definitions/LivestreamProgramGrant"
                     }
                   },
                   "type": "object"
@@ -8196,6 +8231,73 @@
         "summary": "Get per-camera audio history for live playback",
         "tags": [
           "Livestream Audio Metrics"
+        ]
+      }
+    },
+    "/api/v1/media/livestream-programs/{arena}/focus/{run}/{slot}": {
+      "put": {
+        "description": "Send PUT to the tile's focus_url when the viewer selects the camera. Repeat every 5 seconds while focused. Play the tile's stream_url when it appears in the catalog.",
+        "operationId": "putLivestreamProgramFocus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "arena",
+            "pattern": "^[1-9][0-9]*$",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "path",
+            "name": "run",
+            "pattern": "^[a-f0-9]{32}$",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "path",
+            "maximum": 23,
+            "minimum": 0,
+            "name": "slot",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "204": {
+            "description": "Focus request accepted for 15 seconds"
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Request rate limit exceeded",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [],
+        "summary": "Request a higher-quality livestream for one camera",
+        "tags": [
+          "Livestream Programs"
         ]
       }
     },

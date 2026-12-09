@@ -69,7 +69,8 @@ func main() {
 				object{"in": "query", "name": "name", "required": true, "type": "string", "description": "Filename with a .mp4 extension."},
 				object{"in": "body", "name": "video", "required": true, "schema": object{"type": "string", "format": "binary", "description": "Raw MP4 bytes, up to 128 MiB."}})
 		} else if (route.Method == "POST" || route.Method == "PUT" || route.Method == "PATCH") &&
-			route.Path != "/api/v1/arenas/:arena/gantangan/defaults" && !strings.HasSuffix(route.Path, "/completion") && !strings.HasSuffix(route.Path, "/deliveries/whatsapp") {
+			route.Path != "/api/v1/arenas/:arena/gantangan/defaults" && route.Path != programFocusRoute &&
+			!strings.HasSuffix(route.Path, "/completion") && !strings.HasSuffix(route.Path, "/deliveries/whatsapp") {
 			name := bodyName(route.Path)
 			op["consumes"] = []string{"application/json"}
 			schema := any(object{"type": "object"})
