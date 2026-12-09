@@ -19,11 +19,10 @@ import (
 	cameraRepo "kicau.local/edge/internal/camera/repository"
 	"kicau.local/edge/internal/infra/ffmpeg"
 	"kicau.local/edge/internal/infra/storage/filesystem"
-	recordingModel "kicau.local/edge/internal/recording/model"
 )
 
 func (m *Coordinator) Arena(ctx context.Context) (config.ArenaSettings, error) {
-	settings, err := config.ReadArena(m.base)
+	settings, err := m.arenaSettings()
 	if err != nil {
 		return settings, arenaConfigError(err)
 	}
@@ -37,59 +36,91 @@ func (m *Coordinator) Arena(ctx context.Context) (config.ArenaSettings, error) {
 }
 
 func (m *Coordinator) SaveArena(settings config.ArenaSettings) error {
+	valid := false
 	for _, network := range m.Networks() {
 		if network.IP == settings.ServerIP {
-			m.ops.Lock()
-			defer m.ops.Unlock()
-			m.arenaMu.Lock()
-			defer m.arenaMu.Unlock()
-			if settings.RecordingsDir != nil {
-				target := strings.TrimSpace(*settings.RecordingsDir)
-				if target != "" {
-					target = filepath.Clean(target)
-				}
-				if target != m.base.RecordingsDir {
-					m.mu.RLock()
-					active := m.current
-					m.mu.RUnlock()
-					if active != nil {
-						session, err := active.container.Sessions.Current(context.Background())
-						if err != nil {
-							return err
-						}
-						if session != nil && !recordingModel.Terminal(session.State) {
-							return apperror.Public(apperror.ErrConflict, "Tunggu rekaman dan finalisasi selesai.")
-						}
-					}
-					if target == "" {
-						target = filepath.Join(m.base.DataDir, "recordings")
-						if err := os.MkdirAll(target, 0700); err != nil {
-							return apperror.Public(apperror.ErrInvalid, "Folder rekaman bawaan tidak dapat dibuat.")
-						}
-					}
-					if !filepath.IsAbs(target) || strings.HasPrefix(filepath.VolumeName(target), `\\`) {
-						return apperror.Public(apperror.ErrInvalid, "Pilih folder pada drive lokal PC operator.")
-					}
-					probe, err := os.CreateTemp(target, ".recording-test-*")
-					if err != nil {
-						return apperror.Public(apperror.ErrInvalid, "Folder tidak tersedia atau Local App tidak dapat menulis ke folder itu.")
-					}
-					probe.Close()
-					os.Remove(probe.Name())
-					free, err := (filesystem.Disk{}).Free(target)
-					if err != nil || free < m.base.MinFreeBytes {
-						return apperror.Public(apperror.ErrInvalid, "Ruang kosong di drive rekaman tidak mencukupi.")
-					}
-				}
-			}
-			return arenaConfigError(config.SaveArena(m.base, settings))
+			valid = true
+			break
 		}
 	}
-	return &apperror.Message{Kind: apperror.ErrInvalid, Text: "Pilih IP yang terpasang pada PC operator."}
+	if !valid {
+		return apperror.Public(apperror.ErrInvalid, "Pilih IP yang terpasang pada PC operator.")
+	}
+	m.ops.Lock()
+	defer m.ops.Unlock()
+	m.arenaMu.Lock()
+	defer m.arenaMu.Unlock()
+
+	live, err := config.ReadArenaEnv(m.base)
+	if err != nil {
+		return arenaConfigError(err)
+	}
+	draft, err := m.readArenaDraft()
+	if err != nil {
+		return arenaConfigError(err)
+	}
+	current := live
+	revision := config.ArenaRevision(live)
+	if draft != nil && draft.BaseRevision == revision {
+		current = draft.Env
+	}
+	updated, err := config.PrepareArena(m.active, current, settings)
+	if err != nil {
+		return arenaConfigError(err)
+	}
+	next, err := config.ArenaRuntime(m.active, updated)
+	if err != nil {
+		return arenaConfigError(err)
+	}
+	if next.RecordingsDir != m.active.RecordingsDir {
+		if err := validateRecordingDir(next); err != nil {
+			return err
+		}
+	}
+	if updated == live {
+		if err := m.removeArenaDraft(); err != nil {
+			return arenaConfigError(err)
+		}
+	} else if err := m.writeArenaDraft(arenaDraft{BaseRevision: revision, Env: updated}); err != nil {
+		return arenaConfigError(err)
+	}
+	m.applyFailure = ""
+	select {
+	case m.arenaWake <- struct{}{}:
+	default:
+	}
+	return nil
+}
+
+func validateRecordingDir(c config.Config) error {
+	target := c.RecordingsDir
+	if target == "" {
+		target = filepath.Join(c.DataDir, "recordings")
+		if err := os.MkdirAll(target, 0700); err != nil {
+			return apperror.Public(apperror.ErrInvalid, "Folder rekaman bawaan tidak dapat dibuat.")
+		}
+	}
+	probe, err := os.CreateTemp(target, ".recording-test-*")
+	if err != nil {
+		return apperror.Public(apperror.ErrInvalid, "Folder tidak tersedia atau Local App tidak dapat menulis ke folder itu.")
+	}
+	probe.Close()
+	os.Remove(probe.Name())
+	free, err := (filesystem.Disk{}).Free(target)
+	if err != nil || free < c.MinFreeBytes {
+		return apperror.Public(apperror.ErrInvalid, "Ruang kosong di drive rekaman tidak mencukupi.")
+	}
+	return nil
 }
 
 func (m *Coordinator) TestArenaCamera(ctx context.Context, camera config.ArenaChannel) (any, error) {
-	source, err := config.ArenaSource(m.base, camera)
+	m.arenaMu.Lock()
+	raw, _, err := m.arenaEnv()
+	m.arenaMu.Unlock()
+	if err != nil {
+		return nil, arenaConfigError(err)
+	}
+	source, err := config.ArenaSourceFromEnv(m.base, raw, camera)
 	if err != nil {
 		return nil, arenaConfigError(err)
 	}

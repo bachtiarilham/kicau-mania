@@ -39,7 +39,7 @@ func TestDesktopRealSaving(t *testing.T) {
 	}
 	dir := t.TempDir()
 	cfg := config.Config{AccessMode: "lan", Listen: "127.0.0.1:8090", LocalControlToken: strings.Repeat("n", 64), Token: strings.Repeat("t", 64), ArenaID: "native-arena", EngineID: "native-engine", DataDir: dir, RuntimeDir: filepath.Join(dir, "runtime"), MediaConfig: filepath.Join(dir, "runtime", "mediamtx.json"), MediaMTX: relay, FFmpeg: ffmpeg, FFprobe: probe, RTSPListen: rtsp, RTSPBase: "rtsp://" + rtsp, ReadCIDRs: []string{"127.0.0.1/32"}, Channels: []config.Channel{{ID: "g01", Source: source}}, SampleRate: 16000, Threshold: -35, MaxRound: time.Minute, MinFreeBytes: 1}
-	runtime, e := startRuntime(context.Background(), cfg)
+	runtime, e := startRuntime(context.Background(), cfg, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -165,7 +165,7 @@ func TestDesktopRealSaving(t *testing.T) {
 	}
 	runtime.close()
 	runtime = nil
-	restarted, err := startRuntime(context.Background(), cfg)
+	restarted, err := startRuntime(context.Background(), cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

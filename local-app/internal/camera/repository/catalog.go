@@ -42,8 +42,8 @@ func New(inputs []Input, rtspBase string) (*Catalog, error) {
 	if base.Scheme != "rtsp" || base.Host == "" {
 		return nil, fmt.Errorf("invalid local RTSP hub address")
 	}
-	if len(inputs) < 1 || len(inputs) > 25 {
-		return nil, fmt.Errorf("NVR requires 1..25 channels")
+	if len(inputs) > 25 {
+		return nil, fmt.Errorf("NVR supports up to 25 channels")
 	}
 	c := &Catalog{inputs: append([]Input(nil), inputs...), byID: map[string]Input{}, base: strings.TrimRight(rtspBase, "/")}
 	for _, in := range inputs {

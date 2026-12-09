@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -33,19 +34,24 @@ import (
 )
 
 type Coordinator struct {
-	mu         sync.RWMutex
-	ops        sync.Mutex
-	ctx        context.Context
-	base       config.Config
-	shell      http.Handler
-	current    *engineRuntime
-	errorCode  string
-	closed     bool
-	setup      *setupDelivery.Handler
-	arenaMu    sync.Mutex
-	rounds     *competitionDelivery.Handler
-	roundClock *competitionUsecase.Rounds
-	bridge     *cloudMedia.Bridge
+	mu             sync.RWMutex
+	ops            sync.Mutex
+	ctx            context.Context
+	base           config.Config
+	active         config.Config
+	activeRevision string
+	applying       bool
+	applyFailure   string
+	shell          http.Handler
+	current        *engineRuntime
+	errorCode      string
+	closed         bool
+	setup          *setupDelivery.Handler
+	arenaMu        sync.Mutex
+	arenaWake      chan struct{}
+	rounds         *competitionDelivery.Handler
+	roundClock     *competitionUsecase.Rounds
+	bridge         *cloudMedia.Bridge
 }
 
 func NewCoordinator(ctx context.Context, c config.Config) (*Coordinator, error) {
@@ -57,7 +63,10 @@ func NewCoordinator(ctx context.Context, c config.Config) (*Coordinator, error) 
 		return nil, e
 	}
 	c.LocalControlToken = hex.EncodeToString(secret[:])
-	m := &Coordinator{ctx: ctx, base: c}
+	m := &Coordinator{ctx: ctx, base: c, active: c, arenaWake: make(chan struct{}, 1)}
+	if raw, err := config.ReadArenaEnv(c); err == nil {
+		m.activeRevision = config.ArenaRevision(raw)
+	}
 	m.setup = setupDelivery.New(m, c.LocalControlToken)
 	m.roundClock = competitionUsecase.NewRounds(time.Now)
 	m.rounds = competitionDelivery.New(m.roundClock)
@@ -66,8 +75,12 @@ func NewCoordinator(ctx context.Context, c config.Config) (*Coordinator, error) 
 		return nil, e
 	}
 	m.bridge = bridge
-	m.shell = delivery.Router(c, delivery.Handlers{Setup: m.setup, Desktop: &desktopDelivery.Handler{Cloud: bridge, UnpairReady: m.cloudUnpairReady}, Rounds: m.rounds, Program: &streamingDelivery.ProgramHandler{Ads: bridge}})
+	m.shell = m.shellRouter(c)
 	return m, nil
+}
+
+func (m *Coordinator) shellRouter(c config.Config) http.Handler {
+	return delivery.Router(c, delivery.Handlers{Setup: m.setup, Desktop: &desktopDelivery.Handler{Cloud: m.bridge, UnpairReady: m.cloudUnpairReady}, Rounds: m.rounds, Program: &streamingDelivery.ProgramHandler{Ads: m.bridge}})
 }
 
 func (m *Coordinator) Restore() {
@@ -88,7 +101,7 @@ func (m *Coordinator) Restore() {
 	if alreadyConfigured {
 		return
 	}
-	runtime, e := m.launch()
+	runtime, e := m.launch(m.active)
 	m.mu.Lock()
 	if e != nil {
 		m.errorCode = "ENGINE_START_FAILED"
@@ -104,12 +117,13 @@ func (m *Coordinator) Restore() {
 	m.mu.Unlock()
 }
 
-func (m *Coordinator) launch() (*engineRuntime, error) {
-	c := m.base
-	r, e := startRuntime(m.ctx, c)
+func (m *Coordinator) launch(c config.Config) (*engineRuntime, error) {
+	c.Channels = slices.Clone(c.Channels)
+	r, e := startRuntime(m.ctx, c, m.bridge)
 	if e != nil {
 		return nil, e
 	}
+	r.channels = c.Channels
 	r.container.Handlers.Setup = m.setup
 	r.container.Handlers.Rounds = m.rounds
 	r.container.Handlers.Desktop.UnpairReady = m.cloudUnpairReady
@@ -151,6 +165,21 @@ func (m *Coordinator) launch() (*engineRuntime, error) {
 	r.container.Handlers.Program = &streamingDelivery.ProgramHandler{Program: r.program, Ads: m.bridge}
 	r.container.Sessions.SetCompetitionCompletion(m.roundClock.Completed)
 	r.handler = delivery.Router(c, r.container.Handlers)
+	if c.CloudCommandsURL != "" {
+		if err := r.container.Background.Loop("cloud-commands", 5*time.Second, func(ctx context.Context) error {
+			if !m.ops.TryLock() {
+				return nil
+			}
+			defer m.ops.Unlock()
+			if m.current != r {
+				return nil
+			}
+			return r.container.Commands.Poll(ctx)
+		}); err != nil {
+			r.close()
+			return nil, err
+		}
+	}
 	return r, nil
 }
 
@@ -173,8 +202,14 @@ func (m *Coordinator) Check(ctx context.Context) []setupDelivery.Diagnostic {
 }
 
 func (m *Coordinator) Configuration(ctx context.Context) (setupDelivery.Configuration, error) {
-	channels := make([]setupDelivery.ViewChannel, len(m.base.Channels))
-	for i, ch := range m.base.Channels {
+	m.mu.RLock()
+	active := m.active
+	if m.current != nil {
+		active.Channels = m.current.channels
+	}
+	m.mu.RUnlock()
+	channels := make([]setupDelivery.ViewChannel, len(active.Channels))
+	for i, ch := range active.Channels {
 		masked, hasCreds := setupDelivery.MaskSource(ch.Source)
 		hasAudio := true
 		if ch.HasAudio != nil {
@@ -188,7 +223,7 @@ func (m *Coordinator) Configuration(ctx context.Context) (setupDelivery.Configur
 			HasCredentials: hasCreds,
 		}
 	}
-	lanIP := m.base.LANServerIP
+	lanIP := active.LANServerIP
 	if lanIP == "" {
 		nets := network.Interfaces()
 		if len(nets) > 0 {
@@ -198,19 +233,22 @@ func (m *Coordinator) Configuration(ctx context.Context) (setupDelivery.Configur
 	return setupDelivery.Configuration{
 		Version:  1,
 		LANIP:    lanIP,
-		NVRIP:    m.base.NVRIP,
-		NVRMAC:   m.base.NVRMAC,
+		NVRIP:    active.NVRIP,
+		NVRMAC:   active.NVRMAC,
 		Channels: channels,
 	}, nil
 }
 
 func (m *Coordinator) Status(ctx context.Context) setupDelivery.RuntimeStatus {
 	m.mu.RLock()
-	r, code := m.current, m.errorCode
+	r, code, active := m.current, m.errorCode, m.active
+	if r != nil {
+		active.Channels = r.channels
+	}
 	m.mu.RUnlock()
 
-	channels := make([]setupDelivery.ViewChannel, len(m.base.Channels))
-	for i, ch := range m.base.Channels {
+	channels := make([]setupDelivery.ViewChannel, len(active.Channels))
+	for i, ch := range active.Channels {
 		masked, hasCreds := setupDelivery.MaskSource(ch.Source)
 		hasAudio := true
 		if ch.HasAudio != nil {
@@ -232,9 +270,9 @@ func (m *Coordinator) Status(ctx context.Context) setupDelivery.RuntimeStatus {
 		Advice:                   setupDelivery.Advice(code),
 		Channels:                 channels,
 		Targets:                  []string{},
-		APIURLs:                  []string{m.apiOrigin(m.base.LANServerIP)},
+		APIURLs:                  []string{apiOrigin(active)},
 	}
-	for target := range m.base.Destinations {
+	for target := range active.Destinations {
 		status.Targets = append(status.Targets, target)
 	}
 	sort.Strings(status.Targets)
@@ -281,12 +319,12 @@ func (m *Coordinator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handler.ServeHTTP(w, r)
 }
 
-func (m *Coordinator) apiOrigin(ip string) string {
-	if m.base.LocalPublicURL != "" {
-		return m.base.LocalPublicURL
+func apiOrigin(active config.Config) string {
+	if active.LocalPublicURL != "" {
+		return active.LocalPublicURL
 	}
-	_, port, _ := net.SplitHostPort(m.base.Listen)
-	return "http://" + net.JoinHostPort(ip, port)
+	_, port, _ := net.SplitHostPort(active.Listen)
+	return "http://" + net.JoinHostPort(active.LANServerIP, port)
 }
 
 func (m *Coordinator) Close() {
@@ -303,6 +341,7 @@ func (m *Coordinator) Close() {
 }
 
 type engineRuntime struct {
+	channels  []config.Channel
 	container *Container
 	handler   http.Handler
 	cancel    context.CancelFunc
@@ -311,9 +350,9 @@ type engineRuntime struct {
 	program   *streamingUsecase.Program
 }
 
-func startRuntime(parent context.Context, c config.Config) (*engineRuntime, error) {
+func startRuntime(parent context.Context, c config.Config, bridge *cloudMedia.Bridge) (*engineRuntime, error) {
 	ctx, cancel := context.WithCancel(parent)
-	container, e := NewContainer(ctx, c)
+	container, e := newContainer(ctx, c, bridge)
 	if e != nil {
 		cancel()
 		return nil, e
@@ -361,9 +400,6 @@ func startRuntime(parent context.Context, c config.Config) (*engineRuntime, erro
 	if e = container.Background.Start(); e != nil {
 		r.close()
 		return nil, e
-	}
-	if c.CloudCommandsURL != "" {
-		container.Background.Loop("cloud-commands", 5*time.Second, container.Commands.Poll)
 	}
 	if c.CloudHeartbeatURL != "" {
 		container.Background.Loop("heartbeat", c.HeartbeatInterval, container.Engine.Heartbeat)

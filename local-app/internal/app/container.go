@@ -78,6 +78,10 @@ func NewMedia(c config.Config) (*cameraRepo.Catalog, *mediamtx.Server, error) {
 	return catalog, mediaServer, nil
 }
 func NewContainer(ctx context.Context, c config.Config) (*Container, error) {
+	return newContainer(ctx, c, nil)
+}
+
+func newContainer(ctx context.Context, c config.Config, bridge *cloudMedia.Bridge) (*Container, error) {
 	var wg sync.WaitGroup
 	errCh := make(chan error, len(c.Channels))
 	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -131,9 +135,11 @@ func NewContainer(ctx context.Context, c config.Config) (*Container, error) {
 	if err != nil {
 		return nil, err
 	}
-	bridge, err := cloudMedia.New(filepath.Join(c.DataDir, "cloud-media"))
-	if err != nil {
-		return nil, err
+	if bridge == nil {
+		bridge, err = cloudMedia.New(filepath.Join(c.DataDir, "cloud-media"))
+		if err != nil {
+			return nil, err
+		}
 	}
 	var objectStorage recordingUC.Storage
 	if c.AccessMode == "lan" {

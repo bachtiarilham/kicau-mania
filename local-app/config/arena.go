@@ -37,6 +37,9 @@ type ArenaSettings struct {
 	Revision               string               `json:"revision"`
 	RecordingsDir          *string              `json:"recordings_dir,omitempty"`
 	EffectiveRecordingsDir string               `json:"effective_recordings_dir,omitempty"`
+	ActiveRevision         string               `json:"active_revision,omitempty"`
+	ApplyState             string               `json:"apply_state,omitempty"`
+	ApplyError             string               `json:"apply_error,omitempty"`
 }
 
 type ArenaChannel struct {
@@ -49,7 +52,15 @@ type ArenaChannel struct {
 }
 
 func ReadArena(base Config) (ArenaSettings, error) {
-	settings, channels, _, err := readArena(base)
+	raw, err := ReadArenaEnv(base)
+	if err != nil {
+		return ArenaSettings{}, err
+	}
+	return ArenaView(base, raw)
+}
+
+func ArenaView(base Config, raw string) (ArenaSettings, error) {
+	settings, channels, err := readArena(base, raw)
 	if err != nil {
 		return ArenaSettings{}, err
 	}
@@ -70,7 +81,15 @@ func ReadArena(base Config) (ArenaSettings, error) {
 }
 
 func ArenaSource(base Config, camera ArenaChannel) (string, error) {
-	_, saved, _, err := readArena(base)
+	raw, err := ReadArenaEnv(base)
+	if err != nil {
+		return "", err
+	}
+	return ArenaSourceFromEnv(base, raw, camera)
+}
+
+func ArenaSourceFromEnv(base Config, raw string, camera ArenaChannel) (string, error) {
+	_, saved, err := readArena(base, raw)
 	if err != nil {
 		return "", err
 	}
@@ -82,18 +101,30 @@ func ArenaSource(base Config, camera ArenaChannel) (string, error) {
 }
 
 func SaveArena(base Config, settings ArenaSettings) error {
-	current, saved, original, err := readArena(base)
+	original, err := ReadArenaEnv(base)
 	if err != nil {
 		return err
 	}
+	updated, err := PrepareArena(base, original, settings)
+	if err != nil {
+		return err
+	}
+	return WriteArenaEnv(base.EnvPath, updated)
+}
+
+func PrepareArena(base Config, original string, settings ArenaSettings) (string, error) {
+	current, saved, err := readArena(base, original)
+	if err != nil {
+		return "", err
+	}
 	if settings.Revision != current.Revision {
-		return ErrArenaConflict
+		return "", ErrArenaConflict
 	}
 	directory := *current.RecordingsDir
 	if settings.RecordingsDir != nil {
 		directory = strings.TrimSpace(*settings.RecordingsDir)
 		if directory != "" && !localRecordingDirectory(directory) {
-			return ErrArenaInvalid
+			return "", ErrArenaInvalid
 		}
 		if directory != "" {
 			directory = filepath.Clean(directory)
@@ -101,16 +132,16 @@ func SaveArena(base Config, settings ArenaSettings) error {
 	}
 	base.RecordingsDir = directory
 	if !arenaIPv4(settings.ServerIP) || settings.NVRIP != "" && !arenaIPv4(settings.NVRIP) {
-		return ErrArenaInvalid
+		return "", ErrArenaInvalid
 	}
 	if len(settings.JudgeIPs) > 4 || len(settings.Channels) > 25 {
-		return ErrArenaInvalid
+		return "", ErrArenaInvalid
 	}
 	judges := make([]string, 0, len(settings.JudgeIPs))
 	seen := map[string]bool{settings.ServerIP: true}
 	for _, judge := range settings.JudgeIPs {
 		if !arenaIPv4(judge) || seen[judge] {
-			return ErrArenaInvalid
+			return "", ErrArenaInvalid
 		}
 		seen[judge] = true
 		judges = append(judges, judge+"/32")
@@ -122,14 +153,14 @@ func SaveArena(base Config, settings ArenaSettings) error {
 		}
 		source, err := arenaSource(camera, saved)
 		if err != nil {
-			return err
+			return "", err
 		}
 		ip := camera.IP
 		if ip == "" {
 			ip = source.Hostname()
 		}
 		if !arenaIPv4(ip) && ip != source.Hostname() {
-			return ErrArenaInvalid
+			return "", ErrArenaInvalid
 		}
 		next := Channel{
 			ID: camera.ID, IP: ip, Source: source.String(),
@@ -149,7 +180,7 @@ func SaveArena(base Config, settings ArenaSettings) error {
 	base.LANServerIP, base.NVRIP, base.JudgeReadCIDRs, base.Channels = settings.ServerIP, settings.NVRIP, judges, channels
 	_, rtspPort, err := net.SplitHostPort(base.RTSPListen)
 	if err != nil {
-		return ErrArenaInvalid
+		return "", ErrArenaInvalid
 	}
 	rtspHost := "127.0.0.1"
 	if len(judges) > 0 {
@@ -159,18 +190,18 @@ func SaveArena(base Config, settings ArenaSettings) error {
 	if len(judges) > 0 {
 		httpHost, httpPort, err := net.SplitHostPort(base.Listen)
 		if err != nil {
-			return ErrArenaInvalid
+			return "", ErrArenaInvalid
 		}
 		if strings.EqualFold(httpHost, "localhost") || net.ParseIP(httpHost).IsLoopback() {
 			base.Listen = net.JoinHostPort("0.0.0.0", httpPort)
 		}
 	}
 	if validate(base) != nil {
-		return ErrArenaInvalid
+		return "", ErrArenaInvalid
 	}
 	encoded, err := json.Marshal(channels)
 	if err != nil {
-		return err
+		return "", err
 	}
 	changes := map[string]string{
 		"LAN_SERVER_IP": base.LANServerIP, "NVR_IP": base.NVRIP,
@@ -181,43 +212,46 @@ func SaveArena(base Config, settings ArenaSettings) error {
 	if settings.PublicStreams != nil {
 		values, err := godotenv.Unmarshal(original)
 		if err != nil {
-			return ErrArenaInvalid
+			return "", ErrArenaInvalid
 		}
 		destinations, err := arenaDestinations(base, values)
 		if err != nil {
-			return err
+			return "", err
 		}
 		destinations, err = updatePublicStreams(destinations, channels, *settings.PublicStreams)
 		if err != nil {
-			return err
+			return "", err
 		}
 		base.Destinations = destinations
 		if validate(base) != nil {
-			return ErrArenaInvalid
+			return "", ErrArenaInvalid
 		}
 		targets, err := json.Marshal(destinations)
 		if err != nil {
-			return err
+			return "", err
 		}
 		changes[restreamTargetsKey] = string(targets)
 	}
-	updated, err := patchEnv(original, changes)
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(base.EnvPath), ".arena-env-*")
+	return patchEnv(original, changes)
+}
+
+func WriteArenaEnv(path, contents string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".arena-env-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	_, err = tmp.WriteString(updated)
+	_, err = tmp.WriteString(contents)
+	if err == nil {
+		err = tmp.Sync()
+	}
 	if closeErr := tmp.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), base.EnvPath)
+	return os.Rename(tmp.Name(), path)
 }
 
 func localRecordingDirectory(dir string) bool {
@@ -251,14 +285,23 @@ func arenaSource(camera ArenaChannel, saved []Channel) (*url.URL, error) {
 	return source, nil
 }
 
-func readArena(base Config) (ArenaSettings, []Channel, string, error) {
+func ReadArenaEnv(base Config) (string, error) {
 	raw, err := os.ReadFile(base.EnvPath)
 	if err != nil {
-		return ArenaSettings{}, nil, "", ErrArenaUnavailable
+		return "", ErrArenaUnavailable
 	}
-	values, err := godotenv.UnmarshalBytes(raw)
+	return string(raw), nil
+}
+
+func ArenaRevision(contents string) string {
+	hash := sha256.Sum256([]byte(contents))
+	return hex.EncodeToString(hash[:])
+}
+
+func readArena(base Config, raw string) (ArenaSettings, []Channel, error) {
+	values, err := godotenv.Unmarshal(raw)
 	if err != nil {
-		return ArenaSettings{}, nil, "", ErrArenaInvalid
+		return ArenaSettings{}, nil, ErrArenaInvalid
 	}
 	configuredDir := base.RecordingsDir
 	if value, found := values["RECORDINGS_DIR"]; found {
@@ -288,23 +331,22 @@ func readArena(base Config) (ArenaSettings, []Channel, string, error) {
 	if value, found := values["CHANNELS_JSON"]; found {
 		channels = nil
 		if err := json.Unmarshal([]byte(value), &channels); err != nil {
-			return ArenaSettings{}, nil, "", ErrArenaInvalid
+			return ArenaSettings{}, nil, ErrArenaInvalid
 		}
 	}
 	for _, ch := range channels {
 		if !validURL(ch.Source, "rtsp", "rtsps") {
-			return ArenaSettings{}, nil, "", ErrArenaInvalid
+			return ArenaSettings{}, nil, ErrArenaInvalid
 		}
 	}
 	destinations, err := arenaDestinations(base, values)
 	if err != nil {
-		return ArenaSettings{}, nil, "", err
+		return ArenaSettings{}, nil, err
 	}
 	streams := publicStreamViews(destinations)
 	settings.PublicStreams = &streams
-	hash := sha256.Sum256(raw)
-	settings.Revision = hex.EncodeToString(hash[:])
-	return settings, channels, string(raw), nil
+	settings.Revision = ArenaRevision(raw)
+	return settings, channels, nil
 }
 
 func patchEnv(original string, changes map[string]string) (string, error) {
@@ -348,4 +390,27 @@ func patchEnv(original string, changes map[string]string) (string, error) {
 		}
 	}
 	return result, nil
+}
+
+func ArenaRuntime(base Config, raw string) (Config, error) {
+	settings, channels, err := readArena(base, raw)
+	if err != nil {
+		return Config{}, err
+	}
+	values, err := godotenv.Unmarshal(raw)
+	if err != nil {
+		return Config{}, ErrArenaInvalid
+	}
+	base.LANServerIP, base.NVRIP, base.Channels = settings.ServerIP, settings.NVRIP, channels
+	base.RecordingsDir = *settings.RecordingsDir
+	base.JudgeReadCIDRs = nil
+	for _, judge := range settings.JudgeIPs {
+		base.JudgeReadCIDRs = append(base.JudgeReadCIDRs, judge+"/32")
+	}
+	base.Listen, base.RTSPListen = values["HTTP_ADDR"], values["RTSP_ADDR"]
+	base.Destinations, err = arenaDestinations(base, values)
+	if err != nil || validate(base) != nil {
+		return Config{}, ErrArenaInvalid
+	}
+	return base, nil
 }
