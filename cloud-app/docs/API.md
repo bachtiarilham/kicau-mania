@@ -63,13 +63,13 @@ Edit master akun dan burung tetap memakai `expected_version` untuk menolak perub
 
 GET/POST `/registrations`; GET/PUT/DELETE `/registrations/{id}`; query `arena_id` untuk baca/aksi. Body tiket: user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee sebagai desimal, payment_method CASH/TRANSFER. Satu tiket untuk satu burung/ronde/gantangan; duplikat menghasilkan 409. Burung harus sesuai spesies ronde; akun/pemilik aktif dan belum dihapus; gantangan/event/kategori harus sesuai arena.
 
-Edit hanya ketika tiket PENDING_PAYMENT, belum VERIFIED, dan ronde asal/tujuan PREPARED dalam arena sama. Pembatalan memakai POST `/{id}/cancel`, bukan DELETE. Registrasi, pembayaran, dan peserta mempunyai status terpisah.
+Registrasi memiliki satu `status` dengan nilai PENDING_PAYMENT, PAYMENT_REJECTED, CONFIRMED, DISQUALIFIED, dan CANCELLED. Edit data tiket hanya tersedia selama pembayaran menunggu verifikasi atau ditolak. Tiket terkonfirmasi dengan gantangan kosong masih dapat diberi nomor gantangan. `verified_at` mencatat waktu pembayaran terverifikasi, termasuk setelah pembatalan atau diskualifikasi.
 
 Saat membuat atau mengubah pendaftaran, `bird_id` harus menunjuk burung milik peserta yang dipilih lewat `user_id`. Spesies burung harus sama dengan spesies ronde. Jika salah satu syarat ini gagal, API mengembalikan HTTP 400.
 
-POST `/{id}/verify`, `/reject`, `/cancel`, `/disqualify`, `/requalify` menerima JSON `{reason}` (wajib tidak kosong untuk diskualifikasi). Verifikasi tunai eksplisit; transfer wajib ada bukti. Pembayaran/batal tiket dilakukan sebelum ronde mulai. Diskualifikasi/pemulihan diperbolehkan sebelum CLOSED/CANCELLED dan tidak mengubah pembayaran.
+POST `/{id}/verify`, `/reject`, `/cancel`, `/disqualify`, dan `/requalify` menerima JSON `{reason}`. Verifikasi mengubah status menjadi CONFIRMED. Transfer wajib memiliki bukti. Diskualifikasi hanya berlaku untuk tiket terkonfirmasi dan membutuhkan alasan. Pemulihan mengembalikan tiket ke CONFIRMED. Transisi yang tidak berlaku mengembalikan HTTP 409.
 
-POST `/{id}/proof`: multipart `file`, JPEG/PNG maksimal 5 MiB; pemeriksaan signature dan decode config gambar, bukan ekstensi/MIME browser saja. GET pada path yang sama mengembalikan bytes setelah otorisasi. Bytes tidak masuk envelope daftar. Reverse proxy dan SvelteKit perlu mengizinkan body multipart 6 MiB; JSON tetap dibatasi 2 MiB di Go.
+POST `/{id}/proof` menerima multipart `file` berisi JPEG atau PNG hingga 5 MiB. Cloud memeriksa signature dan struktur gambar sebelum menyimpannya sebagai objek privat di Seaweed S3. GET pada path yang sama mengirim konten dengan MIME dari metadata S3 setelah otorisasi arena. Representasi registrasi hanya menyediakan `has_payment_proof`. Reverse proxy dan SvelteKit perlu mengizinkan body multipart 6 MiB. JSON tetap dibatasi 2 MiB di Go.
 
 ## Ronde dan nilai
 

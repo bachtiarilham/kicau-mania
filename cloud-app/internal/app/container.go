@@ -11,6 +11,7 @@ import (
 	assetRepo "kicau.cloud/control/internal/asset/repository"
 	assetUC "kicau.cloud/control/internal/asset/usecase"
 	authService "kicau.cloud/control/internal/auth/service"
+	competitionContract "kicau.cloud/control/internal/competition/contract"
 	competitionDelivery "kicau.cloud/control/internal/competition/delivery"
 	competitionRepo "kicau.cloud/control/internal/competition/repository"
 	competitionUC "kicau.cloud/control/internal/competition/usecase"
@@ -99,24 +100,26 @@ func New(ctx context.Context, cfg config.Config) (*Container, error) {
 	c.Asset = assetUC.NewAssetUsecase(db, arenaRepo, gantangRepo, speciesRepo, birdRepo, catRepo, critRepo)
 	assetHandler := &assetDelivery.Handler{Asset: c.Asset, ACL: c.User}
 
+	var objects mediaModel.Objects
+	var proofs competitionContract.RegistrationProofStorage
+	if cfg.MediaS3Bucket != "" {
+		storage, err := mediaService.NewObjects(ctx, cfg.MediaS3Endpoint, cfg.MediaS3Region, cfg.MediaS3Bucket, cfg.MediaS3Key, cfg.MediaS3Secret)
+		if err != nil {
+			c.Close()
+			return nil, err
+		}
+		objects, proofs = storage, storage
+	}
+
 	// Competition Domain
 	eventRepo := competitionRepo.NewEventRepository(db)
 	roundRepo := competitionRepo.NewRoundRepository(db)
 	regRepo := competitionRepo.NewRegistrationRepository(db)
 	judgingRepo := competitionRepo.NewJudgingRepository(db)
-	c.Competition = competitionUC.NewCompetitionUsecase(db, eventRepo, roundRepo, regRepo, judgingRepo)
+	c.Competition = competitionUC.NewCompetitionUsecase(db, eventRepo, roundRepo, regRepo, judgingRepo, proofs)
 	compHandler := &competitionDelivery.Handler{Comp: c.Competition, ACL: c.User}
 
 	// Media Domain
-	var objects mediaModel.Objects
-	if cfg.MediaS3Bucket != "" {
-		var err error
-		objects, err = mediaService.NewObjects(ctx, cfg.MediaS3Endpoint, cfg.MediaS3Region, cfg.MediaS3Bucket, cfg.MediaS3Key, cfg.MediaS3Secret)
-		if err != nil {
-			c.Close()
-			return nil, err
-		}
-	}
 	waSender := mediaService.NewGenericWhatsAppGateway(cfg.WhatsAppEndpoint, cfg.WhatsAppAPIKey)
 	liveKey := cfg.LiveInternalKey
 	mh := &mediaDelivery.Handler{LiveKey: liveKey,

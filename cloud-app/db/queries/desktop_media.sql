@@ -37,7 +37,7 @@ INSERT INTO media.ingest_sessions(engine_id,local_session_id,round_id,created_by
 
 -- name: DesktopMappingValidate
 -- params: registration bigint, arena bigint, round bigint, gantangan bigint
-SELECT jsonb_build_object('registration_id',t.id,'gantangan_id',t.gantangan_id,'user_id',t.user_id,'bird_id',t.bird_id,'registrant_name',u.name,'bird_name',b.name) FROM competition.registrations t JOIN iam.users u ON u.id=t.user_id JOIN asset.birds b ON b.id=t.bird_id WHERE t.id=$1::text::bigint AND t.arena_id=$2::text::bigint AND t.round_id=$3::text::bigint AND t.gantangan_id=$4::text::bigint AND t.status='CONFIRMED' AND t.payment_status='VERIFIED' FOR SHARE OF t;
+SELECT jsonb_build_object('registration_id',t.id,'gantangan_id',t.gantangan_id,'user_id',t.user_id,'bird_id',t.bird_id,'registrant_name',u.name,'bird_name',b.name) FROM competition.registrations t JOIN iam.users u ON u.id=t.user_id JOIN asset.birds b ON b.id=t.bird_id WHERE t.id=$1::text::bigint AND t.arena_id=$2::text::bigint AND t.round_id=$3::text::bigint AND t.gantangan_id=$4::text::bigint AND t.status IN ('CONFIRMED','DISQUALIFIED') FOR SHARE OF t;
 
 -- name: DesktopMappingCreate
 -- params: ingestion bigint, channel text, registration bigint, gantangan bigint, snapshot jsonb

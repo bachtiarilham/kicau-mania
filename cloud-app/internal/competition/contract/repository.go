@@ -44,8 +44,8 @@ type RegistrationRepository interface {
 	Cancel(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
 	Disqualify(ctx context.Context, arenaID, id, reason string) (*model.RegistrationView, error)
 	Requalify(ctx context.Context, arenaID, id string) (*model.RegistrationView, error)
-	SetProof(ctx context.Context, arenaID, id string, imageBytes []byte, mimeType string) error
-	ReadProof(ctx context.Context, arenaID, id string) ([]byte, string, error)
+	SetProofURL(ctx context.Context, arenaID, id, url string) error
+	ProofURL(ctx context.Context, arenaID, id string) (*string, error)
 	RoundParticipants(ctx context.Context, arenaID, roundID string) ([]model.RegistrationView, error)
 }
 
@@ -56,4 +56,10 @@ type JudgingRepository interface {
 	SaveScore(ctx context.Context, arenaID, roundID, registrationID, judgeUserID, criteriaID string, scoreValue float64) error
 	ReadScores(ctx context.Context, arenaID, roundID, registrationID string) ([]model.ScoreView, error)
 	RoundRecap(ctx context.Context, arenaID, roundID string) ([]model.ScoreSummaryView, error)
+}
+
+type RegistrationProofStorage interface {
+	PutProof(ctx context.Context, key string, data []byte, contentType string) (string, error)
+	GetProof(ctx context.Context, url string) ([]byte, string, error)
+	DeleteProof(ctx context.Context, url string) error
 }

@@ -31,12 +31,11 @@ import (
 
 // Opt-in: creates and drops ONLY a uniquely named test database on the explicitly
 // supplied test cluster. It never reads DATABASE_URL or the operational .env.
-func newIntegrationCloud(t *testing.T) (context.Context, *pgx.Conn, *Container) {
+func newIntegrationDatabase(t *testing.T, through string) (context.Context, *pgx.Conn, string) {
 	t.Helper()
 	base := os.Getenv("KICAU_TEST_POSTGRES_URL")
-	redisURL := os.Getenv("KICAU_TEST_REDIS_URL")
-	if base == "" || redisURL == "" {
-		t.Skip("Set isolated KICAU_TEST_POSTGRES_URL and KICAU_TEST_REDIS_URL")
+	if base == "" {
+		t.Skip("Set isolated KICAU_TEST_POSTGRES_URL")
 	}
 	ctx := context.Background()
 	root, e := pgx.Connect(ctx, base)
@@ -75,6 +74,9 @@ func newIntegrationCloud(t *testing.T) (context.Context, *pgx.Conn, *Container) 
 		if name < "008_" {
 			continue
 		}
+		if through != "" && name[:3] > through {
+			break
+		}
 		b, e := os.ReadFile(migration)
 		if e != nil {
 			t.Fatal(e)
@@ -83,6 +85,19 @@ func newIntegrationCloud(t *testing.T) (context.Context, *pgx.Conn, *Container) 
 			t.Fatalf("%s: %v", name, e)
 		}
 	}
+	dbURL, _ := url.Parse(base)
+	dbURL.Path = "/" + dbname
+	return ctx, db, dbURL.String()
+}
+
+func newIntegrationCloud(t *testing.T) (context.Context, *pgx.Conn, *Container) {
+	t.Helper()
+	redisURL := os.Getenv("KICAU_TEST_REDIS_URL")
+	if redisURL == "" {
+		t.Skip("Set isolated KICAU_TEST_REDIS_URL")
+	}
+	ctx, db, databaseURL := newIntegrationDatabase(t, "")
+	var e error
 	var readiness map[string]bool
 	if e = db.QueryRow(ctx, queries.Get("SchemaReady")).Scan(&readiness); e != nil || !readiness["ready"] {
 		t.Fatalf("readiness failed after migration: %v", e)
@@ -94,13 +109,18 @@ func newIntegrationCloud(t *testing.T) (context.Context, *pgx.Conn, *Container) 
 	if _, e = db.Exec(ctx, string(scenario)); e != nil {
 		t.Fatalf("master version and session revocation scenario: %v", e)
 	}
-	dbURL, _ := url.Parse(base)
-	dbURL.Path = "/" + dbname
+	dbURL, _ := url.Parse(databaseURL)
 	options := dbURL.Query()
 	options.Set("options", "-c role=kicau_cloud_app")
 	options.Set("default_query_exec_mode", "simple_protocol")
 	dbURL.RawQuery = strings.ReplaceAll(options.Encode(), "+", "%20")
-	c, e := New(ctx, config.Config{DatabaseURL: dbURL.String(), RedisURL: redisURL, DBMaxConns: 8, DBConnectTimeout: 3 * time.Second, DBHealthTimeout: 3 * time.Second, CookieName: "kicau_refresh", AllowedOrigins: []string{"http://web.test"}})
+	c, e := New(ctx, config.Config{
+		DatabaseURL: dbURL.String(), RedisURL: redisURL, DBMaxConns: 8, DBConnectTimeout: 3 * time.Second,
+		DBHealthTimeout: 3 * time.Second, CookieName: "kicau_refresh", AllowedOrigins: []string{"http://web.test"},
+		MediaS3Endpoint: os.Getenv("KICAU_TEST_S3_ENDPOINT"), MediaS3Region: "us-east-1",
+		MediaS3Bucket: os.Getenv("KICAU_TEST_S3_BUCKET"), MediaS3Key: os.Getenv("KICAU_TEST_S3_ACCESS_KEY"),
+		MediaS3Secret: os.Getenv("KICAU_TEST_S3_SECRET_KEY"),
+	})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -259,7 +279,7 @@ func TestSchema010BusinessFlows(t *testing.T) {
 	call("PUT", "/registrations/"+tid+arenaQuery, ticketInput, 409)
 	call("POST", "/registrations/"+tid+"/disqualify?arena_id="+a, map[string]any{"reason": ""}, 400)
 	dq := call("POST", "/registrations/"+tid+"/disqualify?arena_id="+a, map[string]any{"reason": "Melanggar aturan"}, 200)
-	if dq["payment_status"] != "VERIFIED" {
+	if dq["status"] != "DISQUALIFIED" || dq["verified_at"] == nil {
 		t.Fatal("DQ changed payment")
 	}
 	call("POST", "/registrations/"+tid+"/requalify?arena_id="+a, map[string]any{}, 200)

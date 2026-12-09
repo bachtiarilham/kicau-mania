@@ -61,6 +61,14 @@ type RoundView struct {
 	MonitorJudge4          *string   `db:"monitor_judge_4" json:"monitor_judge_4,omitempty"`
 }
 
+const (
+	RegistrationPendingPayment  = "PENDING_PAYMENT"
+	RegistrationPaymentRejected = "PAYMENT_REJECTED"
+	RegistrationConfirmed       = "CONFIRMED"
+	RegistrationDisqualified    = "DISQUALIFIED"
+	RegistrationCancelled       = "CANCELLED"
+)
+
 type RegistrationView struct {
 	ID                     string     `db:"id" json:"id"`
 	UserID                 string     `db:"user_id" json:"user_id"`
@@ -82,12 +90,10 @@ type RegistrationView struct {
 	Kolom                  *int       `db:"kolom" json:"kolom"`
 	EntryFee               string     `db:"entry_fee" json:"entry_fee"`
 	PaymentMethod          *string    `db:"payment_method" json:"payment_method"`
-	PaymentStatus          string     `db:"payment_status" json:"payment_status"`
+	PaymentProofURL        *string    `db:"payment_proof_url" json:"-"`
 	HasPaymentProof        bool       `db:"has_payment_proof" json:"has_payment_proof"`
-	PaymentProofMime       *string    `db:"payment_proof_mime" json:"payment_proof_mime,omitempty"`
 	VerifiedAt             *time.Time `db:"verified_at" json:"verified_at,omitempty"`
 	Status                 string     `db:"status" json:"status"`
-	ParticipantStatus      string     `db:"participant_status" json:"participant_status"`
 	DisqualificationReason *string    `db:"disqualification_reason" json:"disqualification_reason,omitempty"`
 	DisqualifiedAt         *time.Time `db:"disqualified_at" json:"disqualified_at,omitempty"`
 	CreatedAt              time.Time  `db:"created_at" json:"created_at"`

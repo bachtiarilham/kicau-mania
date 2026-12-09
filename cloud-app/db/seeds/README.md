@@ -1,6 +1,6 @@
 # Seed mock Cloud
 
-Gunakan `mock_data.sql` untuk database pengembangan yang sudah menjalankan migrasi sampai `026`. Seed menyiapkan dua arena, data lomba, dan 19 akun aktif dengan akses yang mencakup seluruh 10 role. Akun fixture menggunakan password uji yang sama, `KicauMock2026!`.
+Gunakan `mock_data.sql` untuk database pengembangan yang sudah menjalankan migrasi sampai `027`. Seed menyiapkan dua arena, data lomba, dan 19 akun aktif dengan akses yang mencakup seluruh 10 role. Akun fixture menggunakan password uji yang sama, `KicauMock2026!`.
 
 | Role | Contoh akun | Penugasan |
 | --- | --- | --- |

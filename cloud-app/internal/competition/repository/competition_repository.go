@@ -137,8 +137,8 @@ func (r *roundRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model
 	query := `
 		WITH counts AS (
 			SELECT round_id, count(*) AS registration_count,
-			       count(*) FILTER (WHERE status = 'CONFIRMED' AND payment_status = 'VERIFIED' AND participant_status = 'ACTIVE') AS active_participant_count,
-			       count(*) FILTER (WHERE participant_status = 'DISQUALIFIED') AS disqualified_count
+			       count(*) FILTER (WHERE status = 'CONFIRMED') AS active_participant_count,
+			       count(*) FILTER (WHERE status = 'DISQUALIFIED') AS disqualified_count
 			FROM competition.registrations WHERE NOT is_deleted GROUP BY round_id
 		)
 		SELECT r.id, r.arena_id, r.event_id, e.title AS event_title, e.owner_id, r.category_id, c.code AS category_code, c.name AS category_name,
@@ -164,8 +164,8 @@ func (r *roundRepoImpl) List(ctx context.Context, arenaID string, eventID, curso
 	query := `
 		WITH counts AS (
 			SELECT round_id, count(*) AS registration_count,
-			       count(*) FILTER (WHERE status = 'CONFIRMED' AND payment_status = 'VERIFIED' AND participant_status = 'ACTIVE') AS active_participant_count,
-			       count(*) FILTER (WHERE participant_status = 'DISQUALIFIED') AS disqualified_count
+			       count(*) FILTER (WHERE status = 'CONFIRMED') AS active_participant_count,
+			       count(*) FILTER (WHERE status = 'DISQUALIFIED') AS disqualified_count
 			FROM competition.registrations WHERE NOT is_deleted GROUP BY round_id
 		)
 		SELECT r.id, r.arena_id, r.event_id, e.title AS event_title, e.owner_id, r.category_id, c.code AS category_code, c.name AS category_name,
@@ -290,8 +290,8 @@ func (r *registrationRepoImpl) GetByID(ctx context.Context, arenaID, id string) 
 	query := `
 		SELECT t.id, t.user_id, u.name AS registrant_name, u.phone AS registrant_phone, t.arena_id, t.round_id, r.event_id,
 		       r.round_number, r.title AS round_title, t.bird_id, b.bird_code, b.name AS bird_name, b.owner_id, b.bird_species_id,
-		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method, t.payment_status,
-		       t.payment_proof IS NOT NULL AS has_payment_proof, t.payment_proof_mime, t.verified_at, t.status, t.participant_status,
+		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method,
+		       t.payment_proof_url IS NOT NULL AS has_payment_proof, t.verified_at, t.status,
 		       t.disqualification_reason, t.disqualified_at, t.created_at, t.updated_at,
 		       t.registration_number, t.registration_date, owner.name AS owner_name, owner.phone AS owner_phone
 		FROM competition.registrations t
@@ -310,8 +310,8 @@ func (r *registrationRepoImpl) List(ctx context.Context, arenaID string, eventID
 	query := `
 		SELECT t.id, t.user_id, u.name AS registrant_name, u.phone AS registrant_phone, t.arena_id, t.round_id, r.event_id,
 		       r.round_number, r.title AS round_title, t.bird_id, b.bird_code, b.name AS bird_name, b.owner_id, b.bird_species_id,
-		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method, t.payment_status,
-		       t.payment_proof IS NOT NULL AS has_payment_proof, t.payment_proof_mime, t.verified_at, t.status, t.participant_status,
+		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method,
+		       t.payment_proof_url IS NOT NULL AS has_payment_proof, t.verified_at, t.status,
 		       t.disqualification_reason, t.disqualified_at, t.created_at, t.updated_at,
 		       t.registration_number, t.registration_date, owner.name AS owner_name, owner.phone AS owner_phone
 		FROM competition.registrations t
@@ -406,8 +406,8 @@ func (r *registrationRepoImpl) AssignGantangan(ctx context.Context, arenaID, id,
 
 func (r *registrationRepoImpl) Lock(ctx context.Context, arenaID, id string) (*model.RegistrationView, error) {
 	query := `
-		SELECT id, user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee, payment_method, payment_status,
-		       payment_proof IS NOT NULL AS has_payment_proof, payment_proof_mime, verified_at, status, participant_status,
+		SELECT id, user_id, arena_id, round_id, bird_id, gantangan_id, entry_fee, payment_method,
+		       payment_proof_url, payment_proof_url IS NOT NULL AS has_payment_proof, verified_at, status,
 		       disqualification_reason, disqualified_at, created_at, updated_at,
 		       registration_number, registration_date
 		FROM competition.registrations
@@ -418,7 +418,7 @@ func (r *registrationRepoImpl) Lock(ctx context.Context, arenaID, id string) (*m
 }
 
 func (r *registrationRepoImpl) VerifyPayment(ctx context.Context, arenaID, id string) (*model.RegistrationView, error) {
-	query := `UPDATE competition.registrations SET payment_status = 'VERIFIED', verified_at = CURRENT_TIMESTAMP, status = 'CONFIRMED', updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
+	query := `UPDATE competition.registrations SET verified_at = CURRENT_TIMESTAMP, status = 'CONFIRMED', updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
 	if err := r.store.ExecSQL(ctx, query, arenaID, id); err != nil {
 		return nil, err
 	}
@@ -426,7 +426,7 @@ func (r *registrationRepoImpl) VerifyPayment(ctx context.Context, arenaID, id st
 }
 
 func (r *registrationRepoImpl) RejectPayment(ctx context.Context, arenaID, id string) (*model.RegistrationView, error) {
-	query := `UPDATE competition.registrations SET payment_status = 'REJECTED', verified_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
+	query := `UPDATE competition.registrations SET status = 'PAYMENT_REJECTED', verified_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
 	if err := r.store.ExecSQL(ctx, query, arenaID, id); err != nil {
 		return nil, err
 	}
@@ -442,7 +442,7 @@ func (r *registrationRepoImpl) Cancel(ctx context.Context, arenaID, id string) (
 }
 
 func (r *registrationRepoImpl) Disqualify(ctx context.Context, arenaID, id, reason string) (*model.RegistrationView, error) {
-	query := `UPDATE competition.registrations SET participant_status = 'DISQUALIFIED', disqualification_reason = $3, disqualified_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
+	query := `UPDATE competition.registrations SET status = 'DISQUALIFIED', disqualification_reason = $3, disqualified_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
 	if err := r.store.ExecSQL(ctx, query, arenaID, id, reason); err != nil {
 		return nil, err
 	}
@@ -450,42 +450,36 @@ func (r *registrationRepoImpl) Disqualify(ctx context.Context, arenaID, id, reas
 }
 
 func (r *registrationRepoImpl) Requalify(ctx context.Context, arenaID, id string) (*model.RegistrationView, error) {
-	query := `UPDATE competition.registrations SET participant_status = 'ACTIVE', disqualification_reason = NULL, disqualified_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
+	query := `UPDATE competition.registrations SET status = 'CONFIRMED', disqualification_reason = NULL, disqualified_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
 	if err := r.store.ExecSQL(ctx, query, arenaID, id); err != nil {
 		return nil, err
 	}
 	return r.GetByID(ctx, arenaID, id)
 }
 
-func (r *registrationRepoImpl) SetProof(ctx context.Context, arenaID, id string, imageBytes []byte, mimeType string) error {
-	query := `UPDATE competition.registrations SET payment_proof = $3::bytea, payment_proof_mime = $4, updated_at = CURRENT_TIMESTAMP WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
-	return r.store.ExecSQL(ctx, query, arenaID, id, imageBytes, mimeType)
+func (r *registrationRepoImpl) SetProofURL(ctx context.Context, arenaID, id, url string) error {
+	query := `UPDATE competition.registrations SET payment_proof_url = $3, updated_at = CURRENT_TIMESTAMP
+		WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
+	return r.store.ExecSQL(ctx, query, arenaID, id, url)
 }
 
-func (r *registrationRepoImpl) ReadProof(ctx context.Context, arenaID, id string) ([]byte, string, error) {
-	query := `SELECT payment_proof, payment_proof_mime FROM competition.registrations WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted`
-	row, err := r.store.QueryRow(ctx, query, arenaID, id)
+func (r *registrationRepoImpl) ProofURL(ctx context.Context, arenaID, id string) (*string, error) {
+	row, err := r.store.QueryRow(ctx, `SELECT payment_proof_url FROM competition.registrations
+		WHERE arena_id = $1::text::bigint AND id = $2::text::bigint`, arenaID, id)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	var b []byte
-	var m *string
-	if err := row.Scan(&b, &m); err != nil {
-		return nil, "", postgres.Classify(err)
-	}
-	mime := ""
-	if m != nil {
-		mime = *m
-	}
-	return b, mime, nil
+	var url *string
+	err = row.Scan(&url)
+	return url, postgres.Classify(err)
 }
 
 func (r *registrationRepoImpl) RoundParticipants(ctx context.Context, arenaID, roundID string) ([]model.RegistrationView, error) {
 	query := `
 		SELECT t.id, t.user_id, u.name AS registrant_name, u.phone AS registrant_phone, t.arena_id, t.round_id, r.event_id,
 		       r.round_number, r.title AS round_title, t.bird_id, b.bird_code, b.name AS bird_name, b.owner_id, b.bird_species_id,
-		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method, t.payment_status,
-		       t.payment_proof IS NOT NULL AS has_payment_proof, t.payment_proof_mime, t.verified_at, t.status, t.participant_status,
+		       t.gantangan_id, g.number AS gantangan_number, g.baris, g.kolom, t.entry_fee, t.payment_method,
+		       t.payment_proof_url IS NOT NULL AS has_payment_proof, t.verified_at, t.status,
 		       t.disqualification_reason, t.disqualified_at, t.created_at, t.updated_at,
 		       t.registration_number, t.registration_date, owner.name AS owner_name, owner.phone AS owner_phone
 		FROM competition.registrations t
@@ -495,7 +489,7 @@ func (r *registrationRepoImpl) RoundParticipants(ctx context.Context, arenaID, r
 		JOIN asset.birds b ON b.id = t.bird_id
 		JOIN iam.users owner ON owner.id = b.owner_id
 		LEFT JOIN asset.gantangan g ON g.id = t.gantangan_id
-		WHERE NOT t.is_deleted AND t.arena_id = $1::text::bigint AND t.round_id = $2::text::bigint AND t.status = 'CONFIRMED' AND t.payment_status = 'VERIFIED'
+		WHERE NOT t.is_deleted AND t.arena_id = $1::text::bigint AND t.round_id = $2::text::bigint AND t.status IN ('CONFIRMED', 'DISQUALIFIED')
 		ORDER BY g.number, t.id
 	`
 	return postgres.QueryMany[model.RegistrationView](ctx, r.store, query, arenaID, roundID)
@@ -594,7 +588,7 @@ func (r *judgingRepoImpl) RoundRecap(ctx context.Context, arenaID, roundID strin
 		LEFT JOIN judges j ON j.round_id = t.round_id
 		LEFT JOIN criteria c ON c.arena_id = t.arena_id
 		WHERE NOT t.is_deleted AND NOT r.is_deleted AND NOT e.is_deleted
-		  AND t.status = 'CONFIRMED' AND t.payment_status = 'VERIFIED' AND t.participant_status = 'ACTIVE'
+		  AND t.status = 'CONFIRMED'
 		  AND t.arena_id = $1::text::bigint AND t.round_id = $2::text::bigint
 		ORDER BY s.total_score DESC NULLS LAST, t.gantangan_id
 	`

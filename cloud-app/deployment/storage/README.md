@@ -12,3 +12,5 @@
    - `MEDIA_S3_BUCKET=kicau-media`
    - `MEDIA_S3_ACCESS_KEY=<accessKey dari s3.json>`
    - `MEDIA_S3_SECRET_KEY=<secretKey dari s3.json>`
+
+Bukti bayar disimpan pada prefix privat `registration-proofs/`. Kredensial Cloud harus memiliki izin baca, tulis, dan hapus pada prefix ini. PostgreSQL menyimpan URL `s3://`, sedangkan klien membaca gambar melalui endpoint Cloud yang memeriksa hak akses arena.

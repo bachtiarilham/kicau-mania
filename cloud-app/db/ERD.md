@@ -17,6 +17,10 @@ erDiagram
     asset_arenas |o--o{ iam_arena_user_roles : arena_id
 ```
 
+## Registrasi pada skema 027
+
+`competition.registrations.status` memakai enum `competition.registration_status`. Bukti bayar disimpan di Seaweed S3, dengan URL objek privat di `payment_proof_url`.
+
 Bagian berikut mencatat rancangan 011. Untuk tabel yang berlaku, lihat [panduan database aktif](README.md).
 
 ---

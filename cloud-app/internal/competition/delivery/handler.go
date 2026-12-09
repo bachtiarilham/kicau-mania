@@ -321,6 +321,9 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 	g.POST("/registrations/:id/proof", h.uploadProof)
 
 	g.GET("/registrations/:id/proof", func(c *gin.Context) {
+		if !h.allowProof(c) {
+			return
+		}
 		b, m, err := h.Comp.ReadProof(c.Request.Context(), c.Query("arena_id"), c.Param("id"))
 		if err != nil {
 			result(c, nil, err)
@@ -333,6 +336,9 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 }
 
 func (h *Handler) uploadProof(c *gin.Context) {
+	if !h.allowProof(c) {
+		return
+	}
 	if err := c.Request.ParseMultipartForm(6 << 20); err != nil {
 		result(c, nil, apperror.ErrInvalid)
 		return
@@ -359,4 +365,21 @@ func (h *Handler) uploadProof(c *gin.Context) {
 	}
 	err = h.Comp.UploadProof(c.Request.Context(), c.Query("arena_id"), c.Param("id"), b, mime)
 	result(c, map[string]string{"status": "uploaded"}, err)
+}
+
+func (h *Handler) allowProof(c *gin.Context) bool {
+	arena := c.Query("arena_id")
+	if !core.NumericID(arena) || !core.NumericID(c.Param("id")) {
+		result(c, nil, apperror.ErrInvalid)
+		return false
+	}
+	if h.ACL == nil {
+		result(c, nil, apperror.ErrForbidden)
+		return false
+	}
+	if err := h.ACL.Require(c.Request.Context(), request.Actor(c), arena, "ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS", "SUPERADMIN"); err != nil {
+		result(c, nil, err)
+		return false
+	}
+	return true
 }

@@ -54,7 +54,7 @@ $env:KICAU_TEST_FRONTEND_DIR='D:/ilham/workdir/sveltekit/kicau-mania-web'
 go test ./internal/app -run TestSchema010BusinessFlows -v
 ```
 
-Kedua URL pengujian harus menunjuk layanan khusus tes. Tes membuat database bernama unik `kicau_test_*`, menerapkan migrasi yang dipilih oleh suite, menjalankan SQL dan HTTP, lalu menghapus database tes tersebut. Tanpa kedua URL, tes integrasi ini dilewati.
+Gunakan PostgreSQL dan Redis khusus tes. Suite membuat database bernama unik `kicau_test_*`, lalu menghapusnya setelah pengujian. Untuk skenario bukti pembayaran, siapkan bucket Seaweed privat khusus tes dan isi `KICAU_TEST_S3_ENDPOINT`, `KICAU_TEST_S3_BUCKET`, `KICAU_TEST_S3_ACCESS_KEY`, serta `KICAU_TEST_S3_SECRET_KEY`. Jalankan `go test ./internal/app -run 'TestRegistration(StatusMigration|ProofSeaweed)$' -v` untuk memeriksa migrasi dan bukti secara langsung.
 
 ## Media desktop
 

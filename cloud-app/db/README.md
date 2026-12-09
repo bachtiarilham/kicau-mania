@@ -1,6 +1,6 @@
 # Database dan SQL cloud-app
 
-Repo memuat migrasi sampai **026**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
+Repo memuat migrasi sampai **027**. Pembacaan aplikasi memakai query ke tabel sumber. Migrasi dan seed dijalankan terpisah dari startup. Untuk setup atau tes, lihat [API Cloud](../docs/API.md), [seed mock](seeds/README.md), dan [panduan deployment](../deployment/devops_runbook.md).
 
 ## Skema yang berlaku
 
@@ -14,7 +14,7 @@ Repo memuat migrasi sampai **026**. Pembacaan aplikasi memakai query ke tabel su
 
 Penugasan role disimpan di `iam.arena_user_roles`. Role global memiliki `arena_id = NULL`, termasuk `SUPERADMIN` dan `PEMILIK_EVENT_ORGANIZER`. Kombinasi arena, pengguna, dan role unik untuk setiap lingkup. API profil mengirim role global di `roles` dan penugasan per arena di `arena_roles`.
 
-Pemilik burung dan pendaftar mengacu ke akun; spesies memakai master bersama. Satu tiket mewakili satu burung pada satu ronde/gantangan. Pembayaran/BYTEA bukti transfer ada pada tiket; diskualifikasi terpisah dari pembayaran. Skor 1–10 mendukung desimal dan revisi langsung UPDATE. Ronde mandiri tidak menyimpan bracket otomatis atau pengesahan pemenang resmi.
+Pemilik burung dan pendaftar mengacu ke akun; spesies memakai master bersama. Satu tiket mewakili satu burung pada satu ronde/gantangan. Tiket memakai satu enum status dan menyimpan URL objek bukti transfer di Seaweed S3. Skor 1–10 mendukung desimal dan revisi langsung UPDATE. Ronde mandiri tidak menyimpan bracket otomatis atau pengesahan pemenang resmi.
 
 `asset.gantangan` menyediakan slot registrasi dan pemetaan rekaman. `asset.bird_ownership_history` mencatat kepemilikan dengan tanggal dan catatan transfer. Penghargaan disimpan pada tabel sertifikat burung.
 
@@ -37,6 +37,7 @@ Pemilik burung dan pendaftar mengacu ke akun; spesies memakai master bersama. Sa
 | 024 | Menyimpan kategori dan jam event di kolom terstruktur serta menormalkan kontak registrasi. |
 | 025 | Menyimpan letak petak gantangan dari Edge untuk fokus layar penuh di web. |
 | 026 | Memindahkan role global ke `iam.arena_user_roles` dengan `arena_id = NULL` dan menghapus `iam.user_roles`. |
+| 027 | Menyatukan status registrasi sebagai enum PostgreSQL dan memindahkan penyimpanan bukti pembayaran ke Seaweed S3. |
 
 Periksa versi database tujuan sebelum menerapkan migrasi. Jalankan hanya file yang belum diterapkan, berurutan, sesuai [runbook](../deployment/devops_runbook.md). Migrasi 008 adalah reset destruktif untuk skema lama. Untuk tes CRUD, gunakan database terpisah dan ikuti [panduan seed](seeds/README.md).
 

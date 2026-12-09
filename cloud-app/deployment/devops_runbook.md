@@ -135,6 +135,12 @@ Untuk migrasi manual, hentikan app lalu jalankan `bash /opt/scripts/db/migrate.s
 2. Deploy rilis 026 melalui pipeline. Pipeline menerapkan migrasi sebelum menyalakan image baru. Periksa `/readyz` dan login dengan akun admin global atau Superadmin serta akun yang punya penugasan arena.
 3. Jika perlu kembali ke image 025 setelah migrasi berhasil, hentikan Cloud app. Dengan lock deployment yang sama, jalankan `026_consolidate_user_roles.down.sql` melalui `psql -X -v ON_ERROR_STOP=1` sebagai administrator database. Setelah commit, hapus hanya entri checksum `026_consolidate_user_roles.up.sql` dari `state/migrations.log`. Nyalakan kembali image lama lalu periksa readiness dan login.
 
+### Rilis migrasi 027
+
+1. Jadwalkan pemeliharaan sebelum merge yang memicu deploy Cloud. Hentikan penulisan, ambil backup PostgreSQL, dan pastikan bucket Seaweed privat dapat dibaca, ditulis, serta dihapus oleh Cloud. Uji migrasi terhadap salinan backup agar ID yang perlu dibereskan diketahui sebelum rilis.
+2. Terapkan migrasi dan rilis Cloud, web, serta desktop dalam jendela yang sama. Cek `/readyz`, upload dan baca kembali bukti melalui Cloud, verifikasi transfer, dan eligibility rekaman pada desktop.
+3. Untuk rollback, hentikan Cloud dan ekspor bukti Seaweed sejak backup beserta pemetaan ID registrasi serta URL-nya. Pulihkan backup PostgreSQL dan image Cloud sebelumnya, kembalikan web dan desktop ke kontrak lama, lalu hapus entri checksum migrasi 027 dari catatan deploy. Rekonsiliasi registrasi dan bukti yang dibuat sejak backup sebelum layanan dibuka kembali.
+
 Backup: `bash /opt/scripts/db/backup-db.sh`; snapshot .partial di-rename sesudah sukses dan retensi >7 hari berjalan setelah keberhasilan. Restore: `bash /opt/scripts/db/restore-db.sh /host/path/snapshot.dump --replace`; memakai staging dan membiarkan app berhenti untuk pemeriksaan kompatibilitas. Profil akses: reader, admin-reader, maintainer, app; grant menolak role group yang belum dibuat migrasi sebelum membuat login.
 
 [reset-empty-vps.bash](reset-empty-vps.bash) hanya untuk database pengembangan yang boleh dibuang. Tidak dipanggil pipeline dan jangan digunakan lagi pada VPS yang sudah siap hanya untuk deployment aplikasi. Script membuat env yang hilang, password acak, cluster PG18 kosong dan migrasi 001–007. Saat gagal, berhenti pada tahap yang disebutkan; jangan menambahkan role kosong untuk melewati migrasi.
