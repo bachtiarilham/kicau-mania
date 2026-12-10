@@ -20,6 +20,7 @@ import (
 
 type CompetitionBusiness interface {
 	GetEvent(ctx context.Context, arenaID, id string) (*model.EventView, error)
+	ListPublicEvents(ctx context.Context, arenaID, cursor string, limit int) ([]model.PublicEvent, error)
 	ListEvents(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.EventView, error)
 	CreateEvent(ctx context.Context, arenaID string, req *model.CreateEventRequest) (*model.EventView, error)
 	UpdateEvent(ctx context.Context, arenaID, id string, req *model.CreateEventRequest) (*model.EventView, error)
@@ -81,6 +82,21 @@ func (h *Handler) delete(c *gin.Context, arenaID string, remove func(context.Con
 		return
 	}
 	result(c, nil, remove(ctx, arenaID, id))
+}
+
+func (h *Handler) PublicRoutes(g *gin.RouterGroup) {
+	g.GET("/events", func(c *gin.Context) {
+		cursor, limit, ok := request.Page(c)
+		if !ok {
+			return
+		}
+		items, err := h.Comp.ListPublicEvents(c.Request.Context(), c.Query("arena_id"), cursor, limit)
+		if err != nil {
+			result(c, nil, err)
+			return
+		}
+		result(c, response.Paginate(items, limit, func(e model.PublicEvent) string { return e.ID }), nil)
+	})
 }
 
 func (h *Handler) Routes(g *gin.RouterGroup) {

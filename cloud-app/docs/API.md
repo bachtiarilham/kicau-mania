@@ -16,6 +16,12 @@ Sebelum merilis grafik, uji `EXT-X-PROGRAM-DATE-TIME` pada media playlist dev da
 
 Query SQL bukan endpoint tersendiri. Media desktop ditambahkan melalui migrasi 011. Tidak ada resource inventory owners/engines/devices lama, signup, Google atau reset email.
 
+## Jadwal lomba publik
+
+`GET /api/v1/events` dapat diakses tanpa login. Daftar memuat event berstatus `SCHEDULED` dan `ACTIVE` di arena aktif, diurutkan menurut tanggal lalu ID. Setiap item memuat judul, tanggal, jam lokal arena jika tersedia, zona waktu, kategori, dan lokasi arena.
+
+Gunakan `arena_id` untuk menyaring arena, `limit` untuk menentukan ukuran halaman, dan `cursor` dari `next_cursor` untuk memuat halaman berikutnya. Contoh permintaan `GET /api/v1/events?arena_id=2&limit=20`.
+
 ## Auth dan petugas
 
 | Method/path | Perilaku |

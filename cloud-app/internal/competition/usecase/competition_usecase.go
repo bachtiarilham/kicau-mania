@@ -8,6 +8,7 @@ import (
 	"kicau.cloud/control/internal/apperror"
 	"kicau.cloud/control/internal/competition/contract"
 	"kicau.cloud/control/internal/competition/model"
+	core "kicau.cloud/control/internal/core/model"
 )
 
 type CompetitionUsecase struct {
@@ -48,6 +49,13 @@ func (u *CompetitionUsecase) ListEvents(ctx context.Context, arenaID string, cur
 		limit = 25
 	}
 	return u.events.List(ctx, arenaID, cursor, limit)
+}
+
+func (u *CompetitionUsecase) ListPublicEvents(ctx context.Context, arenaID, cursor string, limit int) ([]model.PublicEvent, error) {
+	if (arenaID != "" && !core.NumericID(arenaID)) || (cursor != "" && !core.NumericID(cursor)) || limit < 1 || limit > 100 {
+		return nil, apperror.ErrInvalid
+	}
+	return u.events.ListPublic(ctx, arenaID, cursor, []string{"SCHEDULED", "ACTIVE"}, limit+1)
 }
 
 func (u *CompetitionUsecase) CreateEvent(ctx context.Context, arenaID string, req *model.CreateEventRequest) (*model.EventView, error) {

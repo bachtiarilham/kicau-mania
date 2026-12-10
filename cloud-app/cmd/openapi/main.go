@@ -197,6 +197,7 @@ func main() {
 	}}
 	defs["MediaPart"] = object{"type": "object", "required": []string{"number", "sha256"}, "properties": object{"number": object{"type": "integer", "minimum": 1, "maximum": 10000}, "sha256": object{"type": "string", "description": "Base64 SHA-256 of this part; signed and verified by object storage."}}}
 	addMediaSchemas(paths, defs)
+	addPublicEventSchema(paths, defs)
 	addPublicLivestream(paths, defs)
 	spec := object{"swagger": "2.0", "info": object{"title": "Kicau Mania Cloud API", "version": "011", "description": "Active schema-011 routes. Opaque access tokens: 15 minutes; rotating refresh cookie: maximum 30 days. ADMIN/OPERATOR arena assignments, JURI round roster, PESERTA own reads. No self registration, Google/SMTP, legacy resources ; desktop media uses scoped engine credentials and private object storage. Master writes require expected_version; history is append-only. CRUD and workflow actions commit before success. Lists use {items,next_cursor,has_more}."}, "basePath": "/", "paths": paths, "definitions": defs, "securityDefinitions": object{"EngineAuth": object{"type": "apiKey", "in": "header", "name": "Authorization", "description": "Bearer <paired media-engine credential>; never a user access token."}, "BearerAuth": object{"type": "apiKey", "in": "header", "name": "Authorization", "description": "Bearer <opaque access token>"}}}
 	b, e := json.MarshalIndent(spec, "", "  ")

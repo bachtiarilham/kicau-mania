@@ -11,6 +11,8 @@ const programFocusRoute = model.LivestreamProgramsPath + "/:arena/focus/:run/:sl
 
 func operationAccess(path string) (tag, auth string) {
 	switch path {
+	case publicEventsPath:
+		return "Event Schedule", ""
 	case model.LivestreamProgramsPath + "/current" + model.AudioMetricsSuffix:
 		return "Livestream Audio Metrics", "EngineAuth"
 	case model.LivestreamProgramsPath + "/:arena" + model.AudioMetricsSuffix:

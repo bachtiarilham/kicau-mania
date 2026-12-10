@@ -923,6 +923,79 @@
       },
       "type": "object"
     },
+    "PublicEvent": {
+      "properties": {
+        "arena_address": {
+          "type": "string"
+        },
+        "arena_id": {
+          "type": "string"
+        },
+        "arena_name": {
+          "type": "string"
+        },
+        "arena_timezone": {
+          "type": "string"
+        },
+        "category_name": {
+          "type": "string"
+        },
+        "event_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "event_time_end": {
+          "type": "string"
+        },
+        "event_time_start": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "SCHEDULED",
+            "ACTIVE"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "event_date",
+        "arena_id",
+        "arena_name",
+        "arena_timezone"
+      ],
+      "type": "object"
+    },
+    "PublicEventPage": {
+      "properties": {
+        "has_more": {
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/PublicEvent"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "has_more"
+      ],
+      "type": "object"
+    },
     "Registration": {
       "additionalProperties": false,
       "properties": {
@@ -7404,6 +7477,90 @@
         "summary": "POST /api/v1/birds/{id}/transfer",
         "tags": [
           "birds"
+        ]
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "description": "Scheduled and active events at active arenas, ordered by event date and ID. Times use the arena's timezone.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "maximum": 100,
+            "minimum": 1,
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Omit to list events across all active arenas.",
+            "in": "query",
+            "name": "arena_id",
+            "pattern": "^[1-9][0-9]*$",
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of public events",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/PublicEventPage"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [],
+        "summary": "List the public competition schedule",
+        "tags": [
+          "Event Schedule"
         ]
       }
     },

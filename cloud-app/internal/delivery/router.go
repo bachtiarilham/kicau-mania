@@ -62,6 +62,10 @@ func Router(opts Options, h Handlers) *gin.Engine {
 		h.Media.InternalLiveRoutes(r)
 	}
 
+	if h.Competition != nil {
+		h.Competition.PublicRoutes(r.Group("/api/v1"))
+	}
+
 	g := r.Group("/api/v1", middleware.RequireUser(h.Verifier))
 
 	if h.Identity != nil {

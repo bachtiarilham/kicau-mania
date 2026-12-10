@@ -14,6 +14,7 @@ type EventRepository interface {
 	Lock(ctx context.Context, arenaID, id string) error
 	GetByID(ctx context.Context, arenaID, id string) (*model.EventView, error)
 	List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.EventView, error)
+	ListPublic(ctx context.Context, arenaID, cursor string, statuses []string, limit int) ([]model.PublicEvent, error)
 	Create(ctx context.Context, arenaID string, req *model.CreateEventRequest) (*model.EventView, error)
 	Update(ctx context.Context, arenaID, id string, req *model.CreateEventRequest) (*model.EventView, error)
 	Delete(ctx context.Context, arenaID, id string) error

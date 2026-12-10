@@ -28,6 +28,20 @@ type EventView struct {
 	MaxParticipants int       `db:"max_participants" json:"max_participants"`
 }
 
+type PublicEvent struct {
+	ID             string  `db:"id" json:"id"`
+	Title          string  `db:"title" json:"title"`
+	Status         string  `db:"status" json:"status"`
+	EventDate      string  `db:"event_date" json:"event_date"`
+	EventTimeStart *string `db:"event_time_start" json:"event_time_start,omitempty"`
+	EventTimeEnd   *string `db:"event_time_end" json:"event_time_end,omitempty"`
+	ArenaID        string  `db:"arena_id" json:"arena_id"`
+	ArenaName      string  `db:"arena_name" json:"arena_name"`
+	ArenaAddress   *string `db:"arena_address" json:"arena_address,omitempty"`
+	ArenaTimezone  string  `db:"arena_timezone" json:"arena_timezone"`
+	CategoryName   *string `db:"category_name" json:"category_name,omitempty"`
+}
+
 type RoundView struct {
 	ID                     string    `db:"id" json:"id"`
 	ArenaID                string    `db:"arena_id" json:"arena_id"`

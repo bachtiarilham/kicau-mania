@@ -64,6 +64,27 @@ func (r *eventRepoImpl) List(ctx context.Context, arenaID string, cursor *string
 	return postgres.QueryMany[model.EventView](ctx, r.store, query, arenaID, cursor, limit)
 }
 
+func (r *eventRepoImpl) ListPublic(ctx context.Context, arenaID, cursor string, statuses []string, limit int) ([]model.PublicEvent, error) {
+	query := `
+		SELECT e.id::text AS id, e.title, e.status, to_char(e.event_date, 'YYYY-MM-DD') AS event_date,
+		       to_char(DATE '2000-01-01' + e.event_time_start, 'HH24:MI') AS event_time_start,
+		       to_char(DATE '2000-01-01' + e.event_time_end, 'HH24:MI') AS event_time_end,
+		       a.id::text AS arena_id, a.name AS arena_name, a.address AS arena_address,
+		       a.timezone AS arena_timezone, cat.name AS category_name
+		FROM competition.events e
+		JOIN asset.arenas a ON a.id = e.arena_id
+		LEFT JOIN competition.categories cat ON cat.id = e.category_id AND cat.arena_id = e.arena_id
+		WHERE NOT e.is_deleted AND a.is_active AND e.status = ANY($3::text[])
+		  AND ($1 = '' OR e.arena_id = NULLIF($1, '')::bigint)
+		  AND ($2 = '' OR (e.event_date, e.id) > (
+		      SELECT event_date, id FROM competition.events WHERE id = NULLIF($2, '')::bigint
+		  ))
+		ORDER BY e.event_date, e.id
+		LIMIT $4
+	`
+	return postgres.QueryMany[model.PublicEvent](ctx, r.store, query, arenaID, cursor, statuses, limit)
+}
+
 func (r *eventRepoImpl) Create(ctx context.Context, arenaID string, req *model.CreateEventRequest) (*model.EventView, error) {
 	query := `
 		INSERT INTO competition.events(arena_id, owner_id, title, event_date, status, grand_prize, min_participants, max_participants, category_id, event_time_start, event_time_end)

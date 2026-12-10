@@ -76,6 +76,8 @@ func catalogSchema(value reflect.Type) object {
 		return object{"type": "string", "format": "date-time"}
 	}
 	switch value.Kind() {
+	case reflect.Pointer:
+		return catalogSchema(value.Elem())
 	case reflect.String:
 		return object{"type": "string"}
 	case reflect.Bool:
