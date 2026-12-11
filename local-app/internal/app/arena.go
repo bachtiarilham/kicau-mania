@@ -113,6 +113,31 @@ func validateRecordingDir(c config.Config) error {
 	return nil
 }
 
+func (m *Coordinator) CalibrationFrame(ctx context.Context, id string) ([]byte, error) {
+	if id == "" || id == config.ArenaCameraID {
+		return nil, apperror.ErrInvalid
+	}
+	if !m.calibrationMu.TryLock() {
+		return nil, apperror.ErrConflict
+	}
+	defer m.calibrationMu.Unlock()
+	m.mu.RLock()
+	active := m.current
+	m.mu.RUnlock()
+	if active == nil {
+		return nil, apperror.ErrUnavailable
+	}
+	source, err := active.container.ChannelCatalog.HubRTSP(id)
+	if err != nil {
+		return nil, err
+	}
+	frame, err := ffmpeg.CalibrationFrame(ctx, m.base.FFmpeg, source)
+	if err != nil {
+		return nil, apperror.Public(apperror.ErrUnavailable, "Gambar kamera belum tersedia. Coba ambil ulang.")
+	}
+	return frame, nil
+}
+
 func (m *Coordinator) TestArenaCamera(ctx context.Context, camera config.ArenaChannel) (any, error) {
 	m.arenaMu.Lock()
 	raw, _, err := m.arenaEnv()

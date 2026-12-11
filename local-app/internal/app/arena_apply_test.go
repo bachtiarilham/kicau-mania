@@ -231,15 +231,15 @@ func TestArenaSettingsApplyWithMediaMTX(t *testing.T) {
 	before := manager.current
 	zoom := read()
 	zoom.Channels[0].DisplayName = "VIP 01"
-	zoom.Channels[0].Calibration = &config.ArenaCalibration{WidthPercent: 70, HeightPercent: 80}
+	zoom.Channels[0].Calibration = &config.ArenaCalibration{WidthPercent: 70, HeightPercent: 80, PanX: -0.3, PanY: 0.5}
 	save(zoom)
 	manager.ApplyArenaSettings(rebind)
-	if state := read(); state.ApplyState != "ACTIVE" || state.ActiveRevision != state.Revision || manager.current != before {
-		t.Fatalf("zoom should be applied to the existing runtime during a round: %+v", state)
+	if state := read(); state.ApplyState != "PENDING" || state.ActiveRevision == state.Revision || manager.current != before {
+		t.Fatal("calibration must wait for the round to finish")
 	}
 	channel := manager.current.container.Channels.Channels()[0]
-	if channel.DisplayName != "VIP 01" || channel.CropX != 0.7 || channel.CropY != 0.8 || manager.roundClock.Current().RoundID != liveRound.RoundID {
-		t.Fatalf("camera playback did not pick up the zoom during the current round: %+v", channel)
+	if channel.PanX != 0 || channel.CropX == 0.7 || manager.roundClock.Current().RoundID != liveRound.RoundID {
+		t.Fatal("current framing changed mid-round")
 	}
 	moved := read()
 	moved.Channels[0].GantanganNumber = 19
@@ -253,7 +253,7 @@ func TestArenaSettingsApplyWithMediaMTX(t *testing.T) {
 	}
 	manager.ApplyArenaSettings(rebind)
 	appliedChannel := before.container.Channels.Channels()[0]
-	if manager.current != before || read().ApplyState != "ACTIVE" || appliedChannel.GantanganNumber != 19 || appliedChannel.DisplayName != "VIP 01" || appliedChannel.RTSP != channel.RTSP || appliedChannel.CropX != 0.7 {
+	if manager.current != before || read().ApplyState != "ACTIVE" || appliedChannel.GantanganNumber != 19 || appliedChannel.DisplayName != "VIP 01" || appliedChannel.RTSP != channel.RTSP || appliedChannel.CropX != 0.7 || appliedChannel.PanX != -0.3 || appliedChannel.PanY != 0.5 {
 		t.Fatalf("move did not reuse the active media runtime: %+v", appliedChannel)
 	}
 	cleared := read()

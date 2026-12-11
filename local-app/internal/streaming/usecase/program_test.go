@@ -40,14 +40,14 @@ type testGrid struct {
 	focusStopped chan struct{}
 }
 
-func (g testGrid) PublishFocus(ctx context.Context, source, target string) error {
-	g.focusStarted <- [2]string{source, target}
+func (g testGrid) PublishFocus(ctx context.Context, source model.ProgramSource, target string) error {
+	g.focusStarted <- [2]string{source.URL, target}
 	<-ctx.Done()
 	g.focusStopped <- struct{}{}
 	return ctx.Err()
 }
 
-func (g testGrid) PublishGrid(ctx context.Context, _ []string, _ string, ready func()) error {
+func (g testGrid) PublishGrid(ctx context.Context, _ []model.ProgramSource, _ string, ready func()) error {
 	ready()
 	<-ctx.Done()
 	g.stopped <- struct{}{}

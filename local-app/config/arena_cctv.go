@@ -46,12 +46,14 @@ func sameHasAudio(a, b *bool) bool {
 }
 
 type ArenaCalibration struct {
+	PanX          float64 `json:"pan_x,omitempty"`
+	PanY          float64 `json:"pan_y,omitempty"`
 	WidthPercent  float64 `json:"width_percent"`
 	HeightPercent float64 `json:"height_percent"`
 }
 
 func (c *ArenaCalibration) valid() bool {
-	return c == nil || (validCropPercent(c.WidthPercent) && validCropPercent(c.HeightPercent))
+	return c == nil || (c.PanX >= -1 && c.PanX <= 1 && c.PanY >= -1 && c.PanY <= 1 && validCropPercent(c.WidthPercent) && validCropPercent(c.HeightPercent))
 }
 
 func validCropPercent(value float64) bool {

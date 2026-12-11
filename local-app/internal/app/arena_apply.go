@@ -140,6 +140,9 @@ func (m *Coordinator) ApplyArenaSettings(rebind func(string) error) {
 		return
 	}
 	if m.current != nil && config.SameArenaSources(prior, next) {
+		if round := m.roundClock.Current(); round != nil && (round.State == "RUNNING" || round.State == "PREPARING") && !maps.Equal(calibrations(prior), calibrations(next)) {
+			return
+		}
 		if !maps.Equal(config.GantanganPositions(prior.Channels), config.GantanganPositions(next.Channels)) && m.arenaBusy() {
 			return
 		}
@@ -209,6 +212,16 @@ func (m *Coordinator) ApplyArenaSettings(rebind func(string) error) {
 	}
 	m.mu.Unlock()
 	m.failArenaApply(draft, failure)
+}
+
+func calibrations(c config.Config) map[string]config.ArenaCalibration {
+	out := make(map[string]config.ArenaCalibration)
+	for _, ch := range c.Channels {
+		if ch.Calibration != nil {
+			out[ch.ID] = *ch.Calibration
+		}
+	}
+	return out
 }
 
 func (m *Coordinator) applyCameraLayout(next config.Config, raw string, draft *arenaDraft) string {

@@ -78,6 +78,7 @@ type SystemInfo interface {
 	Cancel(string) error
 	Arena(context.Context) (config.ArenaSettings, error)
 	SaveArena(config.ArenaSettings) error
+	CalibrationFrame(context.Context, string) ([]byte, error)
 	TestArenaCamera(context.Context, config.ArenaChannel) (any, error)
 	TestArenaNVR(context.Context, string) error
 }
@@ -98,6 +99,7 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 	g.GET("/configuration", h.configuration)
 	g.GET("/arena", middleware.RequireLocalControlNonce(h.nonce), h.arena)
 	g.POST("/arena", h.saveArena)
+	g.POST("/arena/calibration-frame", middleware.RequireLocalControlNonce(h.nonce), h.calibrationFrame)
 	g.POST("/arena/test-camera", h.testArenaCamera)
 	g.POST("/arena/test-nvr", h.testArenaNVR)
 	g.POST("/jobs", h.startJob)
@@ -126,6 +128,21 @@ func (h *Handler) saveArena(c *gin.Context) {
 		return
 	}
 	response.NoContent(c)
+}
+
+func (h *Handler) calibrationFrame(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var input struct{ ID string }
+	if c.ShouldBindJSON(&input) != nil || input.ID == "" {
+		response.BadRequest(c, "Pilih kamera aktif", nil)
+		return
+	}
+	frame, err := h.sys.CalibrationFrame(c.Request.Context(), input.ID)
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	response.Success(c, "Gambar acuan", gin.H{"jpeg": frame})
 }
 
 func (h *Handler) testArenaCamera(c *gin.Context) {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image/jpeg"
 	"io"
 	"net"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"kicau.local/edge/internal/infra/logger"
+	"kicau.local/edge/internal/streaming/model"
 )
 
 type testIngest struct {
@@ -89,7 +91,7 @@ func TestTwoCameraGridIsolation(t *testing.T) {
 	if err = json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	var sources []string
+	var sources []model.ProgramSource
 	var hubSources []string
 	var proxies []*testIngest
 	for _, ip := range []string{"192.168.1.117", "192.168.1.118"} {
@@ -108,7 +110,7 @@ func TestTwoCameraGridIsolation(t *testing.T) {
 		}
 		p := proxyIngest(t)
 		proxies = append(proxies, p)
-		sources = append(sources, "rtsp://"+p.Addr().String()+"/"+url.PathEscape(id))
+		sources = append(sources, model.ProgramSource{CropX: 0.75, CropY: 0.75, PanX: float64(len(sources)*2 - 1), PanY: 0.5, URL: "rtsp://" + p.Addr().String() + "/" + url.PathEscape(id)})
 		hubSources = append(hubSources, "rtsp://127.0.0.1:8554/"+url.PathEscape(id))
 	}
 	trace := filepath.Join(t.TempDir(), "isolation.jsonl")
@@ -122,9 +124,20 @@ func TestTwoCameraGridIsolation(t *testing.T) {
 	defer stop()
 	ctx, cancel := context.WithTimeout(t.Context(), 65*time.Second)
 	defer cancel()
+	for i, source := range hubSources {
+		frame, err := CalibrationFrame(ctx, filepath.Join(root, "bin", "ffmpeg.exe"), source)
+		if err != nil {
+			t.Fatalf("reference %d: %v", i, err)
+		}
+		image, err := jpeg.DecodeConfig(bytes.NewReader(frame))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("reference %d: %dx%d", i, image.Width, image.Height)
+	}
 	ready := make(chan struct{})
 	done := make(chan error, 1)
-	f := Restreamer{Binary: filepath.Join(root, "bin", "ffmpeg.exe"), GridAudioSource: sources[0]}
+	f := Restreamer{Binary: filepath.Join(root, "bin", "ffmpeg.exe"), GridAudioSource: sources[0].URL}
 	go func() {
 		done <- f.runGrid(ctx, sources, func() { close(ready) }, func(args []string) []string {
 			args = publicOutput(args, os.DevNull, "23", "3M", "6M")
@@ -144,8 +157,10 @@ func TestTwoCameraGridIsolation(t *testing.T) {
 	var activation time.Time
 	if stress {
 		activation = time.Now()
-		for _, source := range hubSources {
-			args := focusOutput(focusInput(source), os.DevNull)
+		for i, source := range hubSources {
+			camera := sources[i]
+			camera.URL = source
+			args := focusOutput(focusInput(camera), os.DevNull)
 			args = append(args[:slices.Index(args, "-tls_verify")], "-t", "22", "-f", "flv", "-y", os.DevNull)
 			cmd := exec.CommandContext(ctx, f.Binary, args...)
 			result := make(chan error, 1)

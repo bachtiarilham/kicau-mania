@@ -3,12 +3,14 @@ package ffmpeg
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/infra/media"
 	"kicau.local/edge/internal/infra/runtime/subprocess"
+	"kicau.local/edge/internal/streaming/model"
 )
 
 type Restreamer struct {
@@ -33,13 +35,23 @@ func (f Restreamer) Restream(ctx context.Context, source, target string, public 
 	return subprocess.Start(ctx, f.Binary, args, nil)
 }
 
-func focusInput(source string) []string {
-	return append(inputWithOptions(source, "-analyzeduration", "150000", "-probesize", "256000", "-threads", "2"), "-map", "0:v:0", "-map", "0:a:0?",
-		"-vf", "setpts=PTS-STARTPTS,scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+func portraitFilter(s model.ProgramSource) string {
+	if s.CropX <= 0 {
+		s.CropX = 1
+	}
+	if s.CropY <= 0 {
+		s.CropY = 1
+	}
+	return fmt.Sprintf("crop=w='8*max(1,floor(min(iw*%.12f/8,ih*%.12f/10)+0.00000001))':h='ow*5/4':x='2*floor((iw-ow)*(1+%.12f)/4)':y='2*floor((ih-oh)*(1+%.12f)/4)'", s.CropX, s.CropY, s.PanX, s.PanY)
+}
+
+func focusInput(source model.ProgramSource) []string {
+	return append(inputWithOptions(source.URL, "-analyzeduration", "150000", "-probesize", "256000", "-threads", "2"), "-map", "0:v:0", "-map", "0:a:0?",
+		"-vf", "setpts=PTS-STARTPTS,"+portraitFilter(source)+",scale=w='min(iw,1080)':h='min(ih,1350)',setsar=1",
 		"-af", "asetpts=PTS-STARTPTS")
 }
 
-func (f Restreamer) PublishFocus(ctx context.Context, source, target string) error {
+func (f Restreamer) PublishFocus(ctx context.Context, source model.ProgramSource, target string) error {
 	args := focusInput(source)
 	p, err := f.publish(ctx, args, target, true)
 	if err != nil {

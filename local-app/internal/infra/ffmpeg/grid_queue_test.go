@@ -5,11 +5,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kicau.local/edge/internal/streaming/model"
 )
 
 func TestFocusNormalizesEachNewInputWithoutRequiringAudio(t *testing.T) {
-	args := strings.Join(focusInput("rtsp://localhost/test"), " ")
-	for _, want := range []string{"-map 0:a:0?", "-vf setpts=PTS-STARTPTS,scale=", "-af asetpts=PTS-STARTPTS"} {
+	args := strings.Join(focusInput(model.ProgramSource{URL: "rtsp://localhost/test"}), " ")
+	for _, want := range []string{"-map 0:a:0?", "-vf setpts=PTS-STARTPTS,crop=", "-af asetpts=PTS-STARTPTS"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("missing %s", want)
 		}
@@ -17,7 +19,7 @@ func TestFocusNormalizesEachNewInputWithoutRequiringAudio(t *testing.T) {
 }
 
 func TestFocusProbeAndKeyframesAreScopedToIndividualCamera(t *testing.T) {
-	focus := strings.Join(focusOutput(focusInput("camera"), "out"), " ")
+	focus := strings.Join(focusOutput(focusInput(model.ProgramSource{URL: "camera"}), "out"), " ")
 	grid := strings.Join(publicOutput(input("camera"), "out", "23", "3M", "6M"), " ")
 	if !strings.Contains(focus, "-analyzeduration 150000 -probesize 256000 -threads 2 -i camera") || !strings.Contains(focus, "n_forced*0.5)") {
 		t.Fatal(focus)

@@ -7,6 +7,22 @@ import (
 	"testing"
 )
 
+func TestCalibrationPanBounds(t *testing.T) {
+	c := ArenaCalibration{WidthPercent: 100, HeightPercent: 100, PanX: -1, PanY: 1}
+	if !c.valid() {
+		t.Fatal("valid edges rejected")
+	}
+	c.PanX = -1.01
+	if c.valid() {
+		t.Fatal("accepted pan outside camera")
+	}
+	c.PanX = 0
+	c.PanY = 1.01
+	if c.valid() {
+		t.Fatal("accepted pan outside camera")
+	}
+}
+
 func TestGantanganPositions(t *testing.T) {
 	channels := []Channel{
 		{ID: "legacy"},

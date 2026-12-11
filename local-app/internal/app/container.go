@@ -62,6 +62,9 @@ func cameraInputs(c config.Config) []cameraRepo.Input {
 		input := cameraRepo.Input{ID: ch.ID, DisplayName: ch.DisplayName, Source: ch.Source, GantanganNumber: positions[ch.ID]}
 		if input.GantanganNumber != 0 {
 			input.CropX, input.CropY = ch.Calibration.Crop()
+			if ch.Calibration != nil {
+				input.PanX, input.PanY = ch.Calibration.PanX, ch.Calibration.PanY
+			}
 		}
 		inputs = append(inputs, input)
 	}

@@ -48,6 +48,7 @@ type Coordinator struct {
 	closed         bool
 	setup          *setupDelivery.Handler
 	arenaMu        sync.Mutex
+	calibrationMu  sync.Mutex
 	arenaWake      chan struct{}
 	rounds         *competitionDelivery.Handler
 	roundClock     *competitionUsecase.Rounds

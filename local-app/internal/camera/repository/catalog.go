@@ -12,6 +12,7 @@ import (
 )
 
 type Input struct {
+	PanX, PanY      float64
 	ID              string
 	Source          string
 	DisplayName     string
@@ -79,7 +80,7 @@ func (c *Catalog) Channels() []model.Channel {
 	defer c.mu.RUnlock()
 	out := make([]model.Channel, 0, len(c.inputs))
 	for _, in := range c.inputs {
-		out = append(out, model.Channel{ID: in.ID, DisplayName: in.DisplayName, GantanganNumber: in.GantanganNumber, CropX: in.CropX, CropY: in.CropY})
+		out = append(out, model.Channel{ID: in.ID, DisplayName: in.DisplayName, GantanganNumber: in.GantanganNumber, PanX: in.PanX, PanY: in.PanY, CropX: in.CropX, CropY: in.CropY})
 	}
 	return out
 }
@@ -95,6 +96,7 @@ func (c *Catalog) SetLayout(inputs []Input) {
 		current := &c.inputs[i]
 		if in, ok := byID[current.ID]; ok {
 			current.GantanganNumber, current.DisplayName = in.GantanganNumber, in.DisplayName
+			current.PanX, current.PanY = in.PanX, in.PanY
 			current.CropX, current.CropY = in.CropX, in.CropY
 		}
 	}

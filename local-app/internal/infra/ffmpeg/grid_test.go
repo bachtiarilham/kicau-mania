@@ -35,8 +35,13 @@ func TestProgramTilesUseTheEncodedGridPositions(t *testing.T) {
 	if len(tiles) != 9 || tiles[0].Number != 12 || tiles[8].Name != "Gantangan 9" {
 		t.Fatalf("unexpected tiles: %+v", tiles)
 	}
-	tile := tiles[8]
-	if tile.X != 0 || tile.Y != 510.0/720 || tile.Width != 0.25 || tile.Height != 180.0/720 {
-		t.Fatalf("unexpected geometry of the first camera in row three: %+v", tile)
+	for n := 1; n <= 24; n++ {
+		g := layoutGrid(n)
+		for i, tile := range ProgramTiles(make([]model.ProgramAudioCamera, n), nil) {
+			x, y := g.position(i)
+			if tile.X != float64(x)/gridWidth || tile.Y != float64(y)/gridHeight || tile.Width != float64(g.width)/gridWidth || tile.Height != float64(g.height)/gridHeight || g.width*5 != g.height*4 || x+g.width > gridWidth || y+g.height > gridHeight {
+				t.Fatalf("bad layout %d slot %d: %+v", n, i, tile)
+			}
+		}
 	}
 }

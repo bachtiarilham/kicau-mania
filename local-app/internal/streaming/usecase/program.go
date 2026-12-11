@@ -18,8 +18,8 @@ type ProgramCloud interface {
 }
 
 type ProgramPublisher interface {
-	PublishGrid(context.Context, []string, string, func()) error
-	PublishFocus(context.Context, string, string) error
+	PublishGrid(context.Context, []model.ProgramSource, string, func()) error
+	PublishFocus(context.Context, model.ProgramSource, string) error
 }
 
 type ProgramWorker interface{ Start(func()) <-chan struct{} }
@@ -38,7 +38,7 @@ type Program struct {
 	round      func() (arenaID, runID string)
 	worker     ProgramWorker
 	publisher  ProgramPublisher
-	sources    []string
+	sources    []model.ProgramSource
 	tiles      []model.ProgramTile
 	audio      *ProgramAudio
 	wake       chan struct{}
@@ -50,8 +50,11 @@ type Program struct {
 func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher ProgramPublisher, worker ProgramWorker, sources []string, tiles []model.ProgramTile, audio *ProgramAudio) *Program {
 	ctx, cancel := context.WithCancel(ctx)
 	p := &Program{
-		status: model.ProgramStatus{State: "OFF"}, cloud: cloud, round: round, publisher: publisher, worker: worker, sources: sources, tiles: tiles,
+		status: model.ProgramStatus{State: "OFF"}, cloud: cloud, round: round, publisher: publisher, worker: worker, sources: make([]model.ProgramSource, len(sources)), tiles: tiles,
 		wake: make(chan struct{}, 1), focusWake: make(chan string, 1), cancel: cancel, audio: audio,
+	}
+	for i, url := range sources {
+		p.sources[i].URL = url
 	}
 	p.done = worker.Start(func() { p.run(ctx) })
 	return p
@@ -67,6 +70,10 @@ func (p *Program) SetCameraLayout(channels []camera.Channel) {
 	tiles := append([]model.ProgramTile(nil), p.tiles...)
 	for i := range tiles {
 		if ch, ok := byID[tiles[i].Name]; ok {
+			if i < len(p.sources) {
+				s := &p.sources[i]
+				s.CropX, s.CropY, s.PanX, s.PanY = ch.CropX, ch.CropY, ch.PanX, ch.PanY
+			}
 			tiles[i].Number, tiles[i].DisplayName = ch.GantanganNumber, ch.DisplayName
 		}
 	}
@@ -128,6 +135,7 @@ type programFocus struct {
 }
 
 type programRun struct {
+	sources                    []model.ProgramSource
 	arena, instance, round, id string
 	next                       time.Time
 	lastSync                   time.Time
@@ -220,12 +228,12 @@ func (p *Program) syncFocus(r *programRun) {
 		}
 	}
 	for slot, target := range r.focusTargets {
-		if _, exists := r.focus[slot]; exists || slot < 0 || slot >= len(p.sources) || target == "" {
+		if _, exists := r.focus[slot]; exists || slot < 0 || slot >= len(r.sources) || target == "" {
 			continue
 		}
 		ctx, cancel := context.WithCancel(r.gridCtx)
 		ctx = logger.WithMediaScope(ctx, logger.MediaScope{Arena: r.arena, Run: r.id, Role: "focus", Slot: slot, Pipeline: time.Now().UnixMicro()})
-		source := p.sources[slot]
+		source := r.sources[slot]
 		r.focus[slot] = programFocus{cancel: cancel, done: p.worker.Start(func() {
 			defer cancel()
 			for ctx.Err() == nil {
@@ -280,6 +288,9 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 		r.synced = false
 		if round != "" {
 			r.id = programID()
+			p.mu.Lock()
+			r.sources = append([]model.ProgramSource(nil), p.sources...)
+			p.mu.Unlock()
 		}
 	}
 	update := model.ProgramRequest{Instance: instance, Mode: "ADS", RunID: r.id}
@@ -324,7 +335,7 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	if r.destination == "" {
 		return
 	}
-	if len(p.sources) == 0 {
+	if len(r.sources) == 0 {
 		p.setState(instance, "ERROR")
 		return
 	}
@@ -362,7 +373,7 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	r.gridReady = ready
 	r.gridCtx, r.focus = gridCtx, make(map[int]programFocus)
 	destination := r.destination
-	run := r.id
+	run, sources := r.id, r.sources
 	r.gridDone = p.worker.Start(func() {
 		defer cancel()
 		if watcher, ok := p.cloud.(focusWatcher); ok {
@@ -377,7 +388,7 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 			}()
 		}
 		logger.TraceMedia(gridCtx, "grid_create", nil)
-		err := p.publisher.PublishGrid(gridCtx, p.sources, destination, func() { close(ready) })
+		err := p.publisher.PublishGrid(gridCtx, sources, destination, func() { close(ready) })
 		logger.TraceMedia(gridCtx, "grid_destroy", map[string]any{"failed": err != nil, "cancelled": gridCtx.Err() != nil})
 	})
 }

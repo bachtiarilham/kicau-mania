@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math"
 	"net"
 	"net/url"
 	"strconv"
@@ -64,11 +63,15 @@ func (q *gridQueue) offer(frame gridFrame) bool {
 }
 
 func layoutGrid(count int) gridLayout {
-	columns := min(count, int(math.Ceil(math.Sqrt(float64(count)*1.5))))
-	rows := (count + columns - 1) / columns
-	width := gridWidth / columns / 2 * 2
-	height := min(gridHeight/rows, width*9/16) / 2 * 2
-	return gridLayout{columns: columns, rows: rows, width: width, height: height}
+	var best gridLayout
+	for columns := 1; columns <= count; columns++ {
+		rows := (count + columns - 1) / columns
+		units := min(gridWidth/columns/8, gridHeight/rows/10)
+		if units*8 > best.width {
+			best = gridLayout{columns: columns, rows: rows, width: units * 8, height: units * 10}
+		}
+	}
+	return best
 }
 
 func (g gridLayout) position(index int) (int, int) {
@@ -151,7 +154,7 @@ func (t *gridTile) draw(frame []byte, x, y, w, h int, now time.Time) {
 	}
 }
 
-func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target string, ready func()) error {
+func (f Restreamer) PublishGrid(ctx context.Context, sources []model.ProgramSource, target string, ready func()) error {
 	u, err := url.Parse(target)
 	if err != nil || u.Scheme != "rtmps" || u.Hostname() == "" || u.User != nil || len(sources) == 0 || len(sources) > 24 {
 		return errors.New("invalid public grid")
@@ -161,16 +164,16 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 	})
 }
 
-func (f Restreamer) runGrid(ctx context.Context, sources []string, ready func(), output func([]string) []string) error {
+func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, ready func(), output func([]string) []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	defer func() { cancel(); workers.Wait() }()
 
 	g := layoutGrid(len(sources))
 	width, height := strconv.Itoa(g.width), strconv.Itoa(g.height)
-	filter := "fps=6,scale=" + width + ":" + height + ":force_original_aspect_ratio=decrease,pad=" + width + ":" + height + ":(ow-iw)/2:(oh-ih)/2"
 	tiles := make([]*gridTile, 0, len(sources))
 	for slot, source := range sources {
+		filter := "fps=6," + portraitFilter(source) + ",scale=" + width + ":" + height + ",setsar=1"
 		size := g.width * g.height * 3
 		tile := &gridTile{pending: make([]byte, 0, size), latest: make([]byte, 0, size), size: size}
 		if logger.MediaTraceEnabled() {
@@ -180,7 +183,7 @@ func (f Restreamer) runGrid(ctx context.Context, sources []string, ready func(),
 		tiles = append(tiles, tile)
 		workers.Go(func() {
 			args := []string{"-hide_banner", "-loglevel", "error", "-threads", "1", "-filter_threads", "1",
-				"-rtsp_transport", "tcp", "-timeout", "3000000", "-i", source,
+				"-rtsp_transport", "tcp", "-timeout", "3000000", "-i", source.URL,
 				"-an", "-vf", filter, "-threads", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"}
 			f.runGridInput(ctx, args, tile, tile.reset, slot)
 		})

@@ -37,7 +37,7 @@ const assert = require("node:assert/strict");
                   number: 1,
                   x: 0,
                   y: 0,
-                  width: 1,
+                  width: 0.45,
                   height: 1,
                   focus_url:
                     "/api/v1/media/livestream-programs/1/focus/" + run + "/0",
@@ -93,14 +93,22 @@ const assert = require("node:assert/strict");
     await page.goto("http://127.0.0.1:5187/", {
       waitUntil: "domcontentloaded",
     });
-    await page
-      .locator('button[aria-label^="Fokus "]')
-      .first()
-      .click({ timeout: 15000 });
+    const checkPortrait = async (element) => {
+      const box = await element.boundingBox({ timeout: 15000 });
+      assert.ok(
+        box && Math.abs(box.width / box.height - 0.8) < 0.005,
+        JSON.stringify(box),
+      );
+    };
+    const tile = page.locator('button[aria-label^="Fokus "]').first();
+    await checkPortrait(tile);
+    await tile.click({ timeout: 15000 });
     await page.waitForFunction(
       () => window.loads.some((x) => x.includes("-focus-")),
       null,
-      { timeout: 4000 },
+      {
+        timeout: 4000,
+      },
     );
     const state = () =>
       page.evaluate(() => ({
@@ -112,6 +120,7 @@ const assert = require("node:assert/strict");
         ),
       }));
     const pending = await state();
+    await checkPortrait(page.locator(".focused .video-frame"));
     await page.evaluate(() =>
       document
         .querySelector('video[data-playing*="-focus-"]')
@@ -119,6 +128,7 @@ const assert = require("node:assert/strict");
     );
     await page.waitForTimeout(60);
     const playing = await state();
+    await checkPortrait(page.locator(".focused .video-frame"));
     await page.evaluate(() =>
       document
         .querySelector('video[data-playing*="-focus-"]')
