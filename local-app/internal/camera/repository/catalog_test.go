@@ -38,6 +38,21 @@ func TestCatalogResolvesOnlyLocalSources(t *testing.T) {
 	}
 }
 
+func TestSwapLayoutPreservesSourceOrder(t *testing.T) {
+	a := Input{ID: "a", Source: "rtsp://192.0.2.1/a", GantanganNumber: 1, DisplayName: "VIP 01", CropX: 0.8}
+	b := Input{ID: "b", Source: "rtsp://192.0.2.1/b", GantanganNumber: 8, DisplayName: "VIP 02", CropX: 0.6}
+	catalog, err := New([]Input{a, b}, "rtsp://127.0.0.1:8554")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.GantanganNumber, b.GantanganNumber = b.GantanganNumber, a.GantanganNumber
+	catalog.SetLayout([]Input{b, a})
+	got := catalog.Inputs()
+	if got[0] != a || got[1] != b {
+		t.Fatalf("unexpected source layout: %+v", got)
+	}
+}
+
 func TestCatalogParseErrorsPreserveCauseWithoutLoggingCredentials(t *testing.T) {
 	const malformed = "rtsp://operator:private%zz@192.0.2.1/feed"
 	for _, upstream := range []bool{false, true} {

@@ -15,7 +15,7 @@ func TestProgramsOnlyExposeHLSWhenGridIsReady(t *testing.T) {
 		if r.URL.Path != "/internal/livestream/programs" || r.Header.Get("X-Livestream-Key") != "test-key" {
 			t.Error("wrong upstream request")
 		}
-		fmt.Fprintf(w, `{"success":true,"data":[{"arena_id":"1","arena_name":"First","mode":"ADS","revision":1,"ads":[{"id":"%s","name":"Sponsor.mp4"}]},{"arena_id":"2","arena_name":"Second","mode":"ROUND","revision":0,"ads":[],"path":"%s","run_id":"0123456789abcdef0123456789abcdef","audio_metrics_available":true,"tiles":[{"name":"Gantangan 1","focus":true,"x":0,"y":0,"width":0.25,"height":0.25}]}]}`, ad, grid)
+		fmt.Fprintf(w, `{"success":true,"data":[{"arena_id":"1","arena_name":"First","mode":"ADS","revision":1,"ads":[{"id":"%s","name":"Sponsor.mp4"}]},{"arena_id":"2","arena_name":"Second","mode":"ROUND","revision":0,"ads":[],"path":"%s","run_id":"0123456789abcdef0123456789abcdef","audio_metrics_available":true,"tiles":[{"name":"Gantangan 1","display_name":"VIP 01","focus":true,"x":0,"y":0,"width":0.25,"height":0.25}]}]}`, ad, grid)
 	}))
 	defer cloud.Close()
 	catalog, err := New(nil, "", "", t.TempDir())
@@ -30,6 +30,7 @@ func TestProgramsOnlyExposeHLSWhenGridIsReady(t *testing.T) {
 	}
 	if len(waiting) != 2 || waiting[0].Ads[0].URL != "/api/v1/media/livestream-programs/1/ads/"+ad ||
 		waiting[1].StreamURL != "" || waiting[1].AudioMetricsURL != "" || len(waiting[1].Tiles) != 1 ||
+		waiting[1].Tiles[0].DisplayName != "VIP 01" ||
 		waiting[1].Tiles[0].FocusURL != PublicProgramsPath+"/2/focus/0123456789abcdef0123456789abcdef/0" ||
 		waiting[1].Tiles[0].StreamURL != "" {
 		t.Fatalf("unexpected catalog before ready: %+v", waiting)

@@ -45,6 +45,7 @@ func TestArenaSettingsPreserveCredentialsAndUnrelatedConfiguration(t *testing.T)
 	settings.ServerIP = "192.168.1.6"
 	settings.JudgeIPs = []string{"192.168.1.58"}
 	calibration := ArenaCalibration{WidthPercent: 50, HeightPercent: 75}
+	settings.Channels[0].DisplayName = "  VIP 01  "
 	settings.Channels[0].GantanganNumber = 19
 	settings.Channels[0].Calibration = &calibration
 	settings.Channels = append(settings.Channels, ArenaChannel{ID: ArenaCameraID, Source: "rtsp://192.168.1.30/stream"})
@@ -87,7 +88,7 @@ func TestArenaSettingsPreserveCredentialsAndUnrelatedConfiguration(t *testing.T)
 		t.Fatal(err)
 	}
 	camera := reloaded.Channels[0]
-	if camera.ID != "gantangan03" || camera.GantanganNumber != 19 || camera.Calibration == nil || *camera.Calibration != calibration {
+	if camera.DisplayName != "VIP 01" || camera.ID != "gantangan03" || camera.GantanganNumber != 19 || camera.Calibration == nil || *camera.Calibration != calibration {
 		t.Fatalf("position or calibration did not survive restart: id=%s number=%d calibration=%+v", camera.ID, camera.GantanganNumber, camera.Calibration)
 	}
 	x, y := restarted.Channels[0].Calibration.Crop()

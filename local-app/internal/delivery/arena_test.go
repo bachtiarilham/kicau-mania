@@ -18,7 +18,7 @@ import (
 func TestLANChannelsExposePlacementAndCropWithoutSource(t *testing.T) {
 	catalog, err := cameraRepo.New([]cameraRepo.Input{{
 		ID: "gantangan01", Source: "rtsp://demo:secret@192.0.2.1/stream",
-		GantanganNumber: 19, CropX: 0.5, CropY: 0.75,
+		DisplayName: "VIP 01", GantanganNumber: 19, CropX: 0.5, CropY: 0.75,
 	}}, "rtsp://192.0.2.20:8554")
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestLANChannelsExposePlacementAndCropWithoutSource(t *testing.T) {
 		t.Fatalf("channel list for judge: HTTP %d", response.Code)
 	}
 	channel := body.Data[0]
-	if channel.ID != "gantangan01" || channel.GantanganNumber != 19 || channel.CropX != 0.5 || channel.CropY != 0.75 {
+	if channel.DisplayName != "VIP 01" || channel.ID != "gantangan01" || channel.GantanganNumber != 19 || channel.CropX != 0.5 || channel.CropY != 0.75 {
 		t.Fatalf("unexpected channel placement: %+v", channel)
 	}
 	if channel.RTSP != "rtsp://192.0.2.20:8554/gantangan01" || strings.Contains(response.Body.String(), "secret") {

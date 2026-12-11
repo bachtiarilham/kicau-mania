@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -24,18 +25,31 @@ func TestGantanganPositions(t *testing.T) {
 	}
 }
 
-func TestSameArenaExceptZoom(t *testing.T) {
+func TestSameArenaSources(t *testing.T) {
 	active := Config{Channels: []Channel{{ID: "gantangan01", Source: "rtsp://192.168.1.20/live"}}}
 	next := Config{Channels: []Channel{{
 		ID: "gantangan01", Source: active.Channels[0].Source, IP: "192.168.1.20", GantanganNumber: 1,
 		Calibration: &ArenaCalibration{WidthPercent: 50, HeightPercent: 75},
 	}}}
-	if !SameArenaExceptZoom(active, next) {
+	if !SameArenaSources(active, next) {
 		t.Fatal("saving an existing camera's effective position and address must allow live zoom")
 	}
 	next.Channels[0].GantanganNumber = 2
-	if SameArenaExceptZoom(active, next) {
-		t.Fatal("moving the camera must use the general arena settings workflow")
+	next.Channels[0].DisplayName = "VIP 01"
+	if !SameArenaSources(active, next) {
+		t.Fatal("moving or renaming a camera must reuse the media sources")
+	}
+	next.Channels[0].Source += "/other"
+	if SameArenaSources(active, next) {
+		t.Fatal("a changed RTSP source requires a new runtime")
+	}
+}
+
+func TestGantanganNameLength(t *testing.T) {
+	for _, n := range []int{50, 51} {
+		if validArenaPlacement([]Channel{{DisplayName: strings.Repeat("\u00e9", n)}}) != (n <= 50) {
+			t.Fatalf("unexpected validation at %d characters", n)
+		}
 	}
 }
 

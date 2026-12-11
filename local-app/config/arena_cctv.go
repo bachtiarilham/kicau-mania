@@ -6,17 +6,16 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
-func SameArenaExceptZoom(active, next Config) bool {
+func SameArenaSources(active, next Config) bool {
 	if active.Listen != next.Listen || active.RTSPListen != next.RTSPListen ||
 		active.LANServerIP != next.LANServerIP || active.NVRIP != next.NVRIP ||
 		active.RecordingsDir != next.RecordingsDir || !slices.Equal(active.JudgeReadCIDRs, next.JudgeReadCIDRs) ||
 		!maps.Equal(active.Destinations, next.Destinations) || len(active.Channels) != len(next.Channels) {
 		return false
 	}
-	activePositions := GantanganPositions(active.Channels)
-	nextPositions := GantanganPositions(next.Channels)
 	byID := make(map[string]Channel, len(active.Channels))
 	for _, channel := range active.Channels {
 		byID[channel.ID] = channel
@@ -24,7 +23,7 @@ func SameArenaExceptZoom(active, next Config) bool {
 	for _, channel := range next.Channels {
 		old, found := byID[channel.ID]
 		if !found || old.Source != channel.Source || arenaCameraAddress(old) != arenaCameraAddress(channel) || old.MAC != channel.MAC ||
-			!sameHasAudio(old.HasAudio, channel.HasAudio) || activePositions[channel.ID] != nextPositions[channel.ID] {
+			!sameHasAudio(old.HasAudio, channel.HasAudio) {
 			return false
 		}
 	}
@@ -70,7 +69,7 @@ func validArenaPlacement(channels []Channel) bool {
 	var seen [25]bool
 	for _, channel := range channels {
 		n := channel.GantanganNumber
-		if n < 0 || n > 24 || (n > 0 && seen[n]) || !channel.Calibration.valid() {
+		if utf8.RuneCountInString(channel.DisplayName) > 50 || n < 0 || n > 24 || (n > 0 && seen[n]) || !channel.Calibration.valid() {
 			return false
 		}
 		if channel.ID == ArenaCameraID && (n != 0 || channel.Calibration != nil) {

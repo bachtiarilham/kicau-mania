@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	camera "kicau.local/edge/internal/camera/model"
 	"kicau.local/edge/internal/streaming/model"
 	"kicau.local/edge/internal/streaming/usecase"
 	"kicau.local/edge/internal/streaming/worker"
@@ -78,6 +79,7 @@ func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 		t.Fatal("published a camera before it was requested")
 	default:
 	}
+	p.SetCameraLayout([]camera.Channel{{ID: "Gantangan 1", DisplayName: "VIP 01", GantanganNumber: 8}})
 	cloud.focus.Store(true)
 	refresh := awaitMode(t, cloud.updates, "ROUND")
 	select {
@@ -90,6 +92,9 @@ func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
 	}
 	if len(ads.Tiles) != 0 || len(first.Tiles) != 1 || first.Tiles[0].Name != "Gantangan 1" {
 		t.Fatalf("unexpected public tiles: ads=%+v round=%+v", ads.Tiles, first.Tiles)
+	}
+	if len(refresh.Tiles) != 1 || refresh.Tiles[0].DisplayName != "VIP 01" || refresh.Tiles[0].Number != 8 || refresh.Tiles[0].Name != first.Tiles[0].Name || first.Tiles[0].DisplayName != "" {
+		t.Fatalf("live layout update lost source identity or mutated prior tiles: %+v", refresh.Tiles)
 	}
 	if refresh.RunID != first.RunID {
 		t.Fatal("heartbeat changed grid path")

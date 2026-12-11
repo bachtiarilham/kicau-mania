@@ -19,6 +19,7 @@ type Diagnostic struct {
 }
 
 type ViewChannel struct {
+	DisplayName    string `json:"display_name,omitempty"`
 	ID             string `json:"id"`
 	IP             string `json:"ip,omitempty"`
 	Source         string `json:"source"`

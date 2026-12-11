@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"kicau.cloud/control/internal/apperror"
 	core "kicau.cloud/control/internal/core/model"
@@ -170,7 +171,7 @@ func validProgramTiles(in model.ProgramRequest) bool {
 		return false
 	}
 	for _, tile := range in.Tiles {
-		if tile.Number < 0 || tile.Number > 24 || strings.TrimSpace(tile.Name) == "" || len(tile.Name) > 128 ||
+		if utf8.RuneCountInString(tile.DisplayName) > 50 || tile.Number < 0 || tile.Number > 24 || strings.TrimSpace(tile.Name) == "" || len(tile.Name) > 128 ||
 			!(tile.X >= 0 && tile.Y >= 0 && tile.Width > 0 && tile.Height > 0 &&
 				tile.X+tile.Width <= 1.000001 && tile.Y+tile.Height <= 1.000001) {
 			return false

@@ -230,6 +230,7 @@ func TestArenaSettingsApplyWithMediaMTX(t *testing.T) {
 	}
 	before := manager.current
 	zoom := read()
+	zoom.Channels[0].DisplayName = "VIP 01"
 	zoom.Channels[0].Calibration = &config.ArenaCalibration{WidthPercent: 70, HeightPercent: 80}
 	save(zoom)
 	manager.ApplyArenaSettings(rebind)
@@ -237,7 +238,29 @@ func TestArenaSettingsApplyWithMediaMTX(t *testing.T) {
 		t.Fatalf("zoom should be applied to the existing runtime during a round: %+v", state)
 	}
 	channel := manager.current.container.Channels.Channels()[0]
-	if channel.CropX != 0.7 || channel.CropY != 0.8 || manager.roundClock.Current().RoundID != liveRound.RoundID {
+	if channel.DisplayName != "VIP 01" || channel.CropX != 0.7 || channel.CropY != 0.8 || manager.roundClock.Current().RoundID != liveRound.RoundID {
 		t.Fatalf("camera playback did not pick up the zoom during the current round: %+v", channel)
+	}
+	moved := read()
+	moved.Channels[0].GantanganNumber = 19
+	save(moved)
+	manager.ApplyArenaSettings(rebind)
+	if read().ApplyState != "PENDING" || before.container.Channels.Channels()[0].GantanganNumber != 6 {
+		t.Fatal("move took effect during a round")
+	}
+	if _, err := manager.roundClock.Stop(liveRound.ArenaID, liveRound.RoundID); err != nil {
+		t.Fatal(err)
+	}
+	manager.ApplyArenaSettings(rebind)
+	appliedChannel := before.container.Channels.Channels()[0]
+	if manager.current != before || read().ApplyState != "ACTIVE" || appliedChannel.GantanganNumber != 19 || appliedChannel.DisplayName != "VIP 01" || appliedChannel.RTSP != channel.RTSP || appliedChannel.CropX != 0.7 {
+		t.Fatalf("move did not reuse the active media runtime: %+v", appliedChannel)
+	}
+	cleared := read()
+	cleared.Channels[0].DisplayName = ""
+	save(cleared)
+	manager.ApplyArenaSettings(rebind)
+	if before.container.Channels.Channels()[0].DisplayName != "" || read().Channels[0].DisplayName != "" {
+		t.Fatal("name did not clear")
 	}
 }

@@ -55,18 +55,22 @@ type Container struct {
 	Handlers       delivery.Handlers
 }
 
-// NewMedia is also used by -render-config: rendering does not start processes.
-func NewMedia(c config.Config) (*cameraRepo.Catalog, *mediamtx.Server, error) {
+func cameraInputs(c config.Config) []cameraRepo.Input {
 	inputs := make([]cameraRepo.Input, 0, len(c.Channels))
 	positions := config.GantanganPositions(c.Channels)
 	for _, ch := range c.Channels {
-		input := cameraRepo.Input{ID: ch.ID, Source: ch.Source, GantanganNumber: positions[ch.ID]}
+		input := cameraRepo.Input{ID: ch.ID, DisplayName: ch.DisplayName, Source: ch.Source, GantanganNumber: positions[ch.ID]}
 		if input.GantanganNumber != 0 {
 			input.CropX, input.CropY = ch.Calibration.Crop()
 		}
 		inputs = append(inputs, input)
 	}
-	catalog, e := cameraRepo.New(inputs, c.RTSPBase)
+	return inputs
+}
+
+// NewMedia is also used by -render-config: rendering does not start processes.
+func NewMedia(c config.Config) (*cameraRepo.Catalog, *mediamtx.Server, error) {
+	catalog, e := cameraRepo.New(cameraInputs(c), c.RTSPBase)
 	if e != nil {
 		return nil, nil, e
 	}

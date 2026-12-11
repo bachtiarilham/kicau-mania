@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	camera "kicau.local/edge/internal/camera/model"
 	"kicau.local/edge/internal/streaming/model"
 )
 
@@ -48,6 +49,22 @@ func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, 
 	}
 	p.done = worker.Start(func() { p.run(ctx) })
 	return p
+}
+
+func (p *Program) SetCameraLayout(channels []camera.Channel) {
+	byID := make(map[string]camera.Channel, len(channels))
+	for _, ch := range channels {
+		byID[ch.ID] = ch
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	tiles := append([]model.ProgramTile(nil), p.tiles...)
+	for i := range tiles {
+		if ch, ok := byID[tiles[i].Name]; ok {
+			tiles[i].Number, tiles[i].DisplayName = ch.GantanganNumber, ch.DisplayName
+		}
+	}
+	p.tiles = tiles
 }
 
 func (p *Program) Status() model.ProgramStatus {
@@ -225,7 +242,9 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	update := model.ProgramRequest{Instance: instance, Mode: "ADS", RunID: r.id}
 	if round != "" {
 		update.Mode = "ROUND"
+		p.mu.Lock()
 		update.Tiles = p.tiles
+		p.mu.Unlock()
 	}
 	if !time.Now().Before(r.next) {
 		grant, err := p.cloud.UpdateProgram(ctx, arena, update)

@@ -162,6 +162,7 @@ func (m *Coordinator) launch(c config.Config) (*engineRuntime, error) {
 		Cameras: cameras, Subscribe: r.container.Audio.SubscribePreviewMetrics, Send: m.bridge.SendProgramAudio,
 	}
 	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources, ffmpeg.ProgramTiles(cameras, cameraNumbers), audio)
+	r.program.SetCameraLayout(r.container.ChannelCatalog.Channels())
 	r.container.Handlers.Program = &streamingDelivery.ProgramHandler{Program: r.program, Ads: m.bridge}
 	r.container.Sessions.SetCompetitionCompletion(m.roundClock.Completed)
 	r.handler = delivery.Router(c, r.container.Handlers)
@@ -217,6 +218,7 @@ func (m *Coordinator) Configuration(ctx context.Context) (setupDelivery.Configur
 		}
 		channels[i] = setupDelivery.ViewChannel{
 			ID:             ch.ID,
+			DisplayName:    ch.DisplayName,
 			IP:             ch.IP,
 			Source:         masked,
 			HasAudio:       hasAudio,
@@ -256,6 +258,7 @@ func (m *Coordinator) Status(ctx context.Context) setupDelivery.RuntimeStatus {
 		}
 		channels[i] = setupDelivery.ViewChannel{
 			ID:             ch.ID,
+			DisplayName:    ch.DisplayName,
 			IP:             ch.IP,
 			Source:         masked,
 			HasAudio:       hasAudio,

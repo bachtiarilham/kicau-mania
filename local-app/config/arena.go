@@ -47,6 +47,7 @@ type ArenaChannel struct {
 	IP              string            `json:"ip"`
 	Source          string            `json:"source"`
 	HasCredentials  bool              `json:"has_credentials"`
+	DisplayName     string            `json:"display_name,omitempty"`
 	GantanganNumber int               `json:"gantangan_number,omitempty"`
 	Calibration     *ArenaCalibration `json:"calibration,omitempty"`
 }
@@ -74,7 +75,7 @@ func ArenaView(base Config, raw string) (ArenaSettings, error) {
 		}
 		settings.Channels = append(settings.Channels, ArenaChannel{
 			ID: channel.ID, IP: ip, Source: source.String(), HasCredentials: hasCredentials,
-			GantanganNumber: channel.GantanganNumber, Calibration: channel.Calibration,
+			DisplayName: channel.DisplayName, GantanganNumber: channel.GantanganNumber, Calibration: channel.Calibration,
 		})
 	}
 	return settings, nil
@@ -164,7 +165,7 @@ func PrepareArena(base Config, original string, settings ArenaSettings) (string,
 		}
 		next := Channel{
 			ID: camera.ID, IP: ip, Source: source.String(),
-			GantanganNumber: camera.GantanganNumber, Calibration: camera.Calibration,
+			DisplayName: strings.TrimSpace(camera.DisplayName), GantanganNumber: camera.GantanganNumber, Calibration: camera.Calibration,
 		}
 		for _, previous := range saved {
 			if previous.ID == next.ID {

@@ -94,6 +94,7 @@ type Channel struct {
 	Source string `json:"source"`
 
 	HasAudio        *bool             `json:"has_audio,omitempty"`
+	DisplayName     string            `json:"display_name,omitempty"`
 	GantanganNumber int               `json:"gantangan_number,omitempty"`
 	Calibration     *ArenaCalibration `json:"calibration,omitempty"`
 }

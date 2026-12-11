@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
@@ -138,8 +139,11 @@ func (m *Coordinator) ApplyArenaSettings(rebind func(string) error) {
 		m.failArenaApply(draft, "Pengaturan yang tersimpan tidak valid.")
 		return
 	}
-	if m.current != nil && config.SameArenaExceptZoom(prior, next) {
-		if failure := m.applyArenaCrop(next, raw, draft); failure != "" {
+	if m.current != nil && config.SameArenaSources(prior, next) {
+		if !maps.Equal(config.GantanganPositions(prior.Channels), config.GantanganPositions(next.Channels)) && m.arenaBusy() {
+			return
+		}
+		if failure := m.applyCameraLayout(next, raw, draft); failure != "" {
 			m.failArenaApply(draft, failure)
 		}
 		return
@@ -207,19 +211,17 @@ func (m *Coordinator) ApplyArenaSettings(rebind func(string) error) {
 	m.failArenaApply(draft, failure)
 }
 
-func (m *Coordinator) applyArenaCrop(next config.Config, raw string, draft *arenaDraft) string {
+func (m *Coordinator) applyCameraLayout(next config.Config, raw string, draft *arenaDraft) string {
 	m.arenaMu.Lock()
 	defer m.arenaMu.Unlock()
 	if failure := commitArenaEnv(m.active, raw, draft.BaseRevision); failure != "" {
 		return failure
 	}
-	crops := make(map[string][2]float64, len(next.Channels))
-	for _, channel := range next.Channels {
-		x, y := channel.Calibration.Crop()
-		crops[channel.ID] = [2]float64{x, y}
-	}
 	m.mu.Lock()
-	m.current.container.ChannelCatalog.SetCrops(crops)
+	m.current.channels = next.Channels
+	catalog := m.current.container.ChannelCatalog
+	catalog.SetLayout(cameraInputs(next))
+	m.current.program.SetCameraLayout(catalog.Channels())
 	m.active, m.activeRevision = next, config.ArenaRevision(raw)
 	m.mu.Unlock()
 	_ = m.removeArenaDraft()
