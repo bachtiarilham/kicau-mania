@@ -510,6 +510,9 @@
               "tiles": {
                 "items": {
                   "properties": {
+                    "display_name": {
+                      "type": "string"
+                    },
                     "focus": {
                       "type": "boolean"
                     },
@@ -618,6 +621,9 @@
         "tiles": {
           "items": {
             "properties": {
+              "display_name": {
+                "type": "string"
+              },
               "focus": {
                 "type": "boolean"
               },
@@ -8292,6 +8298,83 @@
         ]
       }
     },
+    "/api/v1/media/livestream-programs/current/focus-events": {
+      "get": {
+        "description": "When data.changed is true, refresh the program grant. Continue periodic heartbeats independently.",
+        "operationId": "waitForProgramFocus",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "run_id",
+            "pattern": "^[a-f0-9]{32}$",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success after commit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [
+          {
+            "EngineAuth": []
+          }
+        ],
+        "summary": "Wait up to eight seconds for a focus activation in the paired arena",
+        "tags": [
+          "Livestream Programs"
+        ]
+      }
+    },
     "/api/v1/media/livestream-programs/{arena}/ads/{id}": {
       "get": {
         "description": "Use the ad URL returned by the program catalog. Follow the redirect to the MP4. Fetch the original URL again when playback needs a fresh redirect.",
@@ -8490,7 +8573,7 @@
     },
     "/api/v1/media/livestream-programs/{arena}/focus/{run}/{slot}": {
       "put": {
-        "description": "Send PUT to the tile's focus_url when the viewer selects the camera. Repeat every 5 seconds while focused. Play the tile's stream_url when it appears in the catalog.",
+        "description": "Send PUT with activate=1 on selection. Renew every 5 seconds without activate. Location may return 404 until publishing starts. The catalog also provides stream_url.",
         "operationId": "putLivestreamProgramFocus",
         "parameters": [
           {
@@ -8514,6 +8597,14 @@
             "name": "slot",
             "required": true,
             "type": "integer"
+          },
+          {
+            "enum": [
+              "1"
+            ],
+            "in": "query",
+            "name": "activate",
+            "type": "string"
           }
         ],
         "produces": [
@@ -8521,7 +8612,13 @@
         ],
         "responses": {
           "204": {
-            "description": "Focus request accepted for 15 seconds"
+            "description": "Focus request accepted for 15 seconds",
+            "headers": {
+              "Location": {
+                "description": "Relative HLS playlist path",
+                "type": "string"
+              }
+            }
           },
           "400": {
             "description": "Invalid fields or business values",

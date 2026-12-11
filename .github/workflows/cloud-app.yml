@@ -97,6 +97,9 @@ jobs:
   deploy:
     if: github.event_name == 'push'
     needs: image
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: development
@@ -112,6 +115,7 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -143,5 +147,13 @@ jobs:
           remote="/opt/apps/kicau-mania/incoming/$GITHUB_SHA"
           ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "mkdir -p '$remote'"
           scp "${opts[@]}" -P "$VPS_PORT" "$bundle" "$VPS_USER@$VPS_HOST:$remote/release.tgz"
-          ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "tar -xzf '$remote/release.tgz' -C '$remote' && bash '$remote/scripts/app/deploy.sh' '$remote' 'ghcr.io/bachtiarilham/kicau-mania-cloud@$IMAGE_DIGEST' '$GITHUB_SHA'"
+          printf '%s\n' "$GITHUB_ACTOR" "$GHCR_TOKEN" | ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" '
+            set -eu
+            umask 077
+            DOCKER_CONFIG=$(mktemp -d /opt/apps/kicau-mania/config/ci-ghcr.XXXXXXXX)
+            export DOCKER_CONFIG
+            cleanup() { rm -rf -- "$DOCKER_CONFIG"; }
+            trap cleanup EXIT
+            IFS= read -r actor
+            docker login ghcr.io --username "$actor" --password-stdin
+          ' "tar -xzf '$remote/release.tgz' -C '$remote' && bash '$remote/scripts/app/deploy.sh' '$remote' 'ghcr.io/bachtiarilham/kicau-mania-cloud@$IMAGE_DIGEST' '$GITHUB_SHA'"
