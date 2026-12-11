@@ -21,7 +21,13 @@ type process struct {
 }
 
 func (p *process) Done() <-chan struct{} { return p.done }
-func (p *process) Err() error            { <-p.done; return p.err }
+func PID(child media.Process) int {
+	if p, ok := child.(*process); ok {
+		return p.cmd.Process.Pid
+	}
+	return 0
+}
+func (p *process) Err() error { <-p.done; return p.err }
 func (p *process) Stop() {
 	p.once.Do(func() {
 		select {

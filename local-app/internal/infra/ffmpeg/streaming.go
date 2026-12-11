@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/infra/media"
 	"kicau.local/edge/internal/infra/runtime/subprocess"
 )
@@ -32,13 +33,19 @@ func (f Restreamer) Restream(ctx context.Context, source, target string, public 
 	return subprocess.Start(ctx, f.Binary, args, nil)
 }
 
+func focusInput(source string) []string {
+	return append(input(source), "-map", "0:v:0", "-map", "0:a:0?",
+		"-vf", "setpts=PTS-STARTPTS,scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+		"-af", "asetpts=PTS-STARTPTS")
+}
+
 func (f Restreamer) PublishFocus(ctx context.Context, source, target string) error {
-	args := append(input(source), "-map", "0:v:0", "-map", "0:a:0?",
-		"-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2")
+	args := focusInput(source)
 	p, err := f.publish(ctx, args, target, true)
 	if err != nil {
 		return err
 	}
+	defer logger.TraceMedia(ctx, "encoder_stop", map[string]any{"pid": subprocess.PID(p)})
 	return p.Err()
 }
 
@@ -53,10 +60,11 @@ func (f Restreamer) publish(ctx context.Context, args []string, target string, f
 		args = publicOutput(args, target, "23", "3M", "6M")
 	}
 	ready := make(chan struct{})
-	p, err := subprocess.StartWithDiagnostics(ctx, f.Binary, args, nil, &progress{ready: func() { close(ready) }})
+	p, err := subprocess.StartWithDiagnostics(ctx, f.Binary, args, nil, &progress{trace: ctx, ready: func() { logger.TraceMedia(ctx, "first_output", nil); close(ready) }})
 	if err != nil {
 		return nil, err
 	}
+	logger.TraceMedia(ctx, "encoder_start", map[string]any{"pid": subprocess.PID(p)})
 	timer := time.NewTimer(20 * time.Second)
 	defer timer.Stop()
 	select {

@@ -4,8 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"kicau.local/edge/internal/infra/runtime/subprocess"
+	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/infra/media"
+	"kicau.local/edge/internal/infra/runtime/subprocess"
 	"strconv"
 	"strings"
 	"sync"
@@ -57,6 +58,7 @@ func (f Pipeline) AudioFilterString() string {
 
 // progress never forwards stderr text, which can contain source credentials.
 type progress struct {
+	trace         context.Context
 	code, message string
 	pending       string
 	frame         int
@@ -87,6 +89,14 @@ func (p *progress) Write(b []byte) (int, error) {
 			p.code, p.message = "SOURCE_UNREACHABLE", "Koneksi media tidak tersedia"
 		}
 		key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+		if p.trace != nil && logger.MediaTraceEnabled() {
+			switch key {
+			case "frame", "fps", "out_time_us", "drop_frames", "dup_frames", "speed":
+				if number, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(value), "x"), 64); err == nil {
+					logger.TraceMedia(p.trace, "encoder_progress", map[string]any{key: number})
+				}
+			}
+		}
 		if key == "frame" {
 			p.frame, _ = strconv.Atoi(strings.TrimSpace(value))
 		}

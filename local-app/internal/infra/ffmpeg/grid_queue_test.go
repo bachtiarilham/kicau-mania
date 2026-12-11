@@ -1,0 +1,74 @@
+package ffmpeg
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestFocusNormalizesEachNewInputWithoutRequiringAudio(t *testing.T) {
+	args := strings.Join(focusInput("rtsp://localhost/test"), " ")
+	for _, want := range []string{"-map 0:a:0?", "-vf setpts=PTS-STARTPTS,scale=", "-af asetpts=PTS-STARTPTS"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+
+func TestReconnectingTileDiscardsPartialFrameOnly(t *testing.T) {
+	newTile := func() *gridTile { return &gridTile{size: 3, pending: make([]byte, 0, 3), latest: make([]byte, 0, 3)} }
+	left, right := newTile(), newTile()
+	left.Write([]byte{1, 1, 1, 9, 9})
+	right.Write([]byte{2, 2, 2})
+	left.reset()
+	frame := make([]byte, 6)
+	draw := func(now time.Time) { left.draw(frame, 0, 0, 1, 1, now); right.draw(frame, 1, 0, 1, 1, now) }
+	draw(time.Now())
+	if frame[0] != 1 || frame[3] != 2 {
+		t.Fatal("reconnect discarded last complete frame")
+	}
+	left.updated = time.Now().Add(-4 * time.Second)
+	draw(time.Now())
+	if frame[0] != 30 || frame[3] != 2 {
+		t.Fatal("fallback leaked to healthy camera")
+	}
+	left.Write([]byte{3, 3, 3})
+	draw(time.Now())
+	if frame[0] != 3 || frame[2] != 3 || frame[3] != 2 {
+		t.Fatal("partial frame crossed reconnect")
+	}
+}
+
+func TestGridBackpressureKeepsLatestWithoutTouchingInFlightFrame(t *testing.T) {
+	q := newGridQueue(8)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	first := q.buffer()
+	first[0] = 1
+	q.offer(gridFrame{pixels: first})
+	held := <-q.pending
+	done := make(chan int, 1)
+	go func() {
+		drops := 0
+		for n := 2; n <= 200; n++ {
+			b := q.buffer()
+			b[0] = byte(n)
+			if q.offer(gridFrame{pixels: b}) {
+				drops++
+			}
+		}
+		done <- drops
+	}()
+	select {
+	case <-ctx.Done():
+		t.Fatal("encoder blocked composition")
+	case n := <-done:
+		if n != 198 {
+			t.Fatalf("dropped %d", n)
+		}
+	}
+	if held.pixels[0] != 1 || (<-q.pending).pixels[0] != 200 {
+		t.Fatal("in-flight or latest frame corrupted")
+	}
+}

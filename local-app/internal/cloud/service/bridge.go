@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"kicau.local/edge/internal/infra/logger"
 	"net"
 	"net/http"
 	"net/url"
@@ -229,6 +230,9 @@ func (b *Bridge) call(c context.Context, p Pairing, method, path string, body an
 		req.Header.Set("Content-Type", "application/json")
 	}
 	res, e := b.client.Do(req)
+	if path == currentProgramPath && res != nil {
+		logger.TraceMedia(c, "poll_http", map[string]any{"status": res.StatusCode})
+	}
 	if e != nil {
 		return apperror.ErrUnavailable
 	}

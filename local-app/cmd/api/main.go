@@ -40,6 +40,11 @@ func run() error {
 			e = mediaServer.Render()
 		}
 	} else {
+		stopTrace, err := logger.OpenMediaTrace(os.Getenv("KICAU_MEDIA_TRACE"))
+		if err != nil {
+			return err
+		}
+		defer stopTrace()
 		e = server.Run(cfg)
 	}
 	if e != nil {

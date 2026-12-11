@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/infra/runtime/subprocess"
 	"kicau.local/edge/internal/streaming/model"
 )
@@ -24,6 +25,42 @@ const (
 type gridLayout struct {
 	columns, rows int
 	width, height int
+}
+
+type gridFrame struct {
+	pixels                []byte
+	tick, begin, composed time.Time
+}
+
+type gridQueue struct {
+	free    chan []byte
+	pending chan gridFrame
+}
+
+func newGridQueue(size int) *gridQueue {
+	q := &gridQueue{free: make(chan []byte, 3), pending: make(chan gridFrame, 1)}
+	for range cap(q.free) {
+		q.free <- make([]byte, size)
+	}
+	return q
+}
+
+func (q *gridQueue) buffer() []byte { return <-q.free }
+
+func (q *gridQueue) offer(frame gridFrame) bool {
+	select {
+	case q.pending <- frame:
+		return false
+	default:
+	}
+	select {
+	case old := <-q.pending:
+		q.free <- old.pixels
+		q.pending <- frame
+		return true
+	case q.pending <- frame:
+		return false
+	}
 }
 
 func layoutGrid(count int) gridLayout {
@@ -61,6 +98,8 @@ func ProgramTiles(cameras []model.ProgramAudioCamera, numbers []int) []model.Pro
 }
 
 type gridTile struct {
+	trace           context.Context
+	slot            int
 	mu              sync.Mutex
 	pending, latest []byte
 	size            int
@@ -78,6 +117,9 @@ func (t *gridTile) Write(data []byte) (int, error) {
 		if len(t.pending) == cap(t.pending) {
 			t.pending, t.latest = t.latest[:0], t.pending
 			t.updated = time.Now()
+			if t.trace != nil {
+				logger.TraceMedia(t.trace, "tile_frame", map[string]any{"camera_slot": t.slot})
+			}
 		}
 	}
 	return size, nil
@@ -93,6 +135,9 @@ func (t *gridTile) draw(frame []byte, x, y, w, h int, now time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	available := len(t.latest) == t.size && now.Sub(t.updated) < 3*time.Second
+	if t.trace != nil {
+		logger.TraceMedia(t.trace, "tile_draw", map[string]any{"camera_slot": t.slot, "fallback": !available, "last_frame": t.updated.UTC()})
+	}
 	for row := range h {
 		offset := ((y+row)*gridWidth + x) * 3
 		dst := frame[offset : offset+w*3]
@@ -119,15 +164,19 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 	width, height := strconv.Itoa(g.width), strconv.Itoa(g.height)
 	filter := "fps=6,scale=" + width + ":" + height + ":force_original_aspect_ratio=decrease,pad=" + width + ":" + height + ":(ow-iw)/2:(oh-ih)/2"
 	tiles := make([]*gridTile, 0, len(sources))
-	for _, source := range sources {
+	for slot, source := range sources {
 		size := g.width * g.height * 3
 		tile := &gridTile{pending: make([]byte, 0, size), latest: make([]byte, 0, size), size: size}
+		if logger.MediaTraceEnabled() {
+			tile.trace = ctx
+			tile.slot = slot
+		}
 		tiles = append(tiles, tile)
 		workers.Go(func() {
 			args := []string{"-hide_banner", "-loglevel", "error", "-threads", "1", "-filter_threads", "1",
 				"-rtsp_transport", "tcp", "-timeout", "3000000", "-i", source,
 				"-an", "-vf", filter, "-threads", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"}
-			f.runGridInput(ctx, args, tile, tile.reset)
+			f.runGridInput(ctx, args, tile, tile.reset, slot)
 		})
 	}
 	reader, writer := io.Pipe()
@@ -145,7 +194,7 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 		workers.Go(func() { audio.serve(ctx, listener) })
 		workers.Go(func() {
 			capture := append(input(f.GridAudioSource), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", audioRate, "-f", "s16le", "pipe:1")
-			f.runGridInput(ctx, capture, audio, audio.reset)
+			f.runGridInput(ctx, capture, audio, audio.reset, -1)
 		})
 		args = append(args, "-f", "s16le", "-ar", audioRate, "-ac", "1",
 			"-probesize", "32", "-analyzeduration", "0", "-i", "tcp://"+listener.Addr().String(), "-map", "0:v:0", "-map", "1:a:0")
@@ -153,29 +202,52 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 		args = append(args, "-an")
 	}
 	started := make(chan struct{})
-	encoder, err := subprocess.StartWithInput(ctx, f.Binary, publicOutput(args, target, "23", "3M", "6M"), reader, &progress{ready: func() {
+	encoder, err := subprocess.StartWithInput(ctx, f.Binary, publicOutput(args, target, "23", "3M", "6M"), reader, &progress{trace: ctx, ready: func() {
+		logger.TraceMedia(ctx, "first_output", nil)
 		ready()
 		close(started)
 	}})
 	if err != nil {
 		return err
 	}
+	logger.TraceMedia(ctx, "encoder_start", map[string]any{"pid": subprocess.PID(encoder)})
+	defer logger.TraceMedia(ctx, "encoder_stop", map[string]any{"pid": subprocess.PID(encoder)})
+	queue := newGridQueue(gridWidth * gridHeight * 3)
 	workers.Go(func() {
 		defer writer.Close()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case f := <-queue.pending:
+				write := time.Now()
+				_, err := writer.Write(f.pixels)
+				queue.free <- f.pixels
+				if err != nil {
+					return
+				}
+				if logger.MediaTraceEnabled() {
+					logger.TraceMedia(ctx, "grid_write", map[string]any{"tick": f.tick.UTC(), "late_us": f.begin.Sub(f.tick).Microseconds(), "compose_us": f.composed.Sub(f.begin).Microseconds(), "queued_us": write.Sub(f.composed).Microseconds(), "write_us": time.Since(write).Microseconds()})
+				}
+			}
+		}
+	})
+	workers.Go(func() {
 		ticker := time.NewTicker(time.Second / gridRate)
 		defer ticker.Stop()
-		frame := make([]byte, gridWidth*gridHeight*3)
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case now := <-ticker.C:
+				begin := time.Now()
+				frame := queue.buffer()
 				for index, tile := range tiles {
 					x, y := g.position(index)
 					tile.draw(frame, x, y, g.width, g.height, now)
 				}
-				if _, err := writer.Write(frame); err != nil {
-					return
+				if queue.offer(gridFrame{pixels: frame, tick: now, begin: begin, composed: time.Now()}) {
+					logger.TraceMedia(ctx, "grid_drop_pending", nil)
 				}
 			}
 		}
@@ -206,11 +278,15 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 	}
 }
 
-func (f Restreamer) runGridInput(ctx context.Context, args []string, dst io.Writer, reset func()) {
+func (f Restreamer) runGridInput(ctx context.Context, args []string, dst io.Writer, reset func(), slot int) {
 	for ctx.Err() == nil {
 		reset()
 		if child, err := subprocess.Start(ctx, f.Binary, args, dst); err == nil {
+			logger.TraceMedia(ctx, "input_start", map[string]any{"camera_slot": slot, "pid": subprocess.PID(child)})
 			<-child.Done()
+			logger.TraceMedia(ctx, "input_exit", map[string]any{"camera_slot": slot, "pid": subprocess.PID(child), "cancelled": ctx.Err() != nil, "failed": child.Err() != nil})
+		} else {
+			logger.TraceMedia(ctx, "input_start_failed", map[string]any{"camera_slot": slot})
 		}
 		select {
 		case <-ctx.Done():

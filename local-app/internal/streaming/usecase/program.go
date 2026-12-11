@@ -8,6 +8,7 @@ import (
 	"time"
 
 	camera "kicau.local/edge/internal/camera/model"
+	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/streaming/model"
 )
 
@@ -184,11 +185,14 @@ func (p *Program) syncFocus(r *programRun) {
 			continue
 		}
 		ctx, cancel := context.WithCancel(r.gridCtx)
+		ctx = logger.WithMediaScope(ctx, logger.MediaScope{Arena: r.arena, Run: r.id, Role: "focus", Slot: slot, Pipeline: time.Now().UnixMicro()})
 		source := p.sources[slot]
 		r.focus[slot] = programFocus{cancel: cancel, done: p.worker.Start(func() {
 			defer cancel()
 			for ctx.Err() == nil {
-				_ = p.publisher.PublishFocus(ctx, source, target)
+				logger.TraceMedia(ctx, "focus_start", nil)
+				err := p.publisher.PublishFocus(ctx, source, target)
+				logger.TraceMedia(ctx, "focus_stop", map[string]any{"failed": err != nil, "cancelled": ctx.Err() != nil})
 				select {
 				case <-ctx.Done():
 					return
@@ -247,7 +251,11 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 		p.mu.Unlock()
 	}
 	if !time.Now().Before(r.next) {
-		grant, err := p.cloud.UpdateProgram(ctx, arena, update)
+		poll := logger.WithMediaScope(ctx, logger.MediaScope{Arena: arena, Run: r.id, Role: "control", Slot: -1})
+		start := time.Now()
+		logger.TraceMedia(poll, "poll_request", map[string]any{"mode": update.Mode})
+		grant, err := p.cloud.UpdateProgram(poll, arena, update)
+		logger.TraceMedia(poll, "poll_response", map[string]any{"us": time.Since(start).Microseconds(), "ok": err == nil, "focus_count": len(grant.Focus)})
 		if err != nil {
 			r.synced = false
 			p.setState(instance, "ERROR")
@@ -300,6 +308,7 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 		}
 	}
 	gridCtx, cancel := context.WithCancel(ctx)
+	gridCtx = logger.WithMediaScope(gridCtx, logger.MediaScope{Arena: arena, Run: r.id, Role: "grid", Slot: -1, Pipeline: time.Now().UnixMicro()})
 	p.mu.Lock()
 	if !p.status.Enabled || p.instance != instance {
 		p.mu.Unlock()
@@ -324,7 +333,9 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 				<-audioDone
 			}()
 		}
-		_ = p.publisher.PublishGrid(gridCtx, p.sources, destination, func() { close(ready) })
+		logger.TraceMedia(gridCtx, "grid_create", nil)
+		err := p.publisher.PublishGrid(gridCtx, p.sources, destination, func() { close(ready) })
+		logger.TraceMedia(gridCtx, "grid_destroy", map[string]any{"failed": err != nil, "cancelled": gridCtx.Err() != nil})
 	})
 }
 
