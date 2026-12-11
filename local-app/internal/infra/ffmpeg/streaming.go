@@ -34,7 +34,7 @@ func (f Restreamer) Restream(ctx context.Context, source, target string, public 
 }
 
 func focusInput(source string) []string {
-	return append(input(source), "-map", "0:v:0", "-map", "0:a:0?",
+	return append(inputWithOptions(source, "-analyzeduration", "150000", "-probesize", "256000", "-threads", "2"), "-map", "0:v:0", "-map", "0:a:0?",
 		"-vf", "setpts=PTS-STARTPTS,scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2",
 		"-af", "asetpts=PTS-STARTPTS")
 }
@@ -54,8 +54,7 @@ func (f Restreamer) publish(ctx context.Context, args []string, target string, f
 		return nil, errors.New("public relay requires an RTMPS destination")
 	}
 	if focus {
-		args = append(args, "-threads:v", "2")
-		args = publicOutput(args, target, "20", "6M", "12M")
+		args = focusOutput(args, target)
 	} else {
 		args = publicOutput(args, target, "23", "3M", "6M")
 	}
@@ -81,11 +80,19 @@ func (f Restreamer) publish(ctx context.Context, args []string, target string, f
 	}
 }
 
+func focusOutput(args []string, target string) []string {
+	return outputWithKeyframes(append(args, "-threads:v", "2"), target, "20", "6M", "12M", "0.5")
+}
+
 func publicOutput(args []string, target, crf, maxRate, buffer string) []string {
+	return outputWithKeyframes(args, target, crf, maxRate, buffer, "2")
+}
+
+func outputWithKeyframes(args []string, target, crf, maxRate, buffer, interval string) []string {
 	return append(args,
 		"-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
 		"-pix_fmt", "yuv420p", "-crf", crf, "-maxrate", maxRate, "-bufsize", buffer,
-		"-force_key_frames", "expr:gte(t,n_forced*2)",
+		"-force_key_frames", "expr:gte(t,n_forced*"+interval+")",
 		"-c:a", "aac", "-b:a", "128k",
 		"-progress", "pipe:2", "-nostats", "-stats_period", "0.5",
 		"-tls_verify", "1", "-f", "flv", target,

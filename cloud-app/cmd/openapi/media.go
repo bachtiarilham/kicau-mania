@@ -19,7 +19,7 @@ func operationAccess(path string) (tag, auth string) {
 		return "Livestream Audio Metrics", ""
 	case "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout":
 		return "auth", ""
-	case model.LivestreamProgramsPath + "/current":
+	case model.LivestreamProgramsPath + "/current", model.LivestreamProgramsPath + "/current/focus-events":
 		return "Livestream Programs", "EngineAuth"
 	case programFocusRoute:
 		return "Livestream Programs", ""
@@ -124,12 +124,18 @@ func addMediaSchemas(paths, definitions object) {
 	focus := paths[model.LivestreamProgramsPath+"/{arena}/focus/{run}/{slot}"].(object)["put"].(object)
 	focus["summary"] = "Request a higher-quality livestream for one camera"
 	focus["operationId"] = "putLivestreamProgramFocus"
-	focus["description"] = "Send PUT to the tile's focus_url when the viewer selects the camera. Repeat every 5 seconds while focused. Play the tile's stream_url when it appears in the catalog."
+	focus["parameters"] = append(focus["parameters"].([]any), object{"name": "activate", "in": "query", "type": "string", "enum": []string{"1"}})
+	focus["description"] = "Send PUT with activate=1 on selection. Renew every 5 seconds without activate. Location may return 404 until publishing starts. The catalog also provides stream_url."
+	events := paths[programPath+"/focus-events"].(object)["get"].(object)
+	events["summary"] = "Wait up to eight seconds for a focus activation in the paired arena"
+	events["operationId"] = "waitForProgramFocus"
+	events["parameters"] = []object{{"in": "query", "name": "run_id", "type": "string", "required": true, "pattern": "^[a-f0-9]{32}$"}}
+	events["description"] = "When data.changed is true, refresh the program grant. Continue periodic heartbeats independently."
 	responses := focus["responses"].(object)
 	for _, status := range []string{"200", "401", "403", "409"} {
 		delete(responses, status)
 	}
-	responses["204"] = object{"description": "Focus request accepted for 15 seconds"}
+	responses["204"] = object{"description": "Focus request accepted for 15 seconds", "headers": object{"Location": object{"type": "string", "description": "Relative HLS playlist path"}}}
 	responses["429"].(object)["description"] = "Request rate limit exceeded"
 	describe(programPath+"/ad-playlist", "get", "Get the arena ad playlist",
 		"Read the current playlist and revision before editing.", "LivestreamPlaylist", false)

@@ -50,6 +50,7 @@ const assert = require("node:assert/strict");
       });
     });
     await page.addInitScript(() => {
+      Object.defineProperty(window, "MediaSource", { value: undefined });
       const timer = window.setTimeout;
       window.setTimeout = (fn, ms, ...args) =>
         timer(

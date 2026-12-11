@@ -186,3 +186,64 @@ func awaitGridStop(t *testing.T, g testGrid) {
 		t.Fatal("grid was not stopped")
 	}
 }
+
+type wakingCloud struct {
+	*programCloud
+	wake    chan struct{}
+	stopped chan struct{}
+	waiting chan struct{}
+}
+
+func (c *wakingCloud) WaitForFocus(ctx context.Context, arena, run string) (bool, error) {
+	c.waiting <- struct{}{}
+	select {
+	case <-ctx.Done():
+		close(c.stopped)
+		return false, ctx.Err()
+	case <-c.wake:
+		return true, nil
+	}
+}
+func TestFocusWakeRefreshesGrantWithoutStoppingGrid(t *testing.T) {
+	cloud := &wakingCloud{&programCloud{updates: make(chan model.ProgramRequest, 20)}, make(chan struct{}, 2), make(chan struct{}), make(chan struct{}, 4)}
+	grid := testGrid{make(chan struct{}, 4), make(chan [2]string, 4), make(chan struct{}, 4)}
+	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "42", "round" }, grid, worker.ProgramWorker{}, []string{"rtsp://camera"}, []model.ProgramTile{{Name: "1", Width: 1, Height: 1}}, nil)
+	defer p.Close()
+	if _, err := p.Set(true); err != nil {
+		t.Fatal(err)
+	}
+	first := awaitMode(t, cloud.updates, "ROUND")
+	awaitProgramState(t, p, "LIVE")
+	cloud.focus.Store(true)
+	cloud.wake <- struct{}{}
+	select {
+	case <-grid.focusStarted:
+	case <-time.After(time.Second):
+		t.Fatal("activation waited for periodic heartbeat")
+	}
+	cloud.wake <- struct{}{}
+	for range 2 {
+		if update := awaitMode(t, cloud.updates, "ROUND"); update.RunID != first.RunID {
+			t.Fatal("run replaced")
+		}
+	}
+	for range 3 {
+		select {
+		case <-cloud.waiting:
+		case <-time.After(time.Second):
+			t.Fatal("watcher did not resume")
+		}
+	}
+	if _, err := p.Set(false); err != nil {
+		t.Fatal(err)
+	}
+	awaitGridStop(t, grid)
+	select {
+	case <-cloud.stopped:
+	case <-time.After(time.Second):
+		t.Fatal("watcher leaked")
+	}
+	if len(grid.focusStarted) != 0 || len(grid.stopped) != 0 {
+		t.Fatal("duplicate publisher")
+	}
+}

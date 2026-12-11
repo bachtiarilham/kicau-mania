@@ -16,6 +16,17 @@ func TestFocusNormalizesEachNewInputWithoutRequiringAudio(t *testing.T) {
 	}
 }
 
+func TestFocusProbeAndKeyframesAreScopedToIndividualCamera(t *testing.T) {
+	focus := strings.Join(focusOutput(focusInput("camera"), "out"), " ")
+	grid := strings.Join(publicOutput(input("camera"), "out", "23", "3M", "6M"), " ")
+	if !strings.Contains(focus, "-analyzeduration 150000 -probesize 256000 -threads 2 -i camera") || !strings.Contains(focus, "n_forced*0.5)") {
+		t.Fatal(focus)
+	}
+	if strings.Contains(grid, "probesize") || !strings.Contains(grid, "n_forced*2)") {
+		t.Fatal(grid)
+	}
+}
+
 func TestReconnectingTileDiscardsPartialFrameOnly(t *testing.T) {
 	newTile := func() *gridTile { return &gridTile{size: 3, pending: make([]byte, 0, 3), latest: make([]byte, 0, 3)} }
 	left, right := newTile(), newTile()

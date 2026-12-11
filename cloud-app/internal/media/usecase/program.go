@@ -128,14 +128,15 @@ func (u *UseCase) focusDestinations(ctx context.Context, arena, engine, pairing 
 	return targets, nil
 }
 
-func (u *UseCase) RequestProgramFocus(ctx context.Context, arena, run, slot string) error {
+func (u *UseCase) RequestProgramFocus(ctx context.Context, arena, run, slot string) (string, error) {
 	arenaID, arenaErr := strconv.ParseInt(arena, 10, 64)
 	index, err := strconv.Atoi(slot)
 	if arenaErr != nil || arenaID <= 0 || strconv.FormatInt(arenaID, 10) != arena ||
 		!programID.MatchString(run) || err != nil || index < 0 || index >= 24 || strconv.Itoa(index) != slot {
-		return apperror.ErrInvalid
+		return "", apperror.ErrInvalid
 	}
-	return u.DB.Do(ctx, func(tx context.Context) error {
+	var path string
+	err = u.DB.Do(ctx, func(tx context.Context) error {
 		if _, err := u.DB.One(tx, "LiveProgramLockArena", arena); err != nil {
 			return err
 		}
@@ -162,8 +163,13 @@ func (u *UseCase) RequestProgramFocus(ctx context.Context, arena, run, slot stri
 		if err != nil {
 			return err
 		}
+		path = dest.path
 		return u.upsertProgramGrant(tx, engine, pairing, run, dest)
 	})
+	if err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 func validProgramTiles(in model.ProgramRequest) bool {

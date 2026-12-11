@@ -35,6 +35,7 @@ type Business interface {
 type Handler struct {
 	UC      Business
 	LiveKey string
+	focus   focusSignals
 }
 
 func send(c *gin.Context, v any, e error) {

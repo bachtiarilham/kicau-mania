@@ -24,6 +24,10 @@ type ProgramPublisher interface {
 
 type ProgramWorker interface{ Start(func()) <-chan struct{} }
 
+type focusWatcher interface {
+	WaitForFocus(context.Context, string, string) (bool, error)
+}
+
 type Program struct {
 	mu         sync.Mutex
 	status     model.ProgramStatus
@@ -38,6 +42,7 @@ type Program struct {
 	tiles      []model.ProgramTile
 	audio      *ProgramAudio
 	wake       chan struct{}
+	focusWake  chan string
 	done       <-chan struct{}
 	cancel     context.CancelFunc
 }
@@ -46,7 +51,7 @@ func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, 
 	ctx, cancel := context.WithCancel(ctx)
 	p := &Program{
 		status: model.ProgramStatus{State: "OFF"}, cloud: cloud, round: round, publisher: publisher, worker: worker, sources: sources, tiles: tiles,
-		wake: make(chan struct{}, 1), cancel: cancel, audio: audio,
+		wake: make(chan struct{}, 1), focusWake: make(chan string, 1), cancel: cancel, audio: audio,
 	}
 	p.done = worker.Start(func() { p.run(ctx) })
 	return p
@@ -153,9 +158,43 @@ func (p *Program) run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-p.wake:
+		case run := <-p.focusWake:
+			if r.id != run || !r.synced {
+				continue
+			}
+			r.next = time.Time{}
 		case <-ticker.C:
 		}
 		p.step(ctx, &r)
+	}
+}
+
+func (p *Program) watchFocus(ctx context.Context, watcher focusWatcher, arena, run string) {
+	for ctx.Err() == nil {
+		start := time.Now()
+		logger.TraceMedia(ctx, "focus_wait_request", nil)
+		changed, err := watcher.WaitForFocus(ctx, arena, run)
+		logger.TraceMedia(ctx, "focus_wait_response", map[string]any{"ok": err == nil, "changed": changed, "us": time.Since(start).Microseconds()})
+		if ctx.Err() != nil {
+			return
+		}
+		if err == nil && changed {
+			select {
+			case p.focusWake <- run:
+			default:
+			}
+		}
+		delay := 250 * time.Millisecond
+		if err != nil {
+			delay = 10 * time.Second
+		}
+		if remaining := delay - time.Since(start); remaining > 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(remaining):
+			}
+		}
 	}
 }
 
@@ -326,6 +365,10 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	run := r.id
 	r.gridDone = p.worker.Start(func() {
 		defer cancel()
+		if watcher, ok := p.cloud.(focusWatcher); ok {
+			done := p.worker.Start(func() { p.watchFocus(gridCtx, watcher, arena, run) })
+			defer func() { cancel(); <-done }()
+		}
 		if p.audio != nil {
 			audioDone := p.worker.Start(func() { p.audio.publish(gridCtx, run, p.worker) })
 			defer func() {

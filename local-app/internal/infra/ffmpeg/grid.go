@@ -156,6 +156,12 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 	if err != nil || u.Scheme != "rtmps" || u.Hostname() == "" || u.User != nil || len(sources) == 0 || len(sources) > 24 {
 		return errors.New("invalid public grid")
 	}
+	return f.runGrid(ctx, sources, ready, func(args []string) []string {
+		return publicOutput(args, target, "23", "3M", "6M")
+	})
+}
+
+func (f Restreamer) runGrid(ctx context.Context, sources []string, ready func(), output func([]string) []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	defer func() { cancel(); workers.Wait() }()
@@ -202,7 +208,7 @@ func (f Restreamer) PublishGrid(ctx context.Context, sources []string, target st
 		args = append(args, "-an")
 	}
 	started := make(chan struct{})
-	encoder, err := subprocess.StartWithInput(ctx, f.Binary, publicOutput(args, target, "23", "3M", "6M"), reader, &progress{trace: ctx, ready: func() {
+	encoder, err := subprocess.StartWithInput(ctx, f.Binary, output(args), reader, &progress{trace: ctx, ready: func() {
 		logger.TraceMedia(ctx, "first_output", nil)
 		ready()
 		close(started)

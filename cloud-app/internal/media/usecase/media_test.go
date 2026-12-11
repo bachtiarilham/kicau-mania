@@ -88,16 +88,16 @@ func TestProgramFocusLeaseOnlyGrantsCamerasInCurrentRound(t *testing.T) {
 			},
 		},
 	}
-	if err := uc.RequestProgramFocus(t.Context(), "2", run, "1"); !errors.Is(err, apperror.ErrNotFound) {
+	if _, err := uc.RequestProgramFocus(t.Context(), "2", run, "1"); !errors.Is(err, apperror.ErrNotFound) {
 		t.Fatalf("request for unsupported camera: %v", err)
 	}
-	if err := uc.RequestProgramFocus(t.Context(), "2", strings.Repeat("a", 32), "0"); !errors.Is(err, apperror.ErrNotFound) {
+	if _, err := uc.RequestProgramFocus(t.Context(), "2", strings.Repeat("a", 32), "0"); !errors.Is(err, apperror.ErrNotFound) {
 		t.Fatalf("request for stale round: %v", err)
 	}
 	if leasedPath != "" {
 		t.Fatal("invalid requests created a focus lease")
 	}
-	if err := uc.RequestProgramFocus(t.Context(), "2", run, "0"); err != nil {
+	if path, err := uc.RequestProgramFocus(t.Context(), "2", run, "0"); err != nil || path != leasedPath || path != "a-2-e-7-"+channel {
 		t.Fatal(err)
 	}
 	in := mediaModel.ProgramRequest{Instance: run, Mode: "ROUND", RunID: run, Tiles: tiles}

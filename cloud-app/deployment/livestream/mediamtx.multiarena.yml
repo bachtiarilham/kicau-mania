@@ -8,6 +8,7 @@ rtmpServerCert: /certs/live/ingest/fullchain.pem
 rtmpServerKey: /certs/live/ingest/privkey.pem
 hls: true
 hlsVariant: fmp4
+hlsSegmentDuration: 500ms
 hlsAlwaysRemux: true
 webrtc: false
 srt: false

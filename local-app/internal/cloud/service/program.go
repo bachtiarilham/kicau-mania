@@ -23,6 +23,23 @@ func (b *Bridge) ProgramPairing() (string, error) {
 	return p.ArenaID, err
 }
 
+func (b *Bridge) WaitForFocus(ctx context.Context, arena, run string) (bool, error) {
+	p, err := b.broadcastPairing()
+	if err != nil {
+		return false, err
+	}
+	if p.ArenaID != arena {
+		return false, apperror.ErrConflict
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var result struct {
+		Changed bool `json:"changed"`
+	}
+	err = b.call(ctx, p, http.MethodGet, currentProgramPath+"/focus-events?run_id="+url.QueryEscape(run), nil, &result)
+	return result.Changed, err
+}
+
 func (b *Bridge) SendProgramAudio(ctx context.Context, batch model.ProgramAudioBatch) error {
 	p, err := b.broadcastPairing()
 	if err != nil {
