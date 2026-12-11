@@ -60,7 +60,8 @@ func (u *UseCase) UploadLiveAd(ctx context.Context, engine core.Record, token, n
 	if err != nil || size == 0 || size > model.MaxAdSize {
 		return model.Playlist{}, apperror.ErrInvalid
 	}
-	if err := validateAd(ctx, file.Name()); err != nil {
+	duration, err := probeAdDuration(ctx, file.Name())
+	if err != nil {
 		return model.Playlist{}, err
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
@@ -70,7 +71,7 @@ func (u *UseCase) UploadLiveAd(ctx context.Context, engine core.Record, token, n
 	if _, err := rand.Read(id); err != nil {
 		return model.Playlist{}, apperror.ErrUnavailable
 	}
-	ad := model.Ad{ID: hex.EncodeToString(id), Name: name}
+	ad := model.Ad{ID: hex.EncodeToString(id), Name: name, DurationMS: duration}
 	key := adKey(text(engine, "arena_id"), ad.ID)
 	if err := objects.PutAd(ctx, key, file, size); err != nil {
 		return model.Playlist{}, err
@@ -140,6 +141,11 @@ func (u *UseCase) changeLiveAds(ctx context.Context, engine core.Record, token s
 		if err != nil {
 			return err
 		}
+		if len(ads) < len(current.Ads) {
+			if err := u.stopPrimaryForRemovedAds(tx, arena, ads); err != nil {
+				return err
+			}
+		}
 		raw, err := json.Marshal(ads)
 		if err != nil {
 			return err
@@ -177,7 +183,7 @@ func (u *UseCase) deleteAdObject(ctx context.Context, objects model.AdObjects, k
 	}
 }
 
-func validateAd(ctx context.Context, path string) error {
+func probeAdDuration(ctx context.Context, path string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-max_alloc", "16777216", "-protocol_whitelist", "file", "-f", "mov",
@@ -185,12 +191,12 @@ func validateAd(ctx context.Context, path string) error {
 	out, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() != nil {
-			return apperror.ErrUnavailable
+			return 0, apperror.ErrUnavailable
 		}
 		if _, ok := err.(*exec.ExitError); !ok {
-			return apperror.ErrUnavailable
+			return 0, apperror.ErrUnavailable
 		}
-		return apperror.ErrInvalid
+		return 0, apperror.ErrInvalid
 	}
 	var probe struct {
 		Format struct {
@@ -205,29 +211,29 @@ func validateAd(ctx context.Context, path string) error {
 		}
 	}
 	if json.Unmarshal(out, &probe) != nil {
-		return apperror.ErrInvalid
+		return 0, apperror.ErrInvalid
 	}
 	brand := strings.TrimSpace(probe.Format.Tags.Brand)
 	duration, err := strconv.ParseFloat(probe.Format.Duration, 64)
 	if err != nil || !(duration > 0 && duration <= 3600) || brand == "" || brand == "qt" {
-		return apperror.ErrInvalid
+		return 0, apperror.ErrInvalid
 	}
 	video := false
 	for _, stream := range probe.Streams {
 		switch stream.Type {
 		case "video":
 			if stream.Codec != "h264" {
-				return apperror.ErrInvalid
+				return 0, apperror.ErrInvalid
 			}
 			video = true
 		case "audio":
 			if stream.Codec != "aac" {
-				return apperror.ErrInvalid
+				return 0, apperror.ErrInvalid
 			}
 		}
 	}
 	if !video {
-		return apperror.ErrInvalid
+		return 0, apperror.ErrInvalid
 	}
-	return nil
+	return max(1, int64(duration*1000+0.5)), nil
 }

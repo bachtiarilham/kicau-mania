@@ -218,6 +218,8 @@ func bodyName(path string) string {
 		return "LivestreamAudioMetricBatch"
 	case model.LivestreamProgramsPath + "/current":
 		return "LivestreamProgramUpdate"
+	case model.LivestreamProgramsPath + "/current/primary":
+		return "LivestreamPrimaryCommand"
 	case model.LivestreamProgramsPath + "/current/ad-playlist":
 		return "LivestreamPlaylistEdit"
 	}

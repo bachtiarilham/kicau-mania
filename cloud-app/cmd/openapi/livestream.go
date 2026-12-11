@@ -16,6 +16,8 @@ func addPublicLivestream(paths, definitions object) {
 	fields["revision"].(object)["description"] = "Ad playlist revision. Reload the playlist when this value changes."
 	fields["ads"].(object)["description"] = "Ordered ad playlist. Resolve each ad URL against the gateway origin."
 	fields["stream_url"].(object)["description"] = "Gateway-relative HLS playlist URL. Present only in ROUND when the stream is ready."
+	fields["primary"].(object)["description"] = "Primary playback and the overview HLS URL when ready. Video start and duration are expressed in milliseconds."
+	fields["server_time_ms"].(object)["description"] = "Catalog server time in Unix milliseconds for synchronizing playback."
 	fields["audio_metrics_url"].(object)["description"] = "Gateway-relative history endpoint including run_id. Present when the ROUND stream and the camera roster are ready. Append from_ms and to_ms in Unix milliseconds."
 	tileFields := fields["tiles"].(object)["items"].(object)["properties"].(object)
 	tileFields["focus_url"].(object)["description"] = "Gateway-relative endpoint to request this camera's higher-quality stream."
@@ -26,7 +28,7 @@ func addPublicLivestream(paths, definitions object) {
 	paths[livestream.PublicProgramsPath] = publicLivestreamGet("Livestream Programs", "getLivestreamPrograms", "Get arena livestream programs",
 		"Mobile and web viewer flow:\n\n"+
 			"1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n"+
-			"2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n"+
+			"2. Select an arena by arena_id. Use primary when present. Resolve the active video by its ID in ads and follow the redirect, or play overview_url. Legacy ADS programs without primary use the ordered ad list. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n"+
 			"3. In ROUND, play the program's stream_url when it appears. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n"+
 			"4. When a viewer focuses on a camera, request its focus_url and switch to its stream_url when ready. See [Request a higher-quality livestream](#/Livestream%20Programs/putLivestreamProgramFocus). Resolve media and focus URLs against the same HTTPS origin as this catalog.",
 		[]string{"application/json", "text/plain"}, nil, catalogResponses("LivestreamProgramCatalog"))

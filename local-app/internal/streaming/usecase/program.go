@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"kicau.local/edge/internal/apperror"
 	camera "kicau.local/edge/internal/camera/model"
 	"kicau.local/edge/internal/infra/logger"
 	"kicau.local/edge/internal/streaming/model"
@@ -15,11 +16,13 @@ import (
 type ProgramCloud interface {
 	ProgramPairing() (string, error)
 	UpdateProgram(context.Context, string, model.ProgramRequest) (model.ProgramGrant, error)
+	SetPrimary(context.Context, string, model.PrimaryCommand) (model.PrimaryPlayback, error)
 }
 
 type ProgramPublisher interface {
 	PublishGrid(context.Context, []model.ProgramSource, string, func()) error
 	PublishFocus(context.Context, model.ProgramSource, string) error
+	PublishOverview(context.Context, string, string, func()) error
 }
 
 type ProgramWorker interface{ Start(func()) <-chan struct{} }
@@ -29,22 +32,26 @@ type focusWatcher interface {
 }
 
 type Program struct {
-	mu         sync.Mutex
-	status     model.ProgramStatus
-	instance   string
-	arena      string
-	gridCancel context.CancelFunc
-	cloud      ProgramCloud
-	round      func() (arenaID, runID string)
-	worker     ProgramWorker
-	publisher  ProgramPublisher
-	sources    []model.ProgramSource
-	tiles      []model.ProgramTile
-	audio      *ProgramAudio
-	wake       chan struct{}
-	focusWake  chan string
-	done       <-chan struct{}
-	cancel     context.CancelFunc
+	mu              sync.Mutex
+	status          model.ProgramStatus
+	instance        string
+	arena           string
+	gridCancel      context.CancelFunc
+	overviewCancel  context.CancelFunc
+	overviewSource  string
+	primaryRevision uint64
+	primaryMu       sync.Mutex
+	cloud           ProgramCloud
+	round           func() (arenaID, runID string)
+	worker          ProgramWorker
+	publisher       ProgramPublisher
+	sources         []model.ProgramSource
+	tiles           []model.ProgramTile
+	audio           *ProgramAudio
+	wake            chan struct{}
+	focusWake       chan string
+	done            <-chan struct{}
+	cancel          context.CancelFunc
 }
 
 func NewProgram(ctx context.Context, cloud ProgramCloud, round func() (arenaID, runID string), publisher ProgramPublisher, worker ProgramWorker, sources []string, tiles []model.ProgramTile, audio *ProgramAudio) *Program {
@@ -80,6 +87,42 @@ func (p *Program) SetCameraLayout(channels []camera.Channel) {
 	p.tiles = tiles
 }
 
+func (p *Program) SetOverviewSource(source string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.overviewSource = source
+}
+
+func (p *Program) SetPrimary(ctx context.Context, command model.PrimaryCommand) (model.ProgramStatus, error) {
+	p.primaryMu.Lock()
+	defer p.primaryMu.Unlock()
+	p.mu.Lock()
+	if !p.status.Enabled || p.status.Primary == nil {
+		status := p.status
+		p.mu.Unlock()
+		return status, apperror.ErrConflict
+	}
+	command.Instance = p.instance
+	arena := p.arena
+	p.mu.Unlock()
+
+	result, err := p.cloud.SetPrimary(ctx, arena, command)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err != nil {
+		return p.status, err
+	}
+	if !p.status.Enabled || command.Instance != p.instance {
+		return p.status, apperror.ErrConflict
+	}
+	current := p.status.Primary
+	if current != nil && (current.PlaybackID == command.ExpectedID || current.PlaybackID == command.CommandID) {
+		p.primaryRevision++
+		p.status.Primary = &result
+	}
+	return p.status, nil
+}
+
 func (p *Program) Status() model.ProgramStatus {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -102,6 +145,7 @@ func (p *Program) Set(enabled bool) (model.ProgramStatus, error) {
 		p.status = model.ProgramStatus{Enabled: true, State: "CONNECTING"}
 	} else {
 		p.stopGridLocked()
+		p.stopOverviewLocked()
 		p.status = model.ProgramStatus{State: "OFF"}
 	}
 	select {
@@ -129,6 +173,14 @@ func (p *Program) stopGridLocked() {
 	}
 }
 
+func (p *Program) stopOverviewLocked() {
+	if p.overviewCancel != nil {
+		p.overviewCancel()
+		p.overviewCancel = nil
+	}
+	p.status.OverviewReady = false
+}
+
 type programFocus struct {
 	cancel context.CancelFunc
 	done   <-chan struct{}
@@ -140,6 +192,8 @@ type programRun struct {
 	next                       time.Time
 	lastSync                   time.Time
 	gridDone                   <-chan struct{}
+	overviewDone               <-chan struct{}
+	overviewTarget             string
 	gridReady                  <-chan struct{}
 	destination                string
 	synced                     bool
@@ -155,11 +209,15 @@ func (p *Program) run(ctx context.Context) {
 	defer func() {
 		p.mu.Lock()
 		p.stopGridLocked()
+		p.stopOverviewLocked()
 		p.mu.Unlock()
 		if r.instance != "" {
 			p.off(r)
 		}
 		r.waitForGrid()
+		if r.overviewDone != nil {
+			<-r.overviewDone
+		}
 	}()
 	for {
 		select {
@@ -263,6 +321,9 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 	if r.instance != "" && (!enabled || r.instance != instance) {
 		p.off(*r)
 		r.waitForGrid()
+		if r.overviewDone != nil {
+			<-r.overviewDone
+		}
 		*r = programRun{}
 	}
 	if !enabled {
@@ -293,7 +354,10 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 			p.mu.Unlock()
 		}
 	}
-	update := model.ProgramRequest{Instance: instance, Mode: "ADS", RunID: r.id}
+	p.mu.Lock()
+	overview, revision := p.overviewSource, p.primaryRevision
+	p.mu.Unlock()
+	update := model.ProgramRequest{Instance: instance, Mode: "ADS", RunID: r.id, PrimaryEnabled: true, HasOverview: overview != ""}
 	if round != "" {
 		update.Mode = "ROUND"
 		p.mu.Lock()
@@ -313,17 +377,25 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 			if time.Since(r.lastSync) >= 12*time.Second {
 				p.mu.Lock()
 				p.stopGridLocked()
+				p.stopOverviewLocked()
 				p.mu.Unlock()
 			}
 			return
 		}
 		r.destination, r.lastSync, r.synced = grant.URL, time.Now(), true
 		r.focusTargets = grant.Focus
+		r.overviewTarget = grant.OverviewURL
+		p.mu.Lock()
+		if p.instance == instance && p.status.Enabled && revision == p.primaryRevision {
+			p.status.Primary = grant.Primary
+		}
+		p.mu.Unlock()
 		r.next = r.lastSync.Add(3 * time.Second)
 	}
 	if !r.synced {
 		return
 	}
+	p.syncOverview(ctx, r, overview)
 	if wrongArena {
 		p.setState(instance, "ERROR")
 		return
@@ -390,6 +462,48 @@ func (p *Program) step(ctx context.Context, r *programRun) {
 		logger.TraceMedia(gridCtx, "grid_create", nil)
 		err := p.publisher.PublishGrid(gridCtx, sources, destination, func() { close(ready) })
 		logger.TraceMedia(gridCtx, "grid_destroy", map[string]any{"failed": err != nil, "cancelled": gridCtx.Err() != nil})
+	})
+}
+
+func (p *Program) syncOverview(ctx context.Context, r *programRun, source string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.status.Enabled || p.instance != r.instance || source == "" || r.overviewTarget == "" {
+		p.stopOverviewLocked()
+		return
+	}
+	if r.overviewDone != nil {
+		select {
+		case <-r.overviewDone:
+			r.overviewDone = nil
+		default:
+			return
+		}
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	p.overviewCancel = cancel
+	instance, target := r.instance, r.overviewTarget
+	ctx = logger.WithMediaScope(ctx, logger.MediaScope{Arena: r.arena, Run: instance, Role: "overview", Slot: -1, Pipeline: time.Now().UnixMicro()})
+	setReady := func(ready bool) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if ctx.Err() == nil && p.status.Enabled && p.instance == instance {
+			p.status.OverviewReady = ready
+		}
+	}
+	r.overviewDone = p.worker.Start(func() {
+		defer cancel()
+		for ctx.Err() == nil {
+			logger.TraceMedia(ctx, "overview_start", nil)
+			err := p.publisher.PublishOverview(ctx, source, target, func() { setReady(true) })
+			setReady(false)
+			logger.TraceMedia(ctx, "overview_stop", map[string]any{"failed": err != nil, "cancelled": ctx.Err() != nil})
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+		}
 	})
 }
 

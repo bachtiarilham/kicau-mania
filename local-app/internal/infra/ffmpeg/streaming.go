@@ -61,6 +61,26 @@ func (f Restreamer) PublishFocus(ctx context.Context, source model.ProgramSource
 	return p.Err()
 }
 
+func overviewInput(source string) []string {
+	return append(inputWithOptions(source, "-threads", "2"), "-map", "0:v:0", "-map", "0:a:0?",
+		"-vf", "setpts=PTS-STARTPTS,scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+		"-af", "asetpts=PTS-STARTPTS", "-threads:v", "2", "-filter_threads", "1")
+}
+
+func (f Restreamer) PublishOverview(ctx context.Context, source, target string, ready func()) error {
+	if !strings.HasPrefix(target, "rtmps://") {
+		return errors.New("public relay requires an RTMPS destination")
+	}
+	args := publicOutput(overviewInput(source), target, "22", "4M", "8M")
+	p, err := f.startPublic(ctx, args)
+	if err != nil {
+		return err
+	}
+	ready()
+	defer logger.TraceMedia(ctx, "encoder_stop", map[string]any{"pid": subprocess.PID(p)})
+	return p.Err()
+}
+
 func (f Restreamer) publish(ctx context.Context, args []string, target string, focus bool) (media.Process, error) {
 	if !strings.HasPrefix(target, "rtmps://") {
 		return nil, errors.New("public relay requires an RTMPS destination")
@@ -70,6 +90,10 @@ func (f Restreamer) publish(ctx context.Context, args []string, target string, f
 	} else {
 		args = publicOutput(args, target, "23", "3M", "6M")
 	}
+	return f.startPublic(ctx, args)
+}
+
+func (f Restreamer) startPublic(ctx context.Context, args []string) (media.Process, error) {
 	ready := make(chan struct{})
 	p, err := subprocess.StartWithDiagnostics(ctx, f.Binary, args, nil, &progress{trace: ctx, ready: func() { logger.TraceMedia(ctx, "first_output", nil); close(ready) }})
 	if err != nil {

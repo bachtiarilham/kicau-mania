@@ -404,6 +404,10 @@
         "ads": {
           "items": {
             "properties": {
+              "duration_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
               "id": {
                 "type": "string"
               },
@@ -453,6 +457,70 @@
       ],
       "type": "object"
     },
+    "LivestreamPrimaryCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "expected_id": {
+          "type": "string"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "video_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "type"
+      ],
+      "type": "object"
+    },
+    "LivestreamPrimaryPlayback": {
+      "properties": {
+        "playback_id": {
+          "type": "string"
+        },
+        "started_at_ms": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "type": {
+          "type": "string"
+        },
+        "videos": {
+          "items": {
+            "properties": {
+              "duration_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
     "LivestreamProgramCatalog": {
       "properties": {
         "data": {
@@ -462,6 +530,10 @@
                 "description": "Ordered ad playlist. Resolve each ad URL against the gateway origin.",
                 "items": {
                   "properties": {
+                    "duration_ms": {
+                      "format": "int64",
+                      "type": "integer"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -498,8 +570,57 @@
                 ],
                 "type": "string"
               },
+              "primary": {
+                "description": "Primary playback and the overview HLS URL when ready. Video start and duration are expressed in milliseconds.",
+                "properties": {
+                  "overview_url": {
+                    "type": "string"
+                  },
+                  "playback_id": {
+                    "type": "string"
+                  },
+                  "started_at_ms": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "videos": {
+                    "items": {
+                      "properties": {
+                        "duration_ms": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
               "revision": {
                 "description": "Ad playlist revision. Reload the playlist when this value changes.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "server_time_ms": {
+                "description": "Catalog server time in Unix milliseconds for synchronizing playback.",
                 "format": "int64",
                 "type": "integer"
               },
@@ -591,6 +712,49 @@
           },
           "type": "object"
         },
+        "overview_url": {
+          "type": "string"
+        },
+        "primary": {
+          "properties": {
+            "playback_id": {
+              "type": "string"
+            },
+            "started_at_ms": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": {
+              "type": "string"
+            },
+            "videos": {
+              "items": {
+                "properties": {
+                  "duration_ms": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
         "url": {
           "type": "string"
         }
@@ -603,6 +767,9 @@
     },
     "LivestreamProgramUpdate": {
       "properties": {
+        "has_overview": {
+          "type": "boolean"
+        },
         "instance": {
           "type": "string"
         },
@@ -613,6 +780,9 @@
             "ROUND"
           ],
           "type": "string"
+        },
+        "primary_enabled": {
+          "type": "boolean"
         },
         "run_id": {
           "description": "Required in ROUND. Omit in ADS and OFF.",
@@ -7827,7 +7997,7 @@
     },
     "/api/v1/media/livestream-programs": {
       "get": {
-        "description": "Mobile and web viewer flow:\n\n1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n2. Select an arena by arena_id. In ADS, play ads in order using their URLs and follow the HTTP redirect. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n3. In ROUND, play the program's stream_url when it appears. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n4. When a viewer focuses on a camera, request its focus_url and switch to its stream_url when ready. See [Request a higher-quality livestream](#/Livestream%20Programs/putLivestreamProgramFocus). Resolve media and focus URLs against the same HTTPS origin as this catalog.",
+        "description": "Mobile and web viewer flow:\n\n1. Fetch this catalog when the viewer opens. The web viewer polls it about every 5 seconds. An empty data array means there are no active programs.\n2. Select an arena by arena_id. Use primary when present. Resolve the active video by its ID in ads and follow the redirect, or play overview_url. Legacy ADS programs without primary use the ordered ad list. See [Open a public livestream ad](#/Livestream%20Ads/getLivestreamAd).\n3. In ROUND, play the program's stream_url when it appears. See [Play the HLS stream](#/Livestream%20Programs/getLivestreamPlaylist).\n4. When a viewer focuses on a camera, request its focus_url and switch to its stream_url when ready. See [Request a higher-quality livestream](#/Livestream%20Programs/putLivestreamProgramFocus). Resolve media and focus URLs against the same HTTPS origin as this catalog.",
         "operationId": "getLivestreamPrograms",
         "produces": [
           "application/json",
@@ -8370,6 +8540,98 @@
           }
         ],
         "summary": "Wait up to eight seconds for a focus activation in the paired arena",
+        "tags": [
+          "Livestream Programs"
+        ]
+      }
+    },
+    "/api/v1/media/livestream-programs/current/primary": {
+      "put": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Select OVERVIEW, one VIDEO, or a looping PLAYLIST in the active program instance. Use command_id for retries and expected_id for the current playback identity.",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LivestreamPrimaryCommand"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success after commit",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/LivestreamPrimaryPlayback"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "400": {
+            "description": "Invalid fields or business values",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "401": {
+            "description": "Invalid or revoked session",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Role/arena/roster access denied",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Version, relationship or workflow conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Login attempt limit",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "PostgreSQL/schema/Redis unavailable",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          }
+        },
+        "security": [
+          {
+            "EngineAuth": []
+          }
+        ],
+        "summary": "Control the primary livestream screen",
         "tags": [
           "Livestream Programs"
         ]

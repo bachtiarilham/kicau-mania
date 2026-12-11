@@ -131,11 +131,12 @@ func (m *Coordinator) launch(c config.Config) (*engineRuntime, error) {
 	var sources []string
 	var cameras []streamingModel.ProgramAudioCamera
 	var cameraNumbers []int
-	var audioSource string
+	var audioSource, overviewSource string
 	var hasExplicitAudio bool
 	gantanganPositions := config.GantanganPositions(c.Channels)
 	for _, camera := range c.Channels {
 		if camera.ID == config.ArenaCameraID {
+			overviewSource, _ = r.container.ChannelCatalog.HubRTSP(camera.ID)
 			continue
 		}
 		source, err := r.container.ChannelCatalog.HubRTSP(camera.ID)
@@ -163,6 +164,7 @@ func (m *Coordinator) launch(c config.Config) (*engineRuntime, error) {
 		Cameras: cameras, Subscribe: r.container.Audio.SubscribePreviewMetrics, Send: m.bridge.SendProgramAudio,
 	}
 	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources, ffmpeg.ProgramTiles(cameras, cameraNumbers), audio)
+	r.program.SetOverviewSource(overviewSource)
 	r.program.SetCameraLayout(r.container.ChannelCatalog.Channels())
 	r.container.Handlers.Program = &streamingDelivery.ProgramHandler{Program: r.program, Ads: m.bridge}
 	r.container.Sessions.SetCompetitionCompletion(m.roundClock.Completed)

@@ -17,6 +17,14 @@ func (o *Objects) PutAd(ctx context.Context, key string, body io.ReadSeeker, siz
 	return failure(err)
 }
 
+func (o *Objects) OpenAd(ctx context.Context, key string) (io.ReadCloser, error) {
+	result, err := o.Client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(o.Bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, failure(err)
+	}
+	return result.Body, nil
+}
+
 func (o *Objects) DeleteAd(ctx context.Context, key string) error {
 	_, err := o.Client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(o.Bucket), Key: aws.String(key)})
 	return failure(err)

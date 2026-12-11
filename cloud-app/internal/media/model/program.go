@@ -13,6 +13,7 @@ const (
 	ProgramModeAds         = "ADS"
 	ProgramModeRound       = "ROUND"
 	ProgramFocusPrefix     = "web-focus-"
+	ProgramOverviewPrefix  = "web-overview-"
 )
 
 type ProgramTile struct {
@@ -27,21 +28,41 @@ type ProgramTile struct {
 }
 
 type ProgramGrant struct {
-	ChannelID string         `json:"channel_id"`
-	URL       string         `json:"url"`
-	Focus     map[int]string `json:"focus,omitempty"`
+	OverviewURL string           `json:"overview_url,omitempty"`
+	Primary     *PrimaryPlayback `json:"primary,omitempty"`
+	ChannelID   string           `json:"channel_id"`
+	URL         string           `json:"url"`
+	Focus       map[int]string   `json:"focus,omitempty"`
 }
 
 type ProgramRequest struct {
-	Instance string        `json:"instance"`
-	Mode     string        `json:"mode"`
-	RunID    string        `json:"run_id"`
-	Tiles    []ProgramTile `json:"tiles,omitempty"`
+	PrimaryEnabled bool          `json:"primary_enabled,omitempty"`
+	HasOverview    bool          `json:"has_overview,omitempty"`
+	Instance       string        `json:"instance"`
+	Mode           string        `json:"mode"`
+	RunID          string        `json:"run_id"`
+	Tiles          []ProgramTile `json:"tiles,omitempty"`
+}
+
+type PrimaryCommand struct {
+	Instance   string `json:"instance,omitempty"`
+	CommandID  string `json:"command_id"`
+	ExpectedID string `json:"expected_id,omitempty"`
+	Type       string `json:"type"`
+	VideoID    string `json:"video_id,omitempty"`
+}
+
+type PrimaryPlayback struct {
+	Type        string `json:"type"`
+	PlaybackID  string `json:"playback_id,omitempty"`
+	StartedAtMS int64  `json:"started_at_ms,omitempty"`
+	Videos      []Ad   `json:"videos,omitempty"`
 }
 
 type Ad struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
 }
 
 type Playlist struct {

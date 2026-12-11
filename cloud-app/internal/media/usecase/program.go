@@ -25,7 +25,7 @@ var programID = regexp.MustCompile("^[a-f0-9]{32}$")
 
 func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token string, in model.ProgramRequest) (model.ProgramGrant, error) {
 	var grant model.ProgramGrant
-	if !validProgramTiles(in) || !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != model.ProgramModeAds && in.Mode != model.ProgramModeRound) ||
+	if (in.HasOverview && (!in.PrimaryEnabled || in.Mode == "OFF")) || !validProgramTiles(in) || !programID.MatchString(in.Instance) || (in.Mode != "OFF" && in.Mode != model.ProgramModeAds && in.Mode != model.ProgramModeRound) ||
 		(in.Mode == model.ProgramModeRound && !programID.MatchString(in.RunID)) || (in.Mode != model.ProgramModeRound && in.RunID != "") {
 		return grant, apperror.ErrInvalid
 	}
@@ -61,8 +61,33 @@ func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token stri
 				return err
 			}
 		}
+		if previous := text(prior, "instance"); previous != "" && (!owns || in.Mode == "OFF" || (!in.HasOverview && core.Flag(prior, "has_overview"))) {
+			if err := u.DB.Exec(tx, "LiveCloseSession", text(prior, "engine_id"), previous, text(prior, "pairing_hash")); err != nil {
+				return err
+			}
+		}
 		if in.Mode == "OFF" {
 			return u.DB.Exec(tx, "LiveProgramDelete", arena, engineID, in.Instance)
+		}
+		if in.PrimaryEnabled {
+			primary, err := readPrimary(prior)
+			if err != nil {
+				return err
+			}
+			if !owns {
+				primary = model.PrimaryPlayback{Type: "OVERVIEW"}
+			}
+			grant.Primary = &primary
+		}
+		if in.HasOverview {
+			destination, err := u.programDestination(arena, engineID, pairing, in.Instance, model.ProgramOverviewPrefix+in.Instance)
+			if err != nil {
+				return err
+			}
+			if err := u.upsertProgramGrant(tx, engineID, pairing, in.Instance, destination); err != nil {
+				return err
+			}
+			grant.OverviewURL = destination.url
 		}
 		if in.Mode == model.ProgramModeRound {
 			destination, err := u.programDestination(arena, engineID, pairing, in.Instance, gridPrefix+in.RunID)
@@ -78,7 +103,7 @@ func (u *UseCase) SetProgram(ctx context.Context, engine core.Record, token stri
 				return err
 			}
 		}
-		return u.DB.Exec(tx, "LiveProgramPut", arena, engineID, pairing, in.Instance, in.Mode, in.RunID, string(layout))
+		return u.DB.Exec(tx, "LiveProgramPut", arena, engineID, pairing, in.Instance, in.Mode, in.RunID, string(layout), in.PrimaryEnabled)
 	})
 	return grant, err
 }

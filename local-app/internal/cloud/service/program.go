@@ -63,6 +63,19 @@ func (b *Bridge) UpdateProgram(ctx context.Context, arena string, input model.Pr
 	return grant, err
 }
 
+func (b *Bridge) SetPrimary(ctx context.Context, arena string, input model.PrimaryCommand) (model.PrimaryPlayback, error) {
+	var result model.PrimaryPlayback
+	pairing, err := b.broadcastPairing()
+	if err != nil {
+		return result, err
+	}
+	if pairing.ArenaID != arena {
+		return result, apperror.ErrConflict
+	}
+	err = b.call(ctx, pairing, http.MethodPut, currentProgramPath+"/primary", input, &result)
+	return result, err
+}
+
 func (b *Bridge) LiveAds(ctx context.Context) (model.Playlist, error) {
 	var out model.Playlist
 	p, err := b.broadcastPairing()

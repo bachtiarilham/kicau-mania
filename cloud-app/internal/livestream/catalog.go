@@ -155,7 +155,7 @@ func (c *Catalog) Run(ctx context.Context) {
 }
 
 func programChannel(name string) bool {
-	return strings.HasPrefix(name, "web-grid-") || strings.HasPrefix(name, model.ProgramFocusPrefix)
+	return strings.HasPrefix(name, "web-grid-") || strings.HasPrefix(name, model.ProgramFocusPrefix) || strings.HasPrefix(name, model.ProgramOverviewPrefix)
 }
 
 func (c *Catalog) readReady(ctx context.Context) (map[string]bool, error) {

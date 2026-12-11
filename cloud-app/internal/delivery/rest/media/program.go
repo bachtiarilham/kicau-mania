@@ -26,6 +26,10 @@ type programBusiness interface {
 	PublicLiveAd(context.Context, string, string) (string, error)
 }
 
+type primaryProgramBusiness interface {
+	SetProgramPrimary(context.Context, core.Record, string, model.PrimaryCommand) (model.PrimaryPlayback, error)
+}
+
 type focusSignals struct {
 	mu      sync.Mutex
 	waiting map[focusKey]map[chan struct{}]struct{}
@@ -85,6 +89,18 @@ func (h *Handler) programRoutes(engine *gin.RouterGroup) {
 		defer cancel()
 		send(c, gin.H{"changed": h.focus.wait(ctx, key)}, nil)
 	})
+	if primary, ok := h.UC.(primaryProgramBusiness); ok {
+		engine.PUT("/livestream-programs/current/primary", func(c *gin.Context) {
+			var input model.PrimaryCommand
+			if !request.Bind(c, &input) {
+				return
+			}
+			token, _ := middleware.Bearer(c)
+			result, err := primary.SetProgramPrimary(c.Request.Context(), identity(c), token, input)
+			c.Header("Cache-Control", "no-store")
+			send(c, result, err)
+		})
+	}
 	engine.PUT("/livestream-programs/current", func(c *gin.Context) {
 		var input model.ProgramRequest
 		if !request.Bind(c, &input) {

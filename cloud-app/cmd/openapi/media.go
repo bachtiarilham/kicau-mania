@@ -19,7 +19,7 @@ func operationAccess(path string) (tag, auth string) {
 		return "Livestream Audio Metrics", ""
 	case "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout":
 		return "auth", ""
-	case model.LivestreamProgramsPath + "/current", model.LivestreamProgramsPath + "/current/focus-events":
+	case model.LivestreamProgramsPath + "/current", model.LivestreamProgramsPath + "/current/focus-events", model.LivestreamProgramsPath + "/current/primary":
 		return "Livestream Programs", "EngineAuth"
 	case programFocusRoute:
 		return "Livestream Programs", ""
@@ -95,6 +95,8 @@ func addMediaSchemas(paths, definitions object) {
 	definitions["LivestreamPlaylist"] = catalogSchema(reflect.TypeFor[model.Playlist]())
 	definitions["LiveGrant"] = catalogSchema(reflect.TypeFor[model.LiveGrant]())
 	definitions["LivestreamProgramGrant"] = catalogSchema(reflect.TypeFor[model.ProgramGrant]())
+	definitions["LivestreamPrimaryCommand"] = catalogSchema(reflect.TypeFor[model.PrimaryCommand]())
+	definitions["LivestreamPrimaryPlayback"] = catalogSchema(reflect.TypeFor[model.PrimaryPlayback]())
 	definitions["SharedRecording"] = catalogSchema(reflect.TypeFor[model.ParticipantRecordingWatch]())
 	definitions["ParticipantRecording"] = catalogSchema(reflect.TypeFor[model.ParticipantRecording]())
 	definitions["ParticipantRecordingPage"] = object{"type": "object", "properties": object{
@@ -137,6 +139,8 @@ func addMediaSchemas(paths, definitions object) {
 	}
 	responses["204"] = object{"description": "Focus request accepted for 15 seconds", "headers": object{"Location": object{"type": "string", "description": "Relative HLS playlist path"}}}
 	responses["429"].(object)["description"] = "Request rate limit exceeded"
+	describe(programPath+"/primary", "put", "Control the primary livestream screen",
+		"Select OVERVIEW, one VIDEO, or a looping PLAYLIST in the active program instance. Use command_id for retries and expected_id for the current playback identity.", "LivestreamPrimaryPlayback", false)
 	describe(programPath+"/ad-playlist", "get", "Get the arena ad playlist",
 		"Read the current playlist and revision before editing.", "LivestreamPlaylist", false)
 	describe(programPath+"/ad-playlist", "put", "Replace the arena ad playlist",

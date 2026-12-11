@@ -3,8 +3,10 @@ package model
 const MaxAdSize = 128 << 20
 
 type ProgramStatus struct {
-	Enabled bool   `json:"enabled"`
-	State   string `json:"state"`
+	OverviewReady bool             `json:"overview_ready"`
+	Primary       *PrimaryPlayback `json:"primary,omitempty"`
+	Enabled       bool             `json:"enabled"`
+	State         string           `json:"state"`
 }
 
 type ProgramTile struct {
@@ -19,20 +21,40 @@ type ProgramTile struct {
 }
 
 type ProgramGrant struct {
-	URL   string         `json:"url"`
-	Focus map[int]string `json:"focus,omitempty"`
+	OverviewURL string           `json:"overview_url,omitempty"`
+	Primary     *PrimaryPlayback `json:"primary,omitempty"`
+	URL         string           `json:"url"`
+	Focus       map[int]string   `json:"focus,omitempty"`
 }
 
 type ProgramRequest struct {
-	Instance string        `json:"instance"`
-	Mode     string        `json:"mode"`
-	RunID    string        `json:"run_id"`
-	Tiles    []ProgramTile `json:"tiles,omitempty"`
+	PrimaryEnabled bool          `json:"primary_enabled,omitempty"`
+	HasOverview    bool          `json:"has_overview,omitempty"`
+	Instance       string        `json:"instance"`
+	Mode           string        `json:"mode"`
+	RunID          string        `json:"run_id"`
+	Tiles          []ProgramTile `json:"tiles,omitempty"`
+}
+
+type PrimaryCommand struct {
+	Instance   string `json:"instance,omitempty"`
+	CommandID  string `json:"command_id"`
+	ExpectedID string `json:"expected_id,omitempty"`
+	Type       string `json:"type"`
+	VideoID    string `json:"video_id,omitempty"`
+}
+
+type PrimaryPlayback struct {
+	Type        string `json:"type"`
+	PlaybackID  string `json:"playback_id,omitempty"`
+	StartedAtMS int64  `json:"started_at_ms,omitempty"`
+	Videos      []Ad   `json:"videos,omitempty"`
 }
 
 type Ad struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
 }
 
 type Playlist struct {

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"kicau.cloud/control/internal/media/model"
 )
@@ -23,15 +24,22 @@ type ProgramTile struct {
 	StreamURL string `json:"stream_url,omitempty"`
 }
 
+type ProgramPrimary struct {
+	model.PrimaryPlayback
+	OverviewURL string `json:"overview_url,omitempty"`
+}
+
 type Program struct {
-	ArenaID         string        `json:"arena_id"`
-	ArenaName       string        `json:"arena_name"`
-	Mode            string        `json:"mode"`
-	Revision        int64         `json:"revision"`
-	Ads             []ProgramAd   `json:"ads"`
-	StreamURL       string        `json:"stream_url,omitempty"`
-	AudioMetricsURL string        `json:"audio_metrics_url,omitempty"`
-	Tiles           []ProgramTile `json:"tiles,omitempty"`
+	Primary         *ProgramPrimary `json:"primary,omitempty"`
+	ServerTimeMS    int64           `json:"server_time_ms,omitempty"`
+	ArenaID         string          `json:"arena_id"`
+	ArenaName       string          `json:"arena_name"`
+	Mode            string          `json:"mode"`
+	Revision        int64           `json:"revision"`
+	Ads             []ProgramAd     `json:"ads"`
+	StreamURL       string          `json:"stream_url,omitempty"`
+	AudioMetricsURL string          `json:"audio_metrics_url,omitempty"`
+	Tiles           []ProgramTile   `json:"tiles,omitempty"`
 }
 
 func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
@@ -56,6 +64,7 @@ func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
 		Data    []struct {
 			Program
 			Path                  string `json:"path"`
+			OverviewPath          string `json:"overview_path"`
 			RunID                 string `json:"run_id"`
 			AudioMetricsAvailable bool   `json:"audio_metrics_available"`
 		} `json:"data"`
@@ -68,9 +77,17 @@ func (c *Catalog) Programs(ctx context.Context) ([]Program, error) {
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	now := time.Now().UnixMilli()
 	for _, row := range out.Data {
 		p := row.Program
 		p.AudioMetricsURL = ""
+		if p.Primary != nil {
+			p.ServerTimeMS = now
+			p.Primary.OverviewURL = ""
+			if managedPath.MatchString(row.OverviewPath) && c.ready[row.OverviewPath] {
+				p.Primary.OverviewURL = PublicHLSPrefix + row.OverviewPath + HLSPlaylistSuffix
+			}
+		}
 		for i := range p.Ads {
 			p.Ads[i].URL = PublicProgramsPath + "/" + p.ArenaID + "/ads/" + p.Ads[i].ID
 		}

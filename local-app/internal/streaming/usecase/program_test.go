@@ -24,20 +24,44 @@ func (c *programCloud) UpdateProgram(_ context.Context, arena string, input mode
 	if c.reject.Load() || arena != "42" {
 		return model.ProgramGrant{}, context.DeadlineExceeded
 	}
+	grant := model.ProgramGrant{}
+	if input.HasOverview {
+		grant.OverviewURL = "rtmps://overview.test"
+	}
+	if input.PrimaryEnabled {
+		grant.Primary = &model.PrimaryPlayback{Type: "OVERVIEW"}
+	}
 	if input.Mode == "ROUND" {
-		grant := model.ProgramGrant{URL: "rtmps://grid.test"}
+		grant.URL = "rtmps://grid.test"
 		if c.focus.Load() {
 			grant.Focus = map[int]string{0: "rtmps://focus.test"}
 		}
-		return grant, nil
 	}
-	return model.ProgramGrant{}, nil
+	return grant, nil
+}
+
+func (c *programCloud) SetPrimary(_ context.Context, _ string, in model.PrimaryCommand) (model.PrimaryPlayback, error) {
+	return model.PrimaryPlayback{Type: in.Type, PlaybackID: in.CommandID}, nil
 }
 
 type testGrid struct {
-	stopped      chan struct{}
-	focusStarted chan [2]string
-	focusStopped chan struct{}
+	stopped         chan struct{}
+	focusStarted    chan [2]string
+	focusStopped    chan struct{}
+	overviewStarted chan struct{}
+	overviewStopped chan struct{}
+}
+
+func (g testGrid) PublishOverview(ctx context.Context, _, _ string, ready func()) error {
+	ready()
+	if g.overviewStarted != nil {
+		g.overviewStarted <- struct{}{}
+	}
+	<-ctx.Done()
+	if g.overviewStopped != nil {
+		g.overviewStopped <- struct{}{}
+	}
+	return ctx.Err()
 }
 
 func (g testGrid) PublishFocus(ctx context.Context, source model.ProgramSource, target string) error {
@@ -52,6 +76,61 @@ func (g testGrid) PublishGrid(ctx context.Context, _ []model.ProgramSource, _ st
 	<-ctx.Done()
 	g.stopped <- struct{}{}
 	return ctx.Err()
+}
+
+func TestOverviewPublisherSurvivesRoundAndPrimaryChanges(t *testing.T) {
+	cloud := &programCloud{updates: make(chan model.ProgramRequest, 30)}
+	grid := testGrid{stopped: make(chan struct{}, 1), overviewStarted: make(chan struct{}, 2), overviewStopped: make(chan struct{}, 2)}
+	var round atomic.Value
+	round.Store("")
+	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "42", round.Load().(string) },
+		grid, worker.ProgramWorker{}, []string{"rtsp://camera"}, []model.ProgramTile{{Name: "a", Width: 1, Height: 1}}, nil)
+	defer p.Close()
+	p.SetOverviewSource("rtsp://overview")
+	if _, err := p.Set(true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-grid.overviewStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("overview did not start outside a round")
+	}
+	if !p.Status().OverviewReady {
+		t.Fatal("overview did not report ready")
+	}
+	round.Store("first")
+	awaitProgramState(t, p, "LIVE")
+	if _, err := p.SetPrimary(t.Context(), model.PrimaryCommand{Type: "VIDEO", CommandID: "video"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.SetPrimary(t.Context(), model.PrimaryCommand{Type: "OVERVIEW", CommandID: "stop", ExpectedID: "video"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-grid.stopped:
+		t.Fatal("primary command interrupted grid")
+	default:
+	}
+	round.Store("")
+	awaitGridStop(t, grid)
+	if !p.Status().OverviewReady {
+		t.Fatal("round end interrupted overview")
+	}
+	select {
+	case <-grid.overviewStarted:
+		t.Fatal("overview restarted")
+	case <-grid.overviewStopped:
+		t.Fatal("overview stopped with grid")
+	default:
+	}
+	if _, err := p.Set(false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-grid.overviewStopped:
+	case <-time.After(3 * time.Second):
+		t.Fatal("overview did not stop")
+	}
 }
 
 func TestProgramFollowsRoundsAndCanBeTurnedOffMidRound(t *testing.T) {
@@ -206,7 +285,7 @@ func (c *wakingCloud) WaitForFocus(ctx context.Context, arena, run string) (bool
 }
 func TestFocusWakeRefreshesGrantWithoutStoppingGrid(t *testing.T) {
 	cloud := &wakingCloud{&programCloud{updates: make(chan model.ProgramRequest, 20)}, make(chan struct{}, 2), make(chan struct{}), make(chan struct{}, 4)}
-	grid := testGrid{make(chan struct{}, 4), make(chan [2]string, 4), make(chan struct{}, 4)}
+	grid := testGrid{stopped: make(chan struct{}, 4), focusStarted: make(chan [2]string, 4), focusStopped: make(chan struct{}, 4)}
 	p := usecase.NewProgram(t.Context(), cloud, func() (string, string) { return "42", "round" }, grid, worker.ProgramWorker{}, []string{"rtsp://camera"}, []model.ProgramTile{{Name: "1", Width: 1, Height: 1}}, nil)
 	defer p.Close()
 	if _, err := p.Set(true); err != nil {

@@ -14,6 +14,7 @@ import (
 type ProgramControl interface {
 	Status() model.ProgramStatus
 	Set(bool) (model.ProgramStatus, error)
+	SetPrimary(context.Context, model.PrimaryCommand) (model.ProgramStatus, error)
 }
 
 type Ads interface {
@@ -48,6 +49,19 @@ func (h ProgramHandler) Routes(g *gin.RouterGroup) {
 			return
 		}
 		status, err := h.Program.Set(*body.Enabled)
+		sendProgram(c, status, err)
+	})
+	g.POST("/desktop/livestream/primary", func(c *gin.Context) {
+		if h.Program == nil {
+			sendProgram(c, nil, apperror.ErrUnavailable)
+			return
+		}
+		var body model.PrimaryCommand
+		if c.ShouldBindJSON(&body) != nil {
+			sendProgram(c, nil, apperror.ErrInvalid)
+			return
+		}
+		status, err := h.Program.SetPrimary(c.Request.Context(), body)
 		sendProgram(c, status, err)
 	})
 	g.GET("/desktop/livestream/ads", func(c *gin.Context) {
