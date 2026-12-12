@@ -163,6 +163,47 @@ const assert = require("node:assert/strict");
     ads = true;
     await page.waitForTimeout(600);
     assert.deepEqual((await state()).visible, []);
+
+    const overviewPage = await browser.newPage();
+    const overview = "/live/a-1-e-7-web-overview-" + run + "/index.m3u8";
+    await overviewPage.addInitScript(() => {
+      const media = HTMLMediaElement.prototype;
+      const canPlayType = media.canPlayType;
+      media.canPlayType = function (type) {
+        return type === "application/vnd.apple.mpegurl" ? "maybe" : canPlayType.call(this, type);
+      };
+      const src = Object.getOwnPropertyDescriptor(media, "src");
+      window.overviewSources = [];
+      Object.defineProperty(media, "src", {
+        ...src,
+        set(value) {
+          if (value.includes("-web-overview-")) window.overviewSources.push(value);
+          src.set.call(this, value);
+        },
+      });
+    });
+    await overviewPage.route("**/api/v1/media/livestream-programs**", (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [{
+            arena_id: "1",
+            arena_name: "Test",
+            revision: 1,
+            mode: "ADS",
+            ads: [],
+            primary: { type: "OVERVIEW", overview_url: overview },
+          }],
+        },
+      }),
+    );
+    await overviewPage.route(`**${overview}`, (route) => route.fulfill({ status: 404 }));
+    const overviewRequest = overviewPage.waitForRequest((request) =>
+      new URL(request.url()).pathname === overview && request.resourceType() === "xhr",
+    );
+    await overviewPage.goto("http://127.0.0.1:5187/", { waitUntil: "domcontentloaded" });
+    await overviewRequest;
+    assert.deepEqual(await overviewPage.evaluate(() => window.overviewSources), []);
   } finally {
     await browser.close();
   }

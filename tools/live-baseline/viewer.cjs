@@ -7,6 +7,21 @@ const path = require("node:path");
 const probe = path.resolve(__dirname, "../../local-app/bin/ffprobe.exe");
 const initSegments = new Map();
 const checked = new Set();
+const capturedGridAssets = new Set();
+let gridCaptures = 0;
+async function captureGridAsset(response, request) {
+  const asset = request.path;
+  if (process.env.KICAU_CAPTURE_GRID_HLS !== "1" ||
+      !/^\/live\/[\w-]+-web-grid-[\w-]+\/[\w.-]+\.(m3u8|mp4|m4s)$/.test(asset) ||
+      gridCaptures >= 60 ||
+      (!asset.endsWith(".m3u8") && capturedGridAssets.has(asset))) return;
+  gridCaptures++;
+  capturedGridAssets.add(asset);
+  const directory = "grid-hls-capture";
+  fs.mkdirSync(directory, { recursive: true });
+  const name = `${request.seq}-${path.posix.basename(asset)}`;
+  await fs.promises.writeFile(path.join(directory, name), await response.body());
+}
 async function inspectSegment(response, request) {
   if (!request.path.includes("_video")) return;
   const dir = path.posix.dirname(request.path);
@@ -82,6 +97,13 @@ function observe() {
   function mount(v) {
     if (videos.has(v)) return;
     const id = ++counter;
+    const label = v.getAttribute("aria-label");
+    const layer = label === "CCTV Overview Arena" ? "overview" :
+      label === "Video siaran" ? "primary_video" :
+      ["legacy_ad", "grid", "focus"][Array.from(v.closest(".video-stage")?.querySelectorAll("video") ?? []).indexOf(v)] ?? "other";
+    const visible = () => v.getAttribute("aria-hidden") !== "true" &&
+      getComputedStyle(v).visibility === "visible" &&
+      v.getBoundingClientRect().width > 1 && !v.closest(".matrix-source");
     const abort = new AbortController();
     videos.set(v, abort);
     const canvas = document.createElement("canvas");
@@ -96,6 +118,7 @@ function observe() {
       send(event, {
         id,
         generation,
+        layer,
         t: v.currentTime,
         width: v.videoWidth,
         height: v.videoHeight,
@@ -151,7 +174,8 @@ function observe() {
           dropped: q.droppedVideoFrames,
           total: q.totalVideoFrames,
           ready: v.readyState,
-          visible: v.getAttribute("aria-hidden") === "false",
+          visible: visible(),
+        focused: v.closest(".video-stage")?.classList.contains("focused") ?? false,
         });
     }, 1000);
     function frame(now, m) {
@@ -198,7 +222,8 @@ function observe() {
         frames: m.presentedFrames,
         decodeMs: 1000 * m.processingDuration,
         stats,
-        visible: v.getAttribute("aria-hidden") === "false",
+        visible: visible(),
+        focused: v.closest(".video-stage")?.classList.contains("focused") ?? false,
       });
       first = false;
       v.requestVideoFrameCallback(frame);
@@ -267,6 +292,7 @@ async function run() {
       requests = 0;
     const times = new WeakMap();
     const playlist = "/api/v1/media/livestream-programs";
+    const arenaID = process.env.KICAU_TEST_ARENA_ID || "1";
     page.on("request", (r) => {
       const path = new URL(r.url()).pathname;
       if (!path.startsWith(playlist) && !path.startsWith("/live/")) return;
@@ -286,6 +312,7 @@ async function run() {
         ms: Date.now() - req.start,
       });
       if (req.path.startsWith("/live/") && res.ok()) {
+        void captureGridAsset(res, req).catch(() => log("capture_failed", { seq: req.seq }));
         if (req.path.endsWith("/index.m3u8"))
           checked.delete(path.posix.dirname(req.path));
         if (/\.(mp4|m4s)$/.test(req.path))
@@ -295,13 +322,19 @@ async function run() {
       }
       if (req.path !== playlist || !res.ok()) return;
       try {
-        const p = (await res.json()).data.find((p) => p.arena_id === "1");
+        const p = (await res.json()).data.find((p) => p.arena_id === arenaID);
         if (!p) {
           log("absent");
           return;
         }
         log("catalog", {
           mode: p.mode,
+          primary: p.primary?.type,
+          playbackId: p.primary?.playback_id,
+          startedAtMs: p.primary?.started_at_ms,
+          serverTimeMs: p.server_time_ms,
+          requestStartMs: req.start,
+          overview: p.primary?.overview_url,
           grid: p.stream_url,
           tiles: p.tiles?.map((t) => [t.name, t.number, t.stream_url]),
         });
@@ -326,9 +359,9 @@ async function run() {
     await page
       .locator("video")
       .first()
-      .waitFor({ state: "attached", timeout: 20000 });
-    if ((await page.locator("select").first().inputValue()) !== "1")
-      await page.locator("select").first().selectOption("1");
+      .waitFor({ state: "attached", timeout: process.argv.includes("--wait") ? 600000 : 20000 });
+    if ((await page.locator("select").first().inputValue()) !== arenaID)
+      await page.locator("select").first().selectOption(arenaID);
     console.log("ready", session);
     const start = Date.now();
     while (Date.now() - start < 3600000 && !fs.existsSync("stop")) {

@@ -5,6 +5,8 @@ import (
 	"net"
 	"sync"
 	"time"
+
+	"kicau.local/edge/internal/infra/logger"
 )
 
 const (
@@ -67,9 +69,15 @@ func (a *gridAudio) serve(ctx context.Context, listener net.Listener) {
 			return
 		case <-ticker.C:
 			a.frame(frame)
-			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+			start := time.Now()
 			if _, err := conn.Write(frame); err != nil {
+				if ctx.Err() == nil {
+					logger.TraceMedia(ctx, "grid_audio_pipe_closed", nil)
+				}
 				return
+			}
+			if blocked := time.Since(start); blocked >= time.Second {
+				logger.TraceMedia(ctx, "grid_audio_pipe_resumed", map[string]any{"write_us": blocked.Microseconds()})
 			}
 		}
 	}
