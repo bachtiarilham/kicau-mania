@@ -4,6 +4,23 @@ Panduan penggunaan singkat untuk masing-masing peran pengguna di aplikasi **Web*
 
 ---
 
+## 0. Pasang Desktop Windows sesuai peran PC
+
+Jalankan `KicauMania-Setup-<versi>-x64.exe`, lalu pilih **Peran PC** sesuai fungsi komputer.
+
+| Peran PC | Pilihan installer | Saat Desktop dibuka |
+| --- | --- | --- |
+| Server yang menangani kamera dan rekaman arena | **Server Arena — jalankan Desktop dan Local App** | Desktop memakai Local App yang sudah berjalan atau menyalakannya di latar belakang. |
+| PC juri atau PC lain yang memakai server arena | **PC Juri — sambungkan ke Server Arena** | Installer memasang Desktop saja. Desktop menyambung ke IP Server Arena yang disimpan. |
+
+- **Server Arena baru** bisa mengosongkan **Folder Local App lama**. Setelah pemasangan, Superadmin menyiapkan NVR, CCTV, IP Server Arena, dan IP juri melalui **Pengaturan Arena**.
+- **Server Arena yang sudah dipakai** memilih folder berisi `.env` dan `local-server.exe`. Executable juga bisa berada di subfolder `bin`. Gunakan akun Windows yang sama agar pengaturan, pairing, dan rekaman lama tetap dapat digunakan.
+- **PC Juri** mengisi IP Server Arena. Port bawaan API **8090** dan RTSP **8554** dapat diubah saat pemasangan. Jika server sedang offline, alamat tetap tersimpan.
+- Buka **Kicau Mania** dari Start Menu. Untuk mengubah koneksi, buka **Server → Ubah** pada layar masuk, pilih **Mode Local App di PC ini**, lalu klik **Simpan** dan buka ulang Desktop. Mode lokal memerlukan paket gabungan atau folder Local App lama yang lengkap.
+- Local App tetap berjalan saat Desktop ditutup. Rekaman, upload, akses juri, dan siaran tetap ditangani oleh Server Arena. Jika startup gagal, lihat status koneksi dan lokasi log pada layar masuk.
+
+---
+
 ## 1. Operator Arena (Aplikasi Desktop)
 
 ### A. Login & Pairing Arena
@@ -11,13 +28,12 @@ Panduan penggunaan singkat untuk masing-masing peran pengguna di aplikasi **Web*
 2. Jika PC belum terhubung ke arena cloud, pilih menu pairing / pilih arena yang aktif, lalu klik **Pair**.
 3. Pastikan indikator di kiri bawah menunjukkan **Engine terhubung** dan kamera gantangan (`G01`–`G24`) tampil pada **Live Streaming 24 Gantangan**.
 
-### B. Kelola Iklan & Siaran Web
-1. Buka menu **Kelola Iklan** di sidebar kiri.
-2. Klik **Tambah Video** dan pilih file MP4 (format video H.264, audio AAC jika ada, ukuran maksimal **128 MiB**, maksimal **24 video** per arena).
-3. Atur urutan tayangan atau hapus video bila diperlukan.
-4. Untuk menayangkan ke web/mobile publik, aktifkan sakelar **Siaran web** di panel Operator:
-   - Saat belum ada ronde berjalan, siaran web otomatis menayangkan daftar iklan (**Mode ADS**).
-   - Saat ronde dimulai, siaran web otomatis beralih ke grid kamera arena (**Mode ROUND**), dan kembali ke iklan setelah ronde berakhir.
+### B. CCTV Overview & Video Siaran
+
+1. Superadmin membuka **Pengaturan Arena → CCTV → CCTV Overview Arena**, mengisi IP dan URL RTSP kamera, menjalankan **Tes Video**, lalu menyimpan konfigurasi.
+2. Operator mengaktifkan **Siaran web**. Overview menjadi tayangan utama. Grid 24 gantangan muncul di bawahnya saat ronde berjalan, termasuk ketika overview sedang offline.
+3. Di **Kelola Video Siaran**, klik **Tambah video MP4** untuk mengunggah iklan, video sambutan, atau profil perusahaan. Gunakan H.264 dengan audio AAC opsional, maksimal **128 MiB** per file dan **24 video** per arena.
+4. Klik **Putar** untuk menayangkan satu video sekali, atau **Putar Playlist** untuk mengulang seluruh daftar sesuai urutan. Video tampil di layar utama. Klik **Kembali ke Overview** untuk menghentikannya kapan saja.
 
 ### C. Menjalankan Ronde & Checklist
 1. Buka menu **Checklist & Kontrol Ronde**.
@@ -35,7 +51,7 @@ Panduan penggunaan singkat untuk masing-masing peran pengguna di aplikasi **Web*
 ## 2. Dewan Juri (Aplikasi Desktop)
 
 ### A. Login & Tampilan Steady State
-1. Masuk menggunakan akun dengan role **Juri Kepala**, **Juri Lapangan**, atau **Juri Apps**.
+1. Masuk menggunakan akun dengan role **Juri Kepala**, **Juri Lapangan**, atau **Juri Monitor**.
 2. **Sebelum ronde dimulai oleh Operator (Steady State):**
    - Layar menampilkan seluruh **24 gantangan** beserta status kamera, kontrol audio, zoom, dan fokus layar penuh per gantangan.
    - Panel kiri (*Info Juri*) menampilkan nama juri dan status menunggu ronde dari operator.
@@ -66,4 +82,5 @@ Panduan penggunaan singkat untuk masing-masing peran pengguna di aplikasi **Web*
 
 1. Buka beranda web (`https://dev.megaallstararena.com`).
 2. Jika lebih dari satu arena sedang siaran, pilih **Arena** yang ingin ditonton.
-3. Pemutar akan otomatis menayangkan **Iklan** saat jeda antar-ronde atau **Live Grid** saat ronde berlangsung. Gunakan kontrol volume atau pilih kamera gantangan tertentu bila tersedia.
+3. Layar atas menampilkan **CCTV Overview Arena** atau video yang dimulai operator. Penonton yang baru bergabung mengikuti posisi tayangan yang sedang berjalan.
+4. Saat ronde aktif, layar bawah menampilkan **grid 24 gantangan**. Pilih satu gantangan untuk membuka fokus kualitas tinggi jika tersedia. Suara mengikuti layar utama sampai stream fokus siap.
