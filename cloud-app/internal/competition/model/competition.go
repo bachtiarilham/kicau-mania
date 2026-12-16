@@ -6,6 +6,8 @@ import (
 )
 
 type EventView struct {
+	HeadJudgeID     *string   `db:"head_judge_id" json:"head_judge_id,omitempty"`
+	HeadJudgeName   *string   `db:"head_judge_name" json:"head_judge_name,omitempty"`
 	ID              string    `db:"id" json:"id"`
 	ArenaID         string    `db:"arena_id" json:"arena_id"`
 	ArenaName       string    `db:"arena_name" json:"arena_name"`
@@ -162,6 +164,7 @@ type ScoreSummaryView struct {
 
 // Input DTOs
 type CreateEventRequest struct {
+	HeadJudgeID     string             `json:"head_judge_id"`
 	CategoryID      OptionalEventField `json:"category_id"`
 	EventTimeStart  OptionalEventField `json:"event_time_start"`
 	EventTimeEnd    OptionalEventField `json:"event_time_end"`

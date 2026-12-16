@@ -48,7 +48,7 @@ func (u *CompetitionUsecase) ListEvents(ctx context.Context, arenaID string, cur
 	if limit < 1 || limit > 100 {
 		limit = 25
 	}
-	return u.events.List(ctx, arenaID, cursor, limit)
+	return u.events.List(ctx, arenaID, cursor, limit+1)
 }
 
 func (u *CompetitionUsecase) ListPublicEvents(ctx context.Context, arenaID, cursor string, limit int) ([]model.PublicEvent, error) {
@@ -68,6 +68,9 @@ func (u *CompetitionUsecase) CreateEvent(ctx context.Context, arenaID string, re
 	if err := validateEventHours(req); err != nil {
 		return nil, err
 	}
+	if err := u.validateHeadJudge(ctx, req.HeadJudgeID); err != nil {
+		return nil, err
+	}
 	return u.events.Create(ctx, arenaID, req)
 }
 
@@ -75,7 +78,26 @@ func (u *CompetitionUsecase) UpdateEvent(ctx context.Context, arenaID, id string
 	if err := validateEventHours(req); err != nil {
 		return nil, err
 	}
+	if req.HeadJudgeID != "" {
+		if err := u.validateHeadJudge(ctx, req.HeadJudgeID); err != nil {
+			return nil, err
+		}
+	}
 	return u.events.Update(ctx, arenaID, id, req)
+}
+
+func (u *CompetitionUsecase) validateHeadJudge(ctx context.Context, id string) error {
+	if !core.NumericID(id) {
+		return apperror.Invalid("Pilih ketua dewan juri terlebih dahulu")
+	}
+	eligible, err := u.events.IsActiveHeadJudge(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !eligible {
+		return apperror.Invalid("Pilih akun ketua dewan juri yang aktif")
+	}
+	return nil
 }
 
 func validateEventHours(req *model.CreateEventRequest) error {

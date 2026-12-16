@@ -11,6 +11,7 @@ type TransactionManager interface {
 }
 
 type EventRepository interface {
+	IsActiveHeadJudge(ctx context.Context, id string) (bool, error)
 	Lock(ctx context.Context, arenaID, id string) error
 	GetByID(ctx context.Context, arenaID, id string) (*model.EventView, error)
 	List(ctx context.Context, arenaID string, cursor *string, limit int) ([]model.EventView, error)

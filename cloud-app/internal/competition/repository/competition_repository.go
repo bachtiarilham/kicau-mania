@@ -24,10 +24,25 @@ func (r *eventRepoImpl) Lock(ctx context.Context, arenaID, id string) error {
 	return err
 }
 
+func (r *eventRepoImpl) IsActiveHeadJudge(ctx context.Context, id string) (bool, error) {
+	row, err := postgres.QueryOne[struct{ Eligible bool }](ctx, r.store, `
+  SELECT EXISTS (
+   SELECT 1 FROM iam.users u JOIN iam.arena_user_roles ur ON ur.user_id = u.id
+   JOIN iam.roles role ON role.id = ur.role_id
+   WHERE u.id = $1::text::bigint AND u.is_active AND u.deleted_at IS NULL
+     AND ur.arena_id IS NULL AND role.name = 'JURI_KEPALA'
+  ) AS eligible`, id)
+	if err != nil {
+		return false, err
+	}
+	return row.Eligible, nil
+}
+
 func (r *eventRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model.EventView, error) {
 	query := `
 		WITH counts AS (SELECT event_id, count(*) AS round_count FROM competition.rounds WHERE NOT is_deleted GROUP BY event_id)
 		SELECT e.id, e.arena_id, a.name AS arena_name, a.address AS arena_address, e.owner_id, u.name AS organizer_name, e.title,
+               e.head_judge_id::text AS head_judge_id, judge.name AS head_judge_name,
 		       e.event_date, e.status, e.created_at, e.updated_at, coalesce(c.round_count, 0) AS round_count,
 		       e.grand_prize, e.min_participants, e.max_participants,
 		       e.category_id::text AS category_id, cat.name AS category_name, cat.code AS category_code,
@@ -36,6 +51,7 @@ func (r *eventRepoImpl) GetByID(ctx context.Context, arenaID, id string) (*model
 		FROM competition.events e
 		JOIN asset.arenas a ON a.id = e.arena_id
 		JOIN iam.users u ON u.id = e.owner_id
+        LEFT JOIN iam.users judge ON judge.id = e.head_judge_id
 		LEFT JOIN competition.categories cat ON cat.id = e.category_id AND cat.arena_id = e.arena_id
 		LEFT JOIN counts c ON c.event_id = e.id
 		WHERE NOT e.is_deleted AND e.arena_id = $1::text::bigint AND e.id = $2::text::bigint
@@ -47,6 +63,7 @@ func (r *eventRepoImpl) List(ctx context.Context, arenaID string, cursor *string
 	query := `
 		WITH counts AS (SELECT event_id, count(*) AS round_count FROM competition.rounds WHERE NOT is_deleted GROUP BY event_id)
 		SELECT e.id, e.arena_id, a.name AS arena_name, a.address AS arena_address, e.owner_id, u.name AS organizer_name, e.title,
+               e.head_judge_id::text AS head_judge_id, judge.name AS head_judge_name,
 		       e.event_date, e.status, e.created_at, e.updated_at, coalesce(c.round_count, 0) AS round_count,
 		       e.grand_prize, e.min_participants, e.max_participants,
 		       e.category_id::text AS category_id, cat.name AS category_name, cat.code AS category_code,
@@ -55,6 +72,7 @@ func (r *eventRepoImpl) List(ctx context.Context, arenaID string, cursor *string
 		FROM competition.events e
 		JOIN asset.arenas a ON a.id = e.arena_id
 		JOIN iam.users u ON u.id = e.owner_id
+        LEFT JOIN iam.users judge ON judge.id = e.head_judge_id
 		LEFT JOIN competition.categories cat ON cat.id = e.category_id AND cat.arena_id = e.arena_id
 		LEFT JOIN counts c ON c.event_id = e.id
 		WHERE NOT e.is_deleted AND e.arena_id = $1::text::bigint AND ($2::text::bigint IS NULL OR e.id > $2::text::bigint)
@@ -87,11 +105,11 @@ func (r *eventRepoImpl) ListPublic(ctx context.Context, arenaID, cursor string, 
 
 func (r *eventRepoImpl) Create(ctx context.Context, arenaID string, req *model.CreateEventRequest) (*model.EventView, error) {
 	query := `
-		INSERT INTO competition.events(arena_id, owner_id, title, event_date, status, grand_prize, min_participants, max_participants, category_id, event_time_start, event_time_end)
-		VALUES($1::text::bigint, $2::text::bigint, $3, $4::date, $5, $6, $7, $8, $9::text::bigint, $10::text::time, $11::text::time)
+		INSERT INTO competition.events(arena_id, owner_id, title, event_date, status, grand_prize, min_participants, max_participants, category_id, event_time_start, event_time_end, head_judge_id)
+		VALUES($1::text::bigint, $2::text::bigint, $3, $4::date, $5, $6, $7, $8, $9::text::bigint, $10::text::time, $11::text::time, $12::text::bigint)
 		RETURNING id::text
 	`
-	row, err := r.store.QueryRow(ctx, query, arenaID, req.OwnerID, req.Title, req.EventDate, req.Status, req.GrandPrize, req.MinParticipants, req.MaxParticipants, req.CategoryID.Value, req.EventTimeStart.Value, req.EventTimeEnd.Value)
+	row, err := r.store.QueryRow(ctx, query, arenaID, req.OwnerID, req.Title, req.EventDate, req.Status, req.GrandPrize, req.MinParticipants, req.MaxParticipants, req.CategoryID.Value, req.EventTimeStart.Value, req.EventTimeEnd.Value, req.HeadJudgeID)
 	if err != nil {
 		return nil, err
 	}
@@ -115,10 +133,11 @@ func (r *eventRepoImpl) Update(ctx context.Context, arenaID, id string, req *mod
 			category_id = CASE WHEN $10::boolean THEN $11::text::bigint ELSE category_id END,
 			event_time_start = CASE WHEN $12::boolean THEN $13::text::time ELSE event_time_start END,
 			event_time_end = CASE WHEN $12::boolean THEN $14::text::time ELSE event_time_end END,
+            head_judge_id = coalesce(NULLIF($15::text, '')::bigint, head_judge_id),
 			updated_at = CURRENT_TIMESTAMP
 		WHERE arena_id = $1::text::bigint AND id = $2::text::bigint AND NOT is_deleted
 	`
-	err := r.store.ExecSQL(ctx, query, arenaID, id, req.OwnerID, req.Title, req.EventDate, req.Status, req.GrandPrize, req.MinParticipants, req.MaxParticipants, req.CategoryID.Present, req.CategoryID.Value, req.EventTimeStart.Present, req.EventTimeStart.Value, req.EventTimeEnd.Value)
+	err := r.store.ExecSQL(ctx, query, arenaID, id, req.OwnerID, req.Title, req.EventDate, req.Status, req.GrandPrize, req.MinParticipants, req.MaxParticipants, req.CategoryID.Present, req.CategoryID.Value, req.EventTimeStart.Present, req.EventTimeStart.Value, req.EventTimeEnd.Value, req.HeadJudgeID)
 	if err != nil {
 		return nil, err
 	}
