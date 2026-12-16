@@ -51,7 +51,7 @@ func (u *AssetUsecase) ListArenas(ctx context.Context, cursor *string, limit int
 	if limit < 1 || limit > 100 {
 		limit = 25
 	}
-	return u.arenas.List(ctx, cursor, limit)
+	return u.arenas.List(ctx, cursor, limit+1)
 }
 
 func (u *AssetUsecase) CreateArena(ctx context.Context, actorID string, req *model.CreateArenaRequest) (*model.ArenaView, error) {
