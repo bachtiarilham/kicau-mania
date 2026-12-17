@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -21,11 +23,20 @@ import (
 
 var credsRegex = regexp.MustCompile(`://([^:]+):([^@]+)@`)
 
-type mediaMTXLogger struct{}
+type mediaMTXLogger struct {
+	partial  string
+	recovery decodeRecovery
+	restart  func(time.Time, string, string)
+}
 
 func (m *mediaMTXLogger) Write(p []byte) (n int, err error) {
-	lines := strings.Split(string(p), "\n")
-	for _, line := range lines {
+	m.partial += string(p)
+	for {
+		line, remaining, found := strings.Cut(m.partial, "\n")
+		if !found {
+			break
+		}
+		m.partial = remaining
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
@@ -35,6 +46,10 @@ func (m *mediaMTXLogger) Write(p []byte) (n int, err error) {
 			logger.Warn("mediamtx", zap.String("log", sanitized))
 		} else {
 			logger.Info("mediamtx", zap.String("log", sanitized))
+		}
+		now := time.Now()
+		if first, second := m.recovery.observe(now, line); second != "" {
+			m.restart(now, first, second)
 		}
 	}
 	return len(p), nil
@@ -52,11 +67,12 @@ type Options struct {
 	OperatorCamera                 string
 }
 type Server struct {
-	opts   Options
-	mu     sync.Mutex
-	p      media.Process
-	cancel context.CancelFunc
-	launch func(context.Context, string, []string) (media.Process, error)
+	opts         Options
+	mu           sync.Mutex
+	p            media.Process
+	cancel       context.CancelFunc
+	lastRecovery time.Time
+	launch       func(context.Context, string, []string, io.Writer) (media.Process, error)
 }
 
 func New(opts Options) *Server {
@@ -64,10 +80,7 @@ func New(opts Options) *Server {
 	for i := range opts.Sources {
 		opts.Sources[i].OnDemand = append([]string(nil), opts.Sources[i].OnDemand...)
 	}
-	logWriter := &mediaMTXLogger{}
-	return &Server{opts: opts, launch: func(ctx context.Context, binary string, args []string) (media.Process, error) {
-		return subprocess.StartMediaServer(ctx, binary, args, logWriter)
-	}}
+	return &Server{opts: opts, launch: subprocess.StartMediaServer}
 }
 func (s *Server) MediaStatus() media.Status {
 	s.mu.Lock()
@@ -169,7 +182,19 @@ func (s *Server) Start(ctx context.Context) error {
 		return e
 	}
 	child, cancel := context.WithCancel(ctx)
-	p, e := s.launch(child, s.opts.Binary, []string{s.opts.ConfigFile})
+	logWriter := &mediaMTXLogger{
+		recovery: decodeRecovery{bursts: make(map[string]decodeBurst)},
+		restart: func(now time.Time, first, second string) {
+			if child.Err() != nil || now.Sub(s.lastRecovery) < decodeRecoveryCooldown {
+				return
+			}
+			s.lastRecovery = now
+			logger.Warn("restarting MediaMTX after sustained RTSP source decode errors",
+				zap.Strings("paths", []string{first, second}))
+			cancel()
+		},
+	}
+	p, e := s.launch(child, s.opts.Binary, []string{s.opts.ConfigFile}, logWriter)
 	if e != nil {
 		cancel()
 		return fmt.Errorf("cannot start MediaMTX: %w", e)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -81,7 +82,7 @@ func TestServerCloseCancelsAndWaitsForChild(t *testing.T) {
 	opts := Options{Binary: "mediamtx", ConfigFile: filepath.Join(t.TempDir(), "mediamtx.yml")}
 	mediaServer := newTestServer(opts, sources)
 	p := &trackedProcess{done: make(chan struct{})}
-	mediaServer.launch = func(ctx context.Context, binary string, args []string) (media.Process, error) {
+	mediaServer.launch = func(ctx context.Context, binary string, args []string, _ io.Writer) (media.Process, error) {
 		if binary != opts.Binary || len(args) != 1 || args[0] != opts.ConfigFile {
 			t.Fatal("incorrect child arguments")
 		}
@@ -183,7 +184,7 @@ func TestStartPreservesLaunchErrorAndAllowsRetry(t *testing.T) {
 	mediaServer := newTestServer(Options{ConfigFile: filepath.Join(t.TempDir(), "mediamtx.yml")}, sources)
 	want := errors.New("launch failed")
 	var failedContext context.Context
-	mediaServer.launch = func(ctx context.Context, _ string, _ []string) (media.Process, error) {
+	mediaServer.launch = func(ctx context.Context, _ string, _ []string, _ io.Writer) (media.Process, error) {
 		failedContext = ctx
 		return nil, want
 	}
@@ -193,7 +194,7 @@ func TestStartPreservesLaunchErrorAndAllowsRetry(t *testing.T) {
 	if failedContext.Err() != context.Canceled {
 		t.Fatal("failed launch context was not canceled")
 	}
-	mediaServer.launch = func(ctx context.Context, _ string, _ []string) (media.Process, error) {
+	mediaServer.launch = func(ctx context.Context, _ string, _ []string, _ io.Writer) (media.Process, error) {
 		p := &trackedProcess{done: make(chan struct{})}
 		go func() { <-ctx.Done(); close(p.done) }()
 		return p, nil
@@ -202,6 +203,48 @@ func TestStartPreservesLaunchErrorAndAllowsRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	mediaServer.Close()
+}
+
+func TestDecodeRecoveryCancelsOnlyMediaProcessAndHonorsCooldown(t *testing.T) {
+	server := New(Options{ConfigFile: filepath.Join(t.TempDir(), "mediamtx.yml")})
+	parent, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	defer server.Close()
+	var writer *mediaMTXLogger
+	server.launch = func(ctx context.Context, _ string, _ []string, output io.Writer) (media.Process, error) {
+		writer = output.(*mediaMTXLogger)
+		p := &trackedProcess{done: make(chan struct{})}
+		go func() { <-ctx.Done(); close(p.done) }()
+		return p, nil
+	}
+
+	now := time.Now()
+	for _, step := range []struct {
+		at   time.Time
+		stop bool
+	}{
+		{at: now, stop: true},
+		{at: now.Add(time.Minute)},
+		{at: now.Add(decodeRecoveryCooldown), stop: true},
+	} {
+		if err := server.Start(parent); err != nil {
+			t.Fatal(err)
+		}
+		writer.restart(step.at, "arena-overview", "gantangan02")
+		if step.stop {
+			select {
+			case <-server.Done():
+			case <-time.After(time.Second):
+				t.Fatal("unhealthy relay was not stopped")
+			}
+		} else if server.lastRecovery != now {
+			t.Fatal("restarted during cooldown")
+		}
+		if parent.Err() != nil {
+			t.Fatal("recovery canceled the application")
+		}
+		server.Close()
+	}
 }
 
 func TestOnDemandZoomPublishesVideoAndAudio(t *testing.T) {
