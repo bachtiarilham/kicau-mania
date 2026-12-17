@@ -14,6 +14,7 @@ import (
 	"kicau.cloud/control/internal/apperror"
 	"kicau.cloud/control/internal/competition/model"
 	core "kicau.cloud/control/internal/core/model"
+	"kicau.cloud/control/internal/delivery/middleware"
 	"kicau.cloud/control/internal/delivery/rest/request"
 	"kicau.cloud/control/internal/delivery/rest/response"
 )
@@ -27,7 +28,8 @@ type CompetitionBusiness interface {
 	DeleteEvent(ctx context.Context, arenaID, id string) error
 
 	GetRound(ctx context.Context, arenaID, id string) (*model.RoundView, error)
-	ListRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error)
+	ListRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundWithParticipants, error)
+	ListPublicRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.PublicRound, error)
 	CreateRound(ctx context.Context, arenaID string, req *model.CreateRoundRequest) (*model.RoundView, error)
 	CreateRoundBatch(ctx context.Context, arenaID, eventID string, req model.RoundBatchRequest) ([]model.RoundView, error)
 	UpdateRound(ctx context.Context, arenaID, id string, req *model.CreateRoundRequest) (*model.RoundView, error)
@@ -84,7 +86,7 @@ func (h *Handler) delete(c *gin.Context, arenaID string, remove func(context.Con
 	result(c, nil, remove(ctx, arenaID, id))
 }
 
-func (h *Handler) PublicRoutes(g *gin.RouterGroup) {
+func (h *Handler) PublicRoutes(g *gin.RouterGroup, requireUser gin.HandlerFunc) {
 	g.GET("/events", func(c *gin.Context) {
 		cursor, limit, ok := request.Page(c)
 		if !ok {
@@ -97,6 +99,44 @@ func (h *Handler) PublicRoutes(g *gin.RouterGroup) {
 		}
 		result(c, response.Paginate(items, limit, func(e model.PublicEvent) string { return e.ID }), nil)
 	})
+	g.GET("/arenas/:arena/rounds", func(c *gin.Context) {
+		if len(c.Request.Header.Values("Authorization")) != 0 {
+			requireUser(c)
+			return
+		}
+		c.Next()
+	}, h.listRounds)
+}
+
+func (h *Handler) listRounds(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Writer.Header().Add("Vary", "Authorization")
+	cursor, limit, ok := request.Page(c)
+	if !ok {
+		return
+	}
+	arena := c.Param("arena")
+	event := c.Query("event_id")
+	if !core.NumericID(arena) || (event != "" && !core.NumericID(event)) ||
+		(cursor != "" && !core.NumericID(cursor)) || limit < 1 || limit > 100 {
+		result(c, nil, apperror.ErrInvalid)
+		return
+	}
+	var eventID, cursorID *string
+	if event != "" {
+		eventID = &event
+	}
+	if cursor != "" {
+		cursorID = &cursor
+	}
+	ctx := c.Request.Context()
+	if _, authenticated := middleware.User(ctx); authenticated {
+		items, err := h.Comp.ListRounds(ctx, arena, eventID, cursorID, limit)
+		result(c, response.Paginate(items, limit, func(r model.RoundWithParticipants) string { return r.ID }), err)
+		return
+	}
+	items, err := h.Comp.ListPublicRounds(ctx, arena, eventID, cursorID, limit)
+	result(c, response.Paginate(items, limit, func(r model.PublicRound) string { return r.ID }), err)
 }
 
 func (h *Handler) Routes(g *gin.RouterGroup) {
@@ -162,27 +202,6 @@ func (h *Handler) Routes(g *gin.RouterGroup) {
 	})
 
 	// Rounds
-	g.GET("/arenas/:arena/rounds", func(c *gin.Context) {
-		cursor, limit, ok := request.Page(c)
-		if !ok {
-			return
-		}
-		var curPtr *string
-		if cursor != "" {
-			curPtr = &cursor
-		}
-		var eventPtr *string
-		if event := c.Query("event_id"); event != "" {
-			eventPtr = &event
-		}
-		items, err := h.Comp.ListRounds(c.Request.Context(), c.Param("arena"), eventPtr, curPtr, limit)
-		if err != nil {
-			result(c, nil, err)
-			return
-		}
-		result(c, response.Paginate(items, limit, func(r model.RoundView) string { return r.ID }), nil)
-	})
-
 	g.GET("/arenas/:arena/rounds/:id", func(c *gin.Context) {
 		v, err := h.Comp.GetRound(c.Request.Context(), c.Param("arena"), c.Param("id"))
 		result(c, v, err)

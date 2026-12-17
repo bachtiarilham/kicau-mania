@@ -126,11 +126,65 @@ func (u *CompetitionUsecase) GetRound(ctx context.Context, arenaID, id string) (
 	return u.rounds.GetByID(ctx, arenaID, id)
 }
 
-func (u *CompetitionUsecase) ListRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error) {
-	if limit < 1 || limit > 100 {
-		limit = 25
+func (u *CompetitionUsecase) ListRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundWithParticipants, error) {
+	rows, err := u.rounds.List(ctx, arenaID, eventID, cursor, limit+1)
+	if err != nil {
+		return nil, err
 	}
-	return u.rounds.List(ctx, arenaID, eventID, cursor, limit+1)
+	ids := make([]string, min(limit, len(rows)))
+	for i := range ids {
+		ids[i] = rows[i].ID
+	}
+	byRound, err := u.publicParticipants(ctx, arenaID, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.RoundWithParticipants, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, model.RoundWithParticipants{RoundView: row, Participants: participantsForRound(byRound, row.ID)})
+	}
+	return out, nil
+}
+
+func (u *CompetitionUsecase) ListPublicRounds(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.PublicRound, error) {
+	rows, err := u.rounds.ListPublic(ctx, arenaID, eventID, cursor, limit+1)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, min(limit, len(rows)))
+	for i := range ids {
+		ids[i] = rows[i].ID
+	}
+	byRound, err := u.publicParticipants(ctx, arenaID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].Participants = participantsForRound(byRound, rows[i].ID)
+	}
+	return rows, nil
+}
+
+func (u *CompetitionUsecase) publicParticipants(ctx context.Context, arenaID string, ids []string) (map[string][]model.PublicRoundParticipant, error) {
+	byRound := make(map[string][]model.PublicRoundParticipant, len(ids))
+	if len(ids) == 0 {
+		return byRound, nil
+	}
+	rows, err := u.rounds.ListPublicParticipants(ctx, arenaID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		byRound[row.RoundID] = append(byRound[row.RoundID], row)
+	}
+	return byRound, nil
+}
+
+func participantsForRound(byRound map[string][]model.PublicRoundParticipant, id string) []model.PublicRoundParticipant {
+	if rows := byRound[id]; rows != nil {
+		return rows
+	}
+	return []model.PublicRoundParticipant{}
 }
 
 func (u *CompetitionUsecase) CreateRound(ctx context.Context, arenaID string, req *model.CreateRoundRequest) (*model.RoundView, error) {

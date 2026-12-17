@@ -22,6 +22,8 @@ type EventRepository interface {
 }
 
 type RoundRepository interface {
+	ListPublic(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.PublicRound, error)
+	ListPublicParticipants(ctx context.Context, arenaID string, roundIDs []string) ([]model.PublicRoundParticipant, error)
 	LastForEvent(ctx context.Context, arenaID, eventID string) (*model.RoundView, error)
 	GetByID(ctx context.Context, arenaID, id string) (*model.RoundView, error)
 	List(ctx context.Context, arenaID string, eventID, cursor *string, limit int) ([]model.RoundView, error)

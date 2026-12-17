@@ -63,7 +63,7 @@ func Router(opts Options, h Handlers) *gin.Engine {
 	}
 
 	if h.Competition != nil {
-		h.Competition.PublicRoutes(r.Group("/api/v1"))
+		h.Competition.PublicRoutes(r.Group("/api/v1"), middleware.RequireUser(h.Verifier))
 	}
 
 	g := r.Group("/api/v1", middleware.RequireUser(h.Verifier))

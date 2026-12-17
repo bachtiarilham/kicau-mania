@@ -1172,6 +1172,100 @@
       ],
       "type": "object"
     },
+    "PublicRound": {
+      "properties": {
+        "arena_id": {
+          "type": "string"
+        },
+        "bird_species_name": {
+          "type": "string"
+        },
+        "category_name": {
+          "type": "string"
+        },
+        "end_time": {
+          "type": "string"
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "event_title": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "participants": {
+          "items": {
+            "properties": {
+              "bird_code": {
+                "type": "string"
+              },
+              "bird_name": {
+                "type": "string"
+              },
+              "gantangan_number": {
+                "type": "integer"
+              },
+              "registration_number": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "bird_code",
+              "bird_name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "round_number": {
+          "type": "integer"
+        },
+        "start_time": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "arena_id",
+        "event_id",
+        "event_title",
+        "round_number",
+        "title",
+        "bird_species_name",
+        "status",
+        "participants"
+      ],
+      "type": "object"
+    },
+    "PublicRoundPage": {
+      "properties": {
+        "has_more": {
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/PublicRound"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "has_more"
+      ],
+      "type": "object"
+    },
     "Registration": {
       "additionalProperties": false,
       "properties": {
@@ -1289,6 +1383,169 @@
       "required": [
         "start_time",
         "rounds"
+      ],
+      "type": "object"
+    },
+    "RoundWithParticipants": {
+      "properties": {
+        "active_participant_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "arena_id": {
+          "type": "string"
+        },
+        "bird_species_id": {
+          "type": "string"
+        },
+        "bird_species_name": {
+          "type": "string"
+        },
+        "category_code": {
+          "type": "string"
+        },
+        "category_id": {
+          "type": "string"
+        },
+        "category_name": {
+          "type": "string"
+        },
+        "coordinator_name": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "disqualified_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "end_time": {
+          "type": "string"
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "event_title": {
+          "type": "string"
+        },
+        "field_judge_1": {
+          "type": "string"
+        },
+        "field_judge_2": {
+          "type": "string"
+        },
+        "field_judge_3": {
+          "type": "string"
+        },
+        "field_judge_4": {
+          "type": "string"
+        },
+        "head_judge_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "monitor_judge_1": {
+          "type": "string"
+        },
+        "monitor_judge_2": {
+          "type": "string"
+        },
+        "monitor_judge_3": {
+          "type": "string"
+        },
+        "monitor_judge_4": {
+          "type": "string"
+        },
+        "owner_id": {
+          "type": "string"
+        },
+        "participants": {
+          "items": {
+            "properties": {
+              "bird_code": {
+                "type": "string"
+              },
+              "bird_name": {
+                "type": "string"
+              },
+              "gantangan_number": {
+                "type": "integer"
+              },
+              "registration_number": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "bird_code",
+              "bird_name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "registration_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "round_number": {
+          "type": "integer"
+        },
+        "start_time": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "arena_id",
+        "event_id",
+        "event_title",
+        "owner_id",
+        "bird_species_id",
+        "bird_species_name",
+        "round_number",
+        "title",
+        "status",
+        "created_at",
+        "updated_at",
+        "registration_count",
+        "active_participant_count",
+        "disqualified_count",
+        "participants"
+      ],
+      "type": "object"
+    },
+    "RoundWithParticipantsPage": {
+      "properties": {
+        "has_more": {
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/RoundWithParticipants"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "has_more"
       ],
       "type": "object"
     },
@@ -4085,17 +4342,19 @@
     },
     "/api/v1/arenas/{arena}/rounds": {
       "get": {
+        "description": "Without Authorization, returns public rounds for scheduled or active events in active arenas. A valid bearer token also returns the existing round administration fields. Participants include confirmed registrations only, with bird name, bird code, registration number and perch number when available.",
         "parameters": [
           {
-            "format": "uuid",
             "in": "path",
             "name": "arena",
+            "pattern": "^[1-9][0-9]*$",
             "required": true,
             "type": "string"
           },
           {
             "in": "query",
             "name": "cursor",
+            "pattern": "^[1-9][0-9]*$",
             "type": "string"
           },
           {
@@ -4106,9 +4365,9 @@
             "type": "integer"
           },
           {
-            "format": "uuid",
             "in": "query",
             "name": "event_id",
+            "pattern": "^[1-9][0-9]*$",
             "type": "string"
           }
         ],
@@ -4117,9 +4376,21 @@
         ],
         "responses": {
           "200": {
-            "description": "Success after commit",
+            "description": "A page of rounds with confirmed participants. With a valid token, data follows RoundWithParticipantsPage.",
             "schema": {
-              "$ref": "#/definitions/Envelope"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/PublicRoundPage"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
             }
           },
           "400": {
@@ -4166,11 +4437,12 @@
           }
         },
         "security": [
+          {},
           {
             "BearerAuth": []
           }
         ],
-        "summary": "GET /api/v1/arenas/{arena}/rounds",
+        "summary": "List arena rounds and confirmed participants",
         "tags": [
           "arenas"
         ]

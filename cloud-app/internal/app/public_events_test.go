@@ -91,3 +91,75 @@ func TestPublicEventSchedule(t *testing.T) {
 	get("/api/v1/events?limit=101", http.StatusBadRequest)
 	get("/api/v1/arenas/"+arena+"/events", http.StatusUnauthorized)
 }
+
+func TestPublicRoundsIncludeOnlyConfirmedParticipants(t *testing.T) {
+	ctx, db, databaseURL := newIntegrationDatabase(t, "")
+	seed, err := os.ReadFile("../../db/seeds/mock_data.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "BEGIN;\n"+string(seed)+"\nCOMMIT;"); err != nil {
+		t.Fatal(err)
+	}
+	var arena, event, round, number string
+	if err := db.QueryRow(ctx, `SELECT t.arena_id::text,r.event_id::text,t.round_id::text,t.registration_number
+   FROM competition.registrations t JOIN competition.rounds r ON r.id=t.round_id
+   WHERE t.status='CONFIRMED' AND NOT t.is_deleted AND NOT r.is_deleted ORDER BY t.id LIMIT 1`).Scan(&arena, &event, &round, &number); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE competition.events SET status='ACTIVE' WHERE id=$1::text::bigint`, event); err != nil {
+		t.Fatal(err)
+	}
+	cloud, err := New(ctx, config.Config{DatabaseURL: databaseURL, DBMaxConns: 4, DBConnectTimeout: 3 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cloud.Close)
+	router := delivery.Router(delivery.Options{RequestTimeout: 5 * time.Second}, cloud.Handlers)
+	read := func() []struct {
+		ID           string
+		Participants []map[string]any
+	} {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/arenas/"+arena+"/rounds?event_id="+event, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET rounds = %d: %s", rec.Code, rec.Body.String())
+		}
+		var envelope struct {
+			Data struct {
+				Items []struct {
+					ID           string
+					Participants []map[string]any
+				}
+			}
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		return envelope.Data.Items
+	}
+	found := false
+	for _, row := range read() {
+		if row.ID != round {
+			continue
+		}
+		for _, person := range row.Participants {
+			if person["registration_number"] == number {
+				found = true
+			}
+			if _, exists := person["registrant_phone"]; exists {
+				t.Fatal("public round exposed a phone number")
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("missing confirmed participant for round %s", round)
+	}
+	if _, err := db.Exec(ctx, `UPDATE competition.events SET status='CANCELLED' WHERE id=$1::text::bigint`, event); err != nil {
+		t.Fatal(err)
+	}
+	if rows := read(); len(rows) != 0 {
+		t.Fatalf("public rounds exposed cancelled event: %+v", rows)
+	}
+}
