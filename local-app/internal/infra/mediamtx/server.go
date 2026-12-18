@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -120,7 +121,7 @@ func (s *Server) Render() error {
 		}
 		paths[in.ID] = map[string]any{
 			"source":                   in.URL,
-			"rtspTransport":            "tcp",
+			"rtspTransport":            "udp",
 			"sourceOnDemand":           true,
 			"sourceOnDemandCloseAfter": "10s",
 		}
@@ -144,11 +145,17 @@ func (s *Server) Render() error {
 			"permissions": judgePermissions,
 		})
 	}
+	host, _, _ := net.SplitHostPort(s.opts.RTSPListen)
+	if host == "" {
+		host = "127.0.0.1"
+	}
 	cfg := map[string]any{
 		"logLevel":          "info",
 		"rtsp":              true,
 		"rtspAddress":       s.opts.RTSPListen,
-		"rtspTransports":    []string{"tcp"},
+		"rtspTransports":    []string{"udp", "tcp"},
+		"rtpAddress":        net.JoinHostPort(host, "8000"),
+		"rtcpAddress":       net.JoinHostPort(host, "8001"),
 		"rtmp":              false,
 		"hls":               false,
 		"srt":               false,

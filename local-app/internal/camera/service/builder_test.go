@@ -60,6 +60,9 @@ func TestBuildArgs(t *testing.T) {
 
 	args := b.BuildArgs(ch, "rtsp://127.0.0.1:8554/cam_side_sw", "rtsp://127.0.0.1:8554/gantangan_01_zoom")
 	cmdStr := strings.Join(args, " ")
+	if !strings.Contains(cmdStr, "-rtsp_transport udp -timeout 10000000 -i") || !strings.Contains(cmdStr, "-f rtsp -rtsp_transport tcp") {
+		t.Errorf("expected UDP input and TCP output: %s", cmdStr)
+	}
 
 	if !strings.Contains(cmdStr, "-i rtsp://127.0.0.1:8554/cam_side_sw") {
 		t.Errorf("missing input RTSP in args: %s", cmdStr)

@@ -5,6 +5,6 @@ func input(source string) []string {
 }
 
 func inputWithOptions(source string, options ...string) []string {
-	args := []string{"-hide_banner", "-loglevel", "error", "-rtsp_transport", "tcp", "-timeout", "10000000"}
+	args := []string{"-hide_banner", "-loglevel", "error", "-rtsp_transport", "udp", "-timeout", "10000000"}
 	return append(append(args, options...), "-i", source)
 }

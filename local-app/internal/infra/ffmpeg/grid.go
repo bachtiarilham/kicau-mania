@@ -183,7 +183,7 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 		tiles = append(tiles, tile)
 		workers.Go(func() {
 			args := []string{"-hide_banner", "-loglevel", "error", "-threads", "1", "-filter_threads", "1",
-				"-rtsp_transport", "tcp", "-timeout", "3000000", "-i", source.URL,
+				"-rtsp_transport", "udp", "-timeout", "3000000", "-i", source.URL,
 				"-an", "-vf", filter, "-threads", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"}
 			f.runGridInput(ctx, args, tile, tile.reset, slot)
 		})

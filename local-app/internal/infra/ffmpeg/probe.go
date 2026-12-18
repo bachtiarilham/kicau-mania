@@ -18,7 +18,7 @@ func (f Inspector) Probe(ctx context.Context, source string) (model.Probe, error
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	var out, diagnostics boundedOutput
-	cmd := exec.CommandContext(ctx, f.ProbeBinary, "-v", "error", "-rtsp_transport", "tcp", "-timeout", "8000000", "-read_intervals", "%+2", "-count_packets", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,has_b_frames,nb_read_packets", "-of", "json", source)
+	cmd := exec.CommandContext(ctx, f.ProbeBinary, "-v", "error", "-rtsp_transport", "udp", "-timeout", "8000000", "-read_intervals", "%+2", "-count_packets", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,has_b_frames,nb_read_packets", "-of", "json", source)
 	cmd.Stdout = &out
 	cmd.Stderr = &diagnostics
 	if e := cmd.Run(); e != nil {

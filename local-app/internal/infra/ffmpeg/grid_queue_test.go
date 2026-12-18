@@ -11,7 +11,7 @@ import (
 
 func TestFocusNormalizesEachNewInputWithoutRequiringAudio(t *testing.T) {
 	args := strings.Join(focusInput(model.ProgramSource{URL: "rtsp://localhost/test"}), " ")
-	for _, want := range []string{"-map 0:a:0?", "-vf setpts=PTS-STARTPTS,crop=", "-af asetpts=PTS-STARTPTS"} {
+	for _, want := range []string{"-rtsp_transport udp", "-map 0:a:0?", "-vf setpts=PTS-STARTPTS,crop=", "-af asetpts=PTS-STARTPTS"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("missing %s", want)
 		}

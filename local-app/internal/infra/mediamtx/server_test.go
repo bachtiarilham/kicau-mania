@@ -46,6 +46,13 @@ func TestGeneratedConfigPreservesUpstreamMapping(t *testing.T) {
 		t.Fatal(cfg)
 	}
 	direct := paths["one"].(map[string]any)
+	transports := cfg["rtspTransports"].([]any)
+	if direct["rtspTransport"] != "udp" || paths["two"].(map[string]any)["rtspTransport"] != "udp" || len(transports) != 2 || transports[0] != "udp" || transports[1] != "tcp" {
+		t.Fatal("expected UDP ingest and both UDP and TCP readers")
+	}
+	if cfg["rtpAddress"] != "127.0.0.1:8000" || cfg["rtcpAddress"] != "127.0.0.1:8001" {
+		t.Fatal("UDP listeners must use the configured RTSP interface")
+	}
 	if direct["runOnDemand"] != nil || direct["runOnInit"] != nil {
 		t.Fatal("HEVC passthrough must not spawn FFmpeg")
 	}
@@ -276,11 +283,12 @@ func TestOnDemandZoomPublishesVideoAndAudio(t *testing.T) {
 				"-re", "-f", "lavfi", "-i", "sine=f=1000:r=48000",
 				"-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
 				"-c:a", "aac", "-f", "rtsp", "-rtsp_transport", "tcp", base + "/camera"}},
+			{ID: "relay", URL: base + "/camera"},
 			{ID: "zoom/camera_zoom", OnDemand: append([]string{ffmpegBinary},
-				builder.BuildArgs(cameraModel.ZoomChannel{}, base+"/camera", base+"/zoom/camera_zoom")...)},
+				builder.BuildArgs(cameraModel.ZoomChannel{}, base+"/relay", base+"/zoom/camera_zoom")...)},
 		},
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	if err := server.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -328,7 +336,7 @@ func TestOnDemandZoomPublishesVideoAndAudio(t *testing.T) {
 	defer stopPreview()
 	received := false
 	pipeline := ffmpeg.Pipeline{Binary: ffmpegBinary, AudioFilter: ffmpeg.AudioFilterOptions{Enabled: true}}
-	_ = pipeline.RunPreviewAudio(previewCtx, base+"/camera", func(pcm []byte) {
+	_ = pipeline.RunPreviewAudio(previewCtx, base+"/relay", func(pcm []byte) {
 		for _, sample := range pcm {
 			if sample != 0 {
 				received = true

@@ -53,7 +53,7 @@ func (b *Builder) BuildArgs(ch model.ZoomChannel, sourceRTSP, targetRTSP string)
 		"-nostdin",
 		"-hide_banner",
 		"-loglevel", "error",
-		"-rtsp_transport", "tcp",
+		"-rtsp_transport", "udp",
 		"-timeout", "10000000",
 		"-i", sourceRTSP,
 		"-map", "0:v:0", "-map", "0:a:0?", "-vf", filter,

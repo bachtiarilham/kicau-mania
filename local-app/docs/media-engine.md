@@ -1,6 +1,6 @@
 # Media engine
 
-NVR HEVC/H.265 → MediaMTX RTSP/TCP → libVLC desktop. HTTP untuk kontrol dan WebSocket untuk metrik.
+NVR HEVC/H.265 → MediaMTX melalui RTSP/UDP. FFmpeg membaca audio dan video melalui RTSP/UDP, sedangkan libVLC desktop masih membaca melalui RTSP/TCP. MediaMTX menggunakan port UDP 8000 (RTP) dan 8001 (RTCP). HTTP untuk kontrol dan WebSocket untuk metrik.
 
 Slider zoom desktop mengatur crop tengah 100–300% pada player yang sama. Untuk konsumen RTSP, path `zoom/<id-kamera>_zoom` menyediakan crop tengah 2×. MediaMTX menjalankan FFmpeg saat path itu dibuka. Path zoom memakai H.264 dan membawa audio AAC jika tersedia. Kalibrasi gantangan dengan kamera yang terdaftar tersedia di path `<id-gantangan>_zoom`. Restart backend setelah mengubah kalibrasi untuk memuat crop baru.
 
