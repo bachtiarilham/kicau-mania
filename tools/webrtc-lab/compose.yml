@@ -1,0 +1,25 @@
+name: kicau-webrtc-lab
+services:
+  media:
+    image: bluenviron/mediamtx:1.21.4
+    restart: unless-stopped
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    environment:
+      MTX_WEBRTCLOCALUDPADDRESS: :${ICE_PORT:-18189}
+      MTX_WEBRTCADDITIONALHOSTS: ${ICE_HOST:?Set ICE_HOST to the VPS public IP or DNS-only hostname}
+      MTX_PATHDEFAULTS_SRTPUBLISHPASSPHRASE: ${SRT_PASSPHRASE:?Set a separate lab passphrase}
+      MTX_SRTMINLATENCY: ${SRT_MIN_LATENCY:-120ms}
+    ports:
+      - "${SRT_PORT:-18890}:8890/udp"
+      - "${ICE_PORT:-18189}:${ICE_PORT:-18189}/udp"
+    networks: [lab]
+  web:
+    build: .
+    restart: unless-stopped
+    networks: [lab, gateway]
+networks:
+  lab:
+  gateway:
+    external: true
+    name: ${GATEWAY_NETWORK:-web_gateway}

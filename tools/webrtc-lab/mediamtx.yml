@@ -1,0 +1,20 @@
+logLevel: info
+api: false
+rtsp: false
+rtmp: false
+moq: false
+srt: true
+srtAddress: :8890
+hls: true
+hlsVariant: lowLatency
+hlsSegmentDuration: 500ms
+hlsPartDuration: 200ms
+hlsAlwaysRemux: true
+webrtc: true
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :18189
+paths:
+  synthetic:
+    overridePublisher: false
+  arena:
+    overridePublisher: false

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRTC Latency Lab</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<main>
+<h1>Streaming latency lab</h1>
+<div class="controls"><label>Sumber <select id="source"><option value="synthetic">Timestamp sintetis</option><option value="arena">Kamera arena</option></select></label>
+<button id="start">Mulai</button><button id="stop" disabled>Berhenti</button><button id="export">Ekspor JSON</button>
+<label>Offset jam (ms) <input id="offset" type="number" value="0"></label></div>
+<p id="status" role="status">Siap</p>
+<section class="players">
+<article><h2>LL-HLS</h2><video id="hlsVideo" playsinline muted></video><pre id="hlsStats"></pre></article>
+<article><h2>WebRTC / WHEP</h2><video id="rtcVideo" playsinline muted></video><pre id="rtcStats"></pre></article>
+</section>
+</main><script src="./hls.min.js"></script><script type="module" src="./player.js"></script>
+</body></html>
