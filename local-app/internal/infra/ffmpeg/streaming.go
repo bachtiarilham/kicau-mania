@@ -117,18 +117,14 @@ func (f Restreamer) startPublic(ctx context.Context, args []string) (media.Proce
 }
 
 func focusOutput(args []string, target string) []string {
-	return outputWithKeyframes(append(args, "-threads:v", "2"), target, "20", "6M", "12M", "0.5")
+	return publicOutput(append(args, "-threads:v", "2"), target, "20", "6M", "12M")
 }
 
 func publicOutput(args []string, target, crf, maxRate, buffer string) []string {
-	return outputWithKeyframes(args, target, crf, maxRate, buffer, "2")
-}
-
-func outputWithKeyframes(args []string, target, crf, maxRate, buffer, interval string) []string {
 	return append(args,
 		"-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
 		"-pix_fmt", "yuv420p", "-crf", crf, "-maxrate", maxRate, "-bufsize", buffer,
-		"-force_key_frames", "expr:gte(t,n_forced*"+interval+")",
+		"-force_key_frames", "expr:gte(t,n_forced*0.5)",
 		"-c:a", "aac", "-b:a", "128k",
 		"-progress", "pipe:2", "-nostats", "-stats_period", "0.5",
 		"-tls_verify", "1", "-f", "flv", target,

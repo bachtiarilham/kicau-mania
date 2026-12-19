@@ -18,13 +18,13 @@ func TestFocusNormalizesEachNewInputWithoutRequiringAudio(t *testing.T) {
 	}
 }
 
-func TestFocusProbeAndKeyframesAreScopedToIndividualCamera(t *testing.T) {
+func TestPublicStreamsShareKeyframeIntervalWithFocusSpecificProbe(t *testing.T) {
 	focus := strings.Join(focusOutput(focusInput(model.ProgramSource{URL: "camera"}), "out"), " ")
 	grid := strings.Join(publicOutput(input("camera"), "out", "23", "3M", "6M"), " ")
 	if !strings.Contains(focus, "-analyzeduration 150000 -probesize 256000 -threads 2 -i camera") || !strings.Contains(focus, "n_forced*0.5)") {
 		t.Fatal(focus)
 	}
-	if strings.Contains(grid, "probesize") || !strings.Contains(grid, "n_forced*2)") {
+	if strings.Contains(grid, "probesize") || !strings.Contains(grid, "n_forced*0.5)") {
 		t.Fatal(grid)
 	}
 }
