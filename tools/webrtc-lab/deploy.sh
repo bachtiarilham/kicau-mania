@@ -95,7 +95,7 @@ docker exec "$gateway_container" nginx -t
 docker network inspect web_gateway >/dev/null
 mkdir -p "$active"
 for file in compose.yml mediamtx.yml Dockerfile nginx.conf index.html player.js style.css publish.cjs; do
-  cp "$release/$file" "$active/$file"
+  install -m 0644 "$release/$file" "$active/$file"
 done
 
 env_tmp=$(mktemp "$active/env.XXXXXXXX")
@@ -112,12 +112,26 @@ cleanup_failed_deploy() {
   local result=$?
   trap - ERR
   echo "Deploy failed; rolling back the experiment" >&2
+  compose ps || true
+  compose logs --no-color --tail=50 web || true
   rollback || echo "Automatic lab rollback failed; run rollback manually" >&2
   exit "$result"
 }
 
 trap cleanup_failed_deploy ERR
 compose up -d --no-build
+web_ready=false
+for attempt in {1..10}; do
+  if compose exec -T web wget -qO- http://127.0.0.1/ | grep -q '<title>WebRTC Latency Lab</title>'; then
+    web_ready=true
+    break
+  fi
+  sleep 2
+done
+if [[ $web_ready != true ]]; then
+  echo "Lab web container did not serve index.html" >&2
+  false
+fi
 open_firewall
 gateway_edit deploy
 
