@@ -60,3 +60,15 @@ MediaMTX v1.22.1 (available Windows binary), Edge headless, loopback SRT/ICE, sy
 | Observed stalls | 0 | 0 |
 
 The sample count is intentionally small because this is a smoke test. The dedicated VPS image is pinned to v1.21.4, and the camera and internet comparisons remain to be executed. An early test that opened HLS immediately after the first manifest timed out before playback; allowing segments to accumulate before starting both readers resolved it in the subsequent run.
+
+## Manual GitHub Actions deployment
+
+Workflow: .github/workflows/webrtc-lab.yml (manual dispatch only). It uses the existing GitHub Environment development and SSH secrets VPS_HOST, VPS_PORT (optional), VPS_USER, VPS_SSH_KEY and VPS_KNOWN_HOSTS.
+
+Add secret WEBRTC_LAB_SRT_PASSPHRASE in the development environment, using a separate random 32–79 character passphrase (letters, digits, underscores and hyphens). Use the same value in the publisher. Optionally set environment variable WEBRTC_LAB_ICE_HOST to the VPS public IPv4 address or DNS-only hostname. It defaults to VPS_HOST.
+
+1. Push the branch containing the lab and workflow. GitHub requires the workflow file on the default branch for manual dispatch. Once registered, select the branch containing the experiment.
+2. Open Actions → WebRTC Lab CI/CD → Run workflow and select deploy. The dedicated project is installed under /opt/apps/kicau-webrtc-lab/current. The workflow adds its marked Nginx locations, validates and reloads the gateway, and opens the two lab UDP ports if UFW is active. If there is a provider firewall, the corresponding ports must also be allowed there.
+3. For rollback, run the same workflow with rollback. It skips the image build check, removes the marked gateway locations, validates and reloads Nginx, stops the dedicated Compose project and removes only UFW rules created with the lab comment. The lab release and deployment log remain available on the VPS.
+
+The workflow transfers the source tarball from the selected Git revision over SSH, verifying the server host key against the existing pinned known-hosts secret.
