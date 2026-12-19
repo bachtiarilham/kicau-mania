@@ -15,9 +15,11 @@ import (
 )
 
 const (
-	gridWidth  = 1280
-	gridHeight = 720
-	gridRate   = 30
+	gridWidth         = 1280
+	gridHeight        = 720
+	gridRate          = 30
+	gridTileBuffer    = 4
+	gridTilePrebuffer = 2
 )
 
 type gridLayout struct {
@@ -104,6 +106,9 @@ type gridTile struct {
 	slot            int
 	mu              sync.Mutex
 	pending, latest []byte
+	frames          [gridTileBuffer][]byte
+	head, count     int
+	primed          bool
 	size            int
 	updated         time.Time
 }
@@ -117,7 +122,16 @@ func (t *gridTile) Write(data []byte) (int, error) {
 		t.pending = append(t.pending, data[:n]...)
 		data = data[n:]
 		if len(t.pending) == cap(t.pending) {
-			t.pending, t.latest = t.latest[:0], t.pending
+			index := (t.head + t.count) % len(t.frames)
+			if t.count == len(t.frames) {
+				t.head = (t.head + 1) % len(t.frames)
+			} else {
+				t.count++
+			}
+			t.pending, t.frames[index] = t.frames[index][:0], t.pending
+			if cap(t.pending) == 0 {
+				t.pending = make([]byte, 0, t.size)
+			}
 			t.updated = time.Now()
 			if t.trace != nil {
 				logger.TraceMedia(t.trace, "tile_frame", map[string]any{"camera_slot": t.slot})
@@ -131,14 +145,37 @@ func (t *gridTile) reset() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.pending = t.pending[:0]
+	if t.count > 0 {
+		index := (t.head + t.count - 1) % len(t.frames)
+		t.latest, t.frames[index] = t.frames[index], t.latest[:0]
+	}
+	t.head, t.count = 0, 0
+	t.primed = false
 }
 
 func (t *gridTile) draw(frame []byte, x, y, w, h int, now time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	available := len(t.latest) == t.size && now.Sub(t.updated) < 3*time.Second
+	if now.Sub(t.updated) >= 3*time.Second {
+		t.latest = t.latest[:0]
+		t.head, t.count = 0, 0
+		t.primed = false
+	}
+	if t.count >= gridTilePrebuffer {
+		t.primed = true
+	}
+	if t.count == 0 {
+		t.primed = false
+	}
+	advanced := t.count > 0 && (t.primed || len(t.latest) == 0)
+	if advanced {
+		t.latest, t.frames[t.head] = t.frames[t.head], t.latest[:0]
+		t.head = (t.head + 1) % len(t.frames)
+		t.count--
+	}
+	available := len(t.latest) == t.size
 	if t.trace != nil {
-		logger.TraceMedia(t.trace, "tile_draw", map[string]any{"camera_slot": t.slot, "fallback": !available, "last_frame": t.updated.UTC()})
+		logger.TraceMedia(t.trace, "tile_draw", map[string]any{"camera_slot": t.slot, "fallback": !available, "last_frame": t.updated.UTC(), "advanced": advanced, "buffered": t.count})
 	}
 	for row := range h {
 		offset := ((y+row)*gridWidth + x) * 3
@@ -175,7 +212,7 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 	width, height := strconv.Itoa(g.width), strconv.Itoa(g.height)
 	tiles := make([]*gridTile, 0, len(sources))
 	for slot, source := range sources {
-		filter := portraitFilter(source) + ",scale=" + width + ":" + height + ",setsar=1"
+		filter := "fps=" + strconv.Itoa(rate) + "," + portraitFilter(source) + ",scale=" + width + ":" + height + ",setsar=1"
 		size := g.width * g.height * 3
 		tile := &gridTile{pending: make([]byte, 0, size), latest: make([]byte, 0, size), size: size}
 		if logger.MediaTraceEnabled() {

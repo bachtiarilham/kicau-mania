@@ -72,6 +72,33 @@ func TestReconnectingTileDiscardsPartialFrameOnly(t *testing.T) {
 	}
 }
 
+func TestGridTilePlaysBufferedFramesInOrderAndBoundsLatency(t *testing.T) {
+	tile := &gridTile{size: 3, pending: make([]byte, 0, 3), latest: make([]byte, 0, 3)}
+	frame := make([]byte, 3)
+	draw := func(want byte) {
+		t.Helper()
+		tile.draw(frame, 0, 0, 1, 1, time.Now())
+		if frame[0] != want {
+			t.Fatalf("displayed %d, want %d", frame[0], want)
+		}
+	}
+	tile.Write([]byte{1, 1, 1})
+	draw(1)
+	tile.Write([]byte{2, 2, 2})
+	draw(1)
+	tile.Write([]byte{3, 3, 3, 4, 4, 4})
+	draw(2)
+	draw(3)
+	draw(4)
+	draw(4)
+	for n := byte(5); n <= 10; n++ {
+		tile.Write([]byte{n, n, n})
+	}
+	for n := byte(7); n <= 10; n++ {
+		draw(n)
+	}
+}
+
 func TestGridBackpressureKeepsLatestWithoutTouchingInFlightFrame(t *testing.T) {
 	q := newGridQueue(8)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
