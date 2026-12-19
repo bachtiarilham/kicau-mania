@@ -1,0 +1,111 @@
+name: WebRTC Lab CI/CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Deploy or completely roll back the experimental stack
+        required: true
+        type: choice
+        default: deploy
+        options:
+          - deploy
+          - rollback
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webrtc-lab-vps
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: ${{ inputs.operation == 'deploy' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate lab
+        working-directory: tools/webrtc-lab
+        run: |
+          set -euo pipefail
+          bash -n deploy.sh
+          python3 -m py_compile gateway.py
+          python3 - <<'PY'
+          from pathlib import Path
+          from gateway import update_config
+          original = Path('../../cloud-app/deployment/opt/infra/nginx/conf.d/frontends.conf').read_text()
+          location = Path('gateway-location.conf').read_text()
+          deployed = update_config(original, 'deploy', location)
+          assert deployed != original
+          assert update_config(deployed, 'deploy', location) == deployed
+          assert update_config(deployed, 'rollback', '') == original
+          assert update_config(original, 'rollback', '') == original
+          changed = deployed.replace('proxy_connect_timeout 3s;', 'proxy_connect_timeout 4s;')
+          assert update_config(changed, 'rollback', '') == original.replace('proxy_connect_timeout 3s;', 'proxy_connect_timeout 4s;')
+          PY
+          node --check publish.cjs
+          node --check player.js
+          node --check smoke.cjs
+          ICE_HOST=127.0.0.1 SRT_PASSPHRASE=ci-only-test-passphrase-1234567890 docker compose config --quiet
+          docker build -t webrtc-lab-ci .
+
+  deploy:
+    needs: verify
+    if: ${{ always() && (inputs.operation == 'rollback' || needs.verify.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: development
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run lab operation on VPS
+        shell: bash
+        env:
+          OPERATION: ${{ inputs.operation }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          ICE_HOST: ${{ vars.WEBRTC_LAB_ICE_HOST }}
+          SRT_PASSPHRASE: ${{ secrets.WEBRTC_LAB_SRT_PASSPHRASE }}
+        run: |
+          set -Eeuo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            [[ -n ${!name:-} ]] || { echo "::error::Missing $name"; exit 1; }
+          done
+          [[ $VPS_HOST =~ ^[a-zA-Z0-9.-]+$ && $VPS_USER =~ ^[a-z_][a-z0-9_-]*$ ]] || exit 1
+          VPS_PORT=${VPS_PORT:-22}
+          [[ $VPS_PORT =~ ^[0-9]{1,5}$ ]] && (( 10#$VPS_PORT >= 1 && 10#$VPS_PORT <= 65535 )) || exit 1
+          [[ $OPERATION == deploy || $OPERATION == rollback ]] || exit 1
+          if [[ $OPERATION == deploy ]]; then
+            ICE_HOST=${ICE_HOST:-$VPS_HOST}
+            [[ $ICE_HOST =~ ^[a-zA-Z0-9.-]+$ ]] || { echo "::error::Invalid ICE host"; exit 1; }
+            [[ $SRT_PASSPHRASE =~ ^[A-Za-z0-9_-]{32,79}$ ]] || {
+              echo "::error::WEBRTC_LAB_SRT_PASSPHRASE must be 32-79 URL-safe characters"; exit 1;
+            }
+          fi
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -rf -- "$keys"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | sed 's/\r$//' > "$keys/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | sed 's/\r$//' > "$keys/known_hosts"
+          ssh-keygen -y -P '' -f "$keys/key" >/dev/null
+          opts=(-i "$keys/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keys/known_hosts" -o ConnectTimeout=10)
+          target="$VPS_USER@$VPS_HOST"
+          remote="/opt/apps/kicau-webrtc-lab/incoming/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          bundle="$keys/release.tgz"
+          tar -czf "$bundle" -C tools/webrtc-lab compose.yml mediamtx.yml Dockerfile nginx.conf gateway-location.conf index.html player.js style.css publish.cjs deploy.sh gateway.py
+          ssh "${opts[@]}" -p "$VPS_PORT" "$target" "mkdir -p '$remote'"
+          scp "${opts[@]}" -P "$VPS_PORT" "$bundle" "$target:$remote/release.tgz"
+          ssh "${opts[@]}" -p "$VPS_PORT" "$target" "tar -xzf '$remote/release.tgz' -C '$remote'"
+          if [[ $OPERATION == deploy ]]; then
+            printf '%s\n' "$ICE_HOST" "$SRT_PASSPHRASE" | ssh "${opts[@]}" -p "$VPS_PORT" "$target" "bash '$remote/deploy.sh' deploy '$remote'"
+          else
+            ssh "${opts[@]}" -p "$VPS_PORT" "$target" "bash '$remote/deploy.sh' rollback '$remote'"
+          fi
