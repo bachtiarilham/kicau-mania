@@ -16,19 +16,20 @@
 
 ## Mode multi-arena
 
-1. Siapkan migrasi `017_public_livestream.up.sql` sesuai [runbook VPS](../devops_runbook.md). Tambahkan `LIVESTREAM_INGEST_URL=rtmps://ingest-dev.megaallstararena.com:1936` dan `LIVESTREAM_INTERNAL_KEY` acak minimal 32 karakter ke `/opt/apps/kicau-mania/app.env`. Deploy rilis cloud-app yang mendukung multi-arena agar konfigurasi disalin ke rilis aktif. Dari VPS, uji endpoint internal sebelum mengganti stack pilot.
+1. Siapkan migrasi `017_public_livestream.up.sql` sesuai [runbook VPS](../devops_runbook.md). Tambahkan `LIVESTREAM_INGEST_URL=srt://ingest-dev.megaallstararena.com:8890`, `LIVESTREAM_INTERNAL_KEY` acak minimal 32 karakter, dan `LIVESTREAM_SRT_PASSPHRASE` acak 32–79 karakter ke `/opt/apps/kicau-mania/app.env`. Gunakan passphrase terpisah dari internal key; nilai heksadesimal acak 32 byte sesuai. `LIVESTREAM_SRT_LATENCY_MS` default 200 dan dapat disesuaikan setelah mengukur RTT dan loss. Buka UDP 8890 pada firewall VPS dan pastikan DNS ingest mengarah langsung ke VPS. Uji endpoint internal sebelum mengganti stack pilot. Jadwalkan penggantian cloud-app, katalog, MediaMTX dan Local App bersama saat siaran publik berhenti.
 
    ```bash
    docker exec kicau_mania_app sh -ec '
      test -n "$LIVESTREAM_INGEST_URL"
      test "${#LIVESTREAM_INTERNAL_KEY}" -ge 32
+     test "${#LIVESTREAM_SRT_PASSPHRASE}" -ge 32
      wget -q -O /dev/null \
        --header="X-Livestream-Key: $LIVESTREAM_INTERNAL_KEY" \
        http://127.0.0.1:8091/internal/livestream/cameras
    '
    ```
 
-2. Isi `livestream.env` dengan `LIVESTREAM_INTERNAL_KEY` yang sama. Simpan file ini di direktori stack livestream. Pertahankan `.env`, konfigurasi, dan file data pilot untuk rollback. Jalankan dari direktori stack setelah sesi pilot lama berhenti.
+2. Isi `livestream.env` dengan `LIVESTREAM_INTERNAL_KEY` yang sama dan `.env` stack dengan `LIVESTREAM_SRT_PASSPHRASE` yang sama dengan cloud-app. Lindungi kedua file dengan mode 600. MediaMTX membuka UDP 8890, menerapkan passphrase untuk publisher, dan menyajikan LL-HLS. `SRT_MIN_LATENCY` default `120ms`; sesuaikan bersama `LIVESTREAM_SRT_LATENCY_MS` hanya setelah pengukuran jaringan. RTMPS dinonaktifkan untuk stack multi-arena. Jalankan dari direktori stack setelah sesi pilot lama berhenti.
 
    ```bash
    docker compose -f compose.yml -f compose.multiarena.yml config --quiet
@@ -38,7 +39,7 @@
 
    Katalog multi-arena mengembalikan `{"success":true,"data":[]}` saat tidak ada arena yang sedang live. Entri statis seperti `gantangan01` tanpa `arena_id` menandakan stack pilot masih melayani request. HTTP 503 berarti katalog gagal membaca cloud-app atau MediaMTX. Cek `docker compose -f compose.yml -f compose.multiarena.yml logs --tail 50 catalog`.
 
-3. Pasang Local App dan Desktop yang mendukung multi-arena. Pair satu PC operator ke arena cloud dev untuk uji awal. Pastikan kamera bisa dipratinjau di Desktop, centang **Siaran publik**, lalu mulai sesi. Tunggu sampai Desktop menampilkan minimal satu relay publik aktif.
+3. Pasang Local App yang mendukung SRT dan pastikan `ffmpeg -protocols` mencantumkan `srt`. Pair satu PC operator ke arena cloud dev untuk uji awal. Pastikan kamera bisa dipratinjau di Desktop, centang **Siaran publik**, lalu mulai sesi. Tunggu sampai Desktop menampilkan minimal satu relay publik aktif. `LIVESTREAM_GRID_FPS` pada Local App default 30 dan dapat disesuaikan dengan FPS asli kamera serta kapasitas encoding setelah pengukuran. Jalankan beban overview, mosaic, focus dan perekaman secara bersamaan. Catat FPS, frame drop, CPU, durasi segmen, dan latensi kamera-ke-pemutar.
 4. Baca katalog lagi. Pilih entri dengan `is_live: true` dan gunakan nilai `stream_url` dari respons.
 
    ```bash
@@ -46,7 +47,7 @@
    curl -fsSL "https://dev.megaallstararena.com$stream_url"
    ```
 
-   Playlist harus diawali `#EXTM3U`. Buka beranda web dan pastikan video bergerak. Setelah stop, pastikan arena hilang dari katalog. Ulangi dengan PC arena kedua untuk memeriksa pemilih arena dan perpindahan kamera.
+   Playlist harus diawali `#EXTM3U`; buka media playlist untuk memastikan bagian LL-HLS (`#EXT-X-PART`) dan durasi segmen. Buka beranda web dan pastikan video bergerak. Uji Chrome, Safari, dan mobile yang sudah terpasang. Setelah stop, pastikan arena hilang dari katalog. Ulangi dengan PC arena kedua untuk memeriksa pemilih arena dan perpindahan kamera.
 5. Untuk rollback, pulihkan frontend pilot dan jalankan `docker compose -f compose.yml up -d --force-recreate`. Volume snapshot tetap tersedia.
 
 ## Mode pilot dengan katalog statis

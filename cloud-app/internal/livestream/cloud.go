@@ -51,7 +51,7 @@ func (c *Catalog) Authorize(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	if action.Action != "publish" || action.Protocol != "rtmp" {
+	if action.Action != "publish" || action.Protocol != "srt" {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
@@ -157,7 +157,7 @@ func (c *Catalog) cloudStatus(ctx context.Context) ([]Camera, map[string]bool, e
 	}
 	ready := map[string]bool{}
 	for _, path := range paths {
-		if !managedPath.MatchString(path.Name) || path.Source == nil || path.Source.Type != "rtmpsConn" || path.Source.ID == "" {
+		if !managedPath.MatchString(path.Name) || path.Source == nil || path.Source.Type != "srtConn" || path.Source.ID == "" {
 			continue
 		}
 		if allowed[path.Name] != path.Source.ID {
@@ -170,7 +170,7 @@ func (c *Catalog) cloudStatus(ctx context.Context) ([]Camera, map[string]bool, e
 }
 
 func (c *Catalog) kickPublisher(ctx context.Context, id string) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.apiURL+"/v3/rtmps/conns/kick/"+url.PathEscape(id), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.apiURL+"/v3/srt/conns/kick/"+url.PathEscape(id), nil)
 	if err != nil {
 		return
 	}

@@ -54,7 +54,7 @@ func TestLivestreamPublisherExpiry(t *testing.T) {
 	router := delivery.Router(delivery.Options{RequestTimeout: 5 * time.Second}, cloud.Handlers)
 	authorize := func(path string, wantStatus int) string {
 		t.Helper()
-		body := fmt.Sprintf(`{"id":%q,"action":"publish","protocol":"rtmp","user":"publisher","path":%q,"password":%q}`, publisher, path, password)
+		body := fmt.Sprintf(`{"id":%q,"action":"publish","protocol":"srt","user":"publisher","path":%q,"password":%q}`, publisher, path, password)
 		req := httptest.NewRequest(http.MethodPost, "/internal/livestream/authorize", strings.NewReader(body))
 		req.Header.Set("X-Livestream-Key", key)
 		req.Header.Set("Content-Type", "application/json")

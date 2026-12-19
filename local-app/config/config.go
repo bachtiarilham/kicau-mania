@@ -52,6 +52,7 @@ type Config struct {
 	MediaConfig string
 	RTSPListen  string
 	RTSPBase    string
+	GridFPS     int
 
 	ReadCIDRs      []string
 	JudgeReadCIDRs []string
@@ -102,6 +103,10 @@ type Channel struct {
 func Load(path string) (Config, error) {
 	if err := godotenv.Load(path); err != nil && !os.IsNotExist(err) {
 		return Config{}, err
+	}
+	gridFPS, err := getEnvAsInt("LIVESTREAM_GRID_FPS", 30)
+	if err != nil || gridFPS < 1 || gridFPS > 120 {
+		return Config{}, fmt.Errorf("LIVESTREAM_GRID_FPS must be 1..120")
 	}
 
 	// Parse nilai bertipe khusus; nilai invalid tetap menghasilkan error.
@@ -201,6 +206,7 @@ func Load(path string) (Config, error) {
 		MediaConfig:    filepath.Join(runtimeDir, "mediamtx.yml"),
 		RTSPListen:     getEnv("RTSP_ADDR", "127.0.0.1:8554"),
 		RTSPBase:       getEnv("RTSP_BASE_URL", "rtsp://127.0.0.1:8554"),
+		GridFPS:        gridFPS,
 		ReadCIDRs:      strings.Split(getEnv("MEDIA_READ_CIDRS", "127.0.0.1/32,::1/128"), ","),
 		JudgeReadCIDRs: strings.FieldsFunc(getEnv("JUDGE_READ_CIDRS", ""), func(r rune) bool { return r == ',' || r == ' ' }),
 		Channels:       channels,

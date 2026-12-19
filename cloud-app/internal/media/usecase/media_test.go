@@ -53,6 +53,41 @@ func (m *mockData) Do(ctx context.Context, fn func(context.Context) error) error
 
 type mockACL struct{}
 
+func TestOpenLiveUsesEncryptedSRTGrant(t *testing.T) {
+	var path, storedHash string
+	uc := &usecase.UseCase{
+		LiveIngestURL: "srt://ingest.test:8890", LiveKey: strings.Repeat("k", 32), LiveSRTPassphrase: strings.Repeat("p", 32), LiveSRTLatencyMS: 120,
+		DB: &mockData{execFn: func(_ context.Context, name string, args ...any) error {
+			if name == "LiveInsertGrant" {
+				path, storedHash = args[3].(string), args[4].(string)
+			}
+			return nil
+		}},
+	}
+	request := mediaModel.LiveRequest{SessionID: "session", Channels: []string{"camera"}, DurationSeconds: 60}
+	engine := core.Record{"arena_id": "2", "id": "7"}
+	grants, err := uc.OpenLive(t.Context(), engine, "pairing-test", request)
+	if err != nil || len(grants) != 1 {
+		t.Fatalf("open SRT grant: %v", err)
+	}
+	got, err := url.Parse(grants[0].URL)
+	if err != nil || got.Scheme != "srt" || got.Path != "" || got.Query().Get("latency") != "120000" || got.Query().Get("pbkeylen") != "32" {
+		t.Fatal("unexpected SRT configuration")
+	}
+	parts := strings.Split(got.Query().Get("streamid"), ":")
+	if len(parts) != 4 || parts[0] != "publish" || parts[1] != path || path != "a-2-e-7-camera" || parts[2] != "publisher" {
+		t.Fatal("unexpected SRT path or publisher")
+	}
+	digest := sha256.Sum256([]byte(parts[3]))
+	if hex.EncodeToString(digest[:]) != storedHash {
+		t.Fatal("SRT grant digest mismatch")
+	}
+	uc.LiveIngestURL = "rtmps://ingest.test:1936"
+	if _, err := uc.OpenLive(t.Context(), engine, "pairing-test", request); !errors.Is(err, apperror.ErrUnavailable) {
+		t.Fatal("RTMPS grant should be rejected")
+	}
+}
+
 func TestProgramFocusLeaseOnlyGrantsCamerasInCurrentRound(t *testing.T) {
 	const run = "0123456789abcdef0123456789abcdef"
 	const token = "pairing-test"
@@ -63,7 +98,7 @@ func TestProgramFocusLeaseOnlyGrantsCamerasInCurrentRound(t *testing.T) {
 	prior := core.Record{"active": true, "mode": "ROUND", "run_id": run, "instance": run, "engine_id": "7", "pairing_hash": pairing, "tiles": tiles}
 	var leasedPath, leasedHash string
 	uc := &usecase.UseCase{
-		LiveIngestURL: "rtmps://ingest.test", LiveKey: strings.Repeat("k", 32),
+		LiveIngestURL: "srt://ingest.test:8890", LiveKey: strings.Repeat("k", 32), LiveSRTPassphrase: strings.Repeat("p", 32),
 		DB: &mockData{
 			oneFn: func(_ context.Context, name string, _ ...any) (core.Record, error) {
 				if name == "LiveProgramGet" {
@@ -106,10 +141,14 @@ func TestProgramFocusLeaseOnlyGrantsCamerasInCurrentRound(t *testing.T) {
 		t.Fatalf("heartbeat focus grants = %+v, %v", grant.Focus, err)
 	}
 	got, err := url.Parse(grant.Focus[0])
-	if err != nil || got.Path != "/"+leasedPath {
+	if err != nil || got.Scheme != "srt" || got.Path != "" || got.Query().Get("passphrase") != strings.Repeat("p", 32) {
 		t.Fatalf("heartbeat used an unexpected destination: %v", err)
 	}
-	password := sha256.Sum256([]byte(got.Query().Get("pass")))
+	streamID := strings.Split(got.Query().Get("streamid"), ":")
+	if len(streamID) != 4 || streamID[0] != "publish" || streamID[1] != leasedPath || streamID[2] != "publisher" {
+		t.Fatal("unexpected SRT stream ID")
+	}
+	password := sha256.Sum256([]byte(streamID[3]))
 	if hex.EncodeToString(password[:]) != leasedHash {
 		t.Fatal("heartbeat password does not match the lease")
 	}

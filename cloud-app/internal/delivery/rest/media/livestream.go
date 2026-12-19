@@ -71,7 +71,7 @@ func (h *Handler) InternalLiveRoutes(r *gin.Engine) {
 			Path     string `json:"path"`
 			Password string `json:"password"`
 		}
-		if c.ShouldBindJSON(&b) != nil || b.Action != "publish" || b.Protocol != "rtmp" || b.User != "publisher" {
+		if c.ShouldBindJSON(&b) != nil || b.Action != "publish" || b.Protocol != "srt" || b.User != "publisher" {
 			c.Status(http.StatusUnauthorized)
 			return
 		}

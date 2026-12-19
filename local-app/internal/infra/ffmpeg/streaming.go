@@ -16,6 +16,7 @@ import (
 type Restreamer struct {
 	Binary, Probe   string
 	GridAudioSource string
+	GridFPS         int
 }
 
 func (f Restreamer) Restream(ctx context.Context, source, target string, public bool) (media.Process, error) {
@@ -52,6 +53,9 @@ func focusInput(source model.ProgramSource) []string {
 }
 
 func (f Restreamer) PublishFocus(ctx context.Context, source model.ProgramSource, target string) error {
+	if !model.ValidSRTDestination(target) {
+		return errors.New("public program requires an SRT destination")
+	}
 	args := focusInput(source)
 	p, err := f.publish(ctx, args, target, true)
 	if err != nil {
@@ -68,8 +72,8 @@ func overviewInput(source string) []string {
 }
 
 func (f Restreamer) PublishOverview(ctx context.Context, source, target string, ready func()) error {
-	if !strings.HasPrefix(target, "rtmps://") {
-		return errors.New("public relay requires an RTMPS destination")
+	if !model.ValidSRTDestination(target) {
+		return errors.New("public program requires an SRT destination")
 	}
 	args := publicOutput(overviewInput(source), target, "22", "4M", "8M")
 	p, err := f.startPublic(ctx, args)
@@ -82,8 +86,8 @@ func (f Restreamer) PublishOverview(ctx context.Context, source, target string, 
 }
 
 func (f Restreamer) publish(ctx context.Context, args []string, target string, focus bool) (media.Process, error) {
-	if !strings.HasPrefix(target, "rtmps://") {
-		return nil, errors.New("public relay requires an RTMPS destination")
+	if !model.ValidSRTDestination(target) && !strings.HasPrefix(target, "rtmps://") {
+		return nil, errors.New("public relay requires a valid destination")
 	}
 	if focus {
 		args = focusOutput(args, target)
@@ -94,9 +98,12 @@ func (f Restreamer) publish(ctx context.Context, args []string, target string, f
 }
 
 func (f Restreamer) startPublic(ctx context.Context, args []string) (media.Process, error) {
+	ctx, cancel := context.WithCancel(ctx)
 	ready := make(chan struct{})
-	p, err := subprocess.StartWithDiagnostics(ctx, f.Binary, args, nil, &progress{trace: ctx, ready: func() { logger.TraceMedia(ctx, "first_output", nil); close(ready) }})
+	diagnostics := &progress{trace: ctx, ready: func() { logger.TraceMedia(ctx, "first_output", nil); close(ready) }}
+	p, err := subprocess.StartWithDiagnostics(ctx, f.Binary, args, nil, diagnostics)
 	if err != nil {
+		cancel()
 		return nil, err
 	}
 	logger.TraceMedia(ctx, "encoder_start", map[string]any{"pid": subprocess.PID(p)})
@@ -104,15 +111,42 @@ func (f Restreamer) startPublic(ctx context.Context, args []string) (media.Proce
 	defer timer.Stop()
 	select {
 	case <-ready:
+		go func() {
+			defer cancel()
+			watchPublicOutput(ctx, cancel, p.Done(), diagnostics)
+		}()
 		return p, nil
 	case <-p.Done():
+		cancel()
 		return nil, errors.New("public relay exited before sending media")
 	case <-ctx.Done():
+		cancel()
 		<-p.Done()
 		return nil, ctx.Err()
 	case <-timer.C:
-		p.Stop()
+		cancel()
+		<-p.Done()
 		return nil, errors.New("public relay timed out before sending media")
+	}
+}
+
+func watchPublicOutput(ctx context.Context, cancel context.CancelFunc, done <-chan struct{}, diagnostics *progress) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-done:
+			return
+		case now := <-ticker.C:
+			last := diagnostics.lastFrameAt.Load()
+			if last != 0 && now.Sub(time.Unix(0, last)) > 4*time.Second {
+				logger.TraceMedia(ctx, "encoder_stalled", nil)
+				cancel()
+				return
+			}
+		}
 	}
 }
 
@@ -121,12 +155,15 @@ func focusOutput(args []string, target string) []string {
 }
 
 func publicOutput(args []string, target, crf, maxRate, buffer string) []string {
-	return append(args,
+	args = append(args,
 		"-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
 		"-pix_fmt", "yuv420p", "-crf", crf, "-maxrate", maxRate, "-bufsize", buffer,
-		"-force_key_frames", "expr:gte(t,n_forced*0.5)",
+		"-force_key_frames", "expr:gte(t,n_forced*0.5)", "-forced-idr", "1", "-fps_mode", "vfr",
 		"-c:a", "aac", "-b:a", "128k",
 		"-progress", "pipe:2", "-nostats", "-stats_period", "0.5",
-		"-tls_verify", "1", "-f", "flv", target,
 	)
+	if strings.HasPrefix(target, "srt://") {
+		return append(args, "-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "-f", "mpegts", target)
+	}
+	return append(args, "-tls_verify", "1", "-f", "flv", target)
 }

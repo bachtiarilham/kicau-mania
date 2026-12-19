@@ -26,7 +26,7 @@ var sensitiveKeys = []string{
 	"source_url",
 	"destination_url",
 }
-var credentialURL = regexp.MustCompile(`(?i)(?:https?|rtsps?|rtmps?)://[^\s"'<>]+`)
+var credentialURL = regexp.MustCompile(`(?i)(?:https?|rtsps?|rtmps?|srt)://[^\s"'<>]+`)
 
 type redactCore struct {
 	zapcore.Core

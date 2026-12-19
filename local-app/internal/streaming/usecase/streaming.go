@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"context"
-	"net/url"
 	"strings"
 	"sync"
 
@@ -88,9 +87,7 @@ func (u *RestreamUseCase) StartRestream(id, target string) error {
 }
 
 func (u *RestreamUseCase) StartPublicRestream(id, target, dest string) error {
-	uri, err := url.Parse(dest)
-	if err != nil || uri.Scheme != "rtmps" || uri.Hostname() == "" || uri.User != nil ||
-		uri.Query().Get("user") == "" || uri.Query().Get("pass") == "" {
+	if !model.ValidSRTDestination(dest) {
 		return apperror.ErrInvalid
 	}
 	return u.startRestream(id, target, dest, true)

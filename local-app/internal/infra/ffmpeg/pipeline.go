@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 )
 
 type AudioFilterOptions struct {
@@ -62,6 +64,7 @@ type progress struct {
 	code, message string
 	pending       string
 	frame         int
+	lastFrameAt   atomic.Int64
 	once          sync.Once
 	ready         func()
 }
@@ -98,7 +101,11 @@ func (p *progress) Write(b []byte) (int, error) {
 			}
 		}
 		if key == "frame" {
-			p.frame, _ = strconv.Atoi(strings.TrimSpace(value))
+			frame, _ := strconv.Atoi(strings.TrimSpace(value))
+			if frame > p.frame {
+				p.lastFrameAt.Store(time.Now().UnixNano())
+			}
+			p.frame = frame
 		}
 		if key == "out_time_us" && p.frame > 0 {
 			v, _ := strconv.ParseInt(value, 10, 64)

@@ -1,17 +1,15 @@
 logLevel: warn
 api: true
 rtsp: false
-rtmp: true
-rtmpEncryption: strict
-rtmpsAddress: :1936
-rtmpServerCert: /certs/live/ingest/fullchain.pem
-rtmpServerKey: /certs/live/ingest/privkey.pem
+rtmp: false
 hls: true
-hlsVariant: fmp4
+hlsVariant: lowLatency
 hlsSegmentDuration: 500ms
+hlsPartDuration: 200ms
 hlsAlwaysRemux: true
 webrtc: false
-srt: false
+srt: true
+srtAddress: :8890
 moq: false
 
 authMethod: http

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -18,7 +17,7 @@ import (
 const (
 	gridWidth  = 1280
 	gridHeight = 720
-	gridRate   = 10
+	gridRate   = 30
 )
 
 type gridLayout struct {
@@ -155,12 +154,11 @@ func (t *gridTile) draw(frame []byte, x, y, w, h int, now time.Time) {
 }
 
 func (f Restreamer) PublishGrid(ctx context.Context, sources []model.ProgramSource, target string, ready func()) error {
-	u, err := url.Parse(target)
-	if err != nil || u.Scheme != "rtmps" || u.Hostname() == "" || u.User != nil || len(sources) == 0 || len(sources) > 24 {
+	if !model.ValidSRTDestination(target) || len(sources) == 0 || len(sources) > 24 {
 		return errors.New("invalid public grid")
 	}
 	return f.runGrid(ctx, sources, ready, func(args []string) []string {
-		return publicOutput(args, target, "23", "3M", "6M")
+		return publicOutput(args, target, "23", "5M", "2500k")
 	})
 }
 
@@ -170,10 +168,14 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 	defer func() { cancel(); workers.Wait() }()
 
 	g := layoutGrid(len(sources))
+	rate := f.GridFPS
+	if rate <= 0 {
+		rate = gridRate
+	}
 	width, height := strconv.Itoa(g.width), strconv.Itoa(g.height)
 	tiles := make([]*gridTile, 0, len(sources))
 	for slot, source := range sources {
-		filter := "fps=6," + portraitFilter(source) + ",scale=" + width + ":" + height + ",setsar=1"
+		filter := portraitFilter(source) + ",scale=" + width + ":" + height + ",setsar=1"
 		size := g.width * g.height * 3
 		tile := &gridTile{pending: make([]byte, 0, size), latest: make([]byte, 0, size), size: size}
 		if logger.MediaTraceEnabled() {
@@ -184,7 +186,7 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 		workers.Go(func() {
 			args := []string{"-hide_banner", "-loglevel", "error", "-threads", "1", "-filter_threads", "1",
 				"-rtsp_transport", "udp", "-timeout", "3000000", "-i", source.URL,
-				"-an", "-vf", filter, "-threads", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"}
+				"-an", "-vf", filter, "-threads", "1", "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"}
 			f.runGridInput(ctx, args, tile, tile.reset, slot)
 		})
 	}
@@ -192,7 +194,7 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 	defer reader.Close()
 	defer writer.Close()
 	args := []string{"-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pixel_format", "rgb24",
-		"-video_size", strconv.Itoa(gridWidth) + "x" + strconv.Itoa(gridHeight), "-framerate", strconv.Itoa(gridRate), "-i", "pipe:0"}
+		"-video_size", strconv.Itoa(gridWidth) + "x" + strconv.Itoa(gridHeight), "-framerate", strconv.Itoa(rate), "-use_wallclock_as_timestamps", "1", "-i", "pipe:0"}
 	if f.GridAudioSource != "" {
 		listener, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
@@ -205,17 +207,19 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 			capture := append(input(f.GridAudioSource), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", audioRate, "-f", "s16le", "pipe:1")
 			f.runGridInput(ctx, capture, audio, audio.reset, -1)
 		})
-		args = append(args, "-f", "s16le", "-ar", audioRate, "-ac", "1",
-			"-probesize", "32", "-analyzeduration", "0", "-i", "tcp://"+listener.Addr().String(), "-map", "0:v:0", "-map", "1:a:0")
+		args = append(args, "-f", "s16le", "-ar", audioRate, "-ac", "1", "-use_wallclock_as_timestamps", "1",
+			"-probesize", "32", "-analyzeduration", "0", "-i", "tcp://"+listener.Addr().String(), "-map", "0:v:0", "-map", "1:a:0", "-af", "asetpts=PTS-STARTPTS")
 	} else {
 		args = append(args, "-an")
 	}
+	args = append(args, "-vf", "setpts=PTS-STARTPTS,fps="+strconv.Itoa(rate))
 	started := make(chan struct{})
-	encoder, err := subprocess.StartWithInput(ctx, f.Binary, output(args), reader, &progress{trace: ctx, ready: func() {
+	diagnostics := &progress{trace: ctx, ready: func() {
 		logger.TraceMedia(ctx, "first_output", nil)
 		ready()
 		close(started)
-	}})
+	}}
+	encoder, err := subprocess.StartWithInput(ctx, f.Binary, output(args), reader, diagnostics)
 	if err != nil {
 		return err
 	}
@@ -242,7 +246,7 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 		}
 	})
 	workers.Go(func() {
-		ticker := time.NewTicker(time.Second / gridRate)
+		ticker := time.NewTicker(time.Second / time.Duration(rate))
 		defer ticker.Stop()
 		for {
 			select {
@@ -265,6 +269,7 @@ func (f Restreamer) runGrid(ctx context.Context, sources []model.ProgramSource, 
 	defer timer.Stop()
 	select {
 	case <-started:
+		workers.Go(func() { watchPublicOutput(ctx, cancel, encoder.Done(), diagnostics) })
 	case <-timer.C:
 		cancel()
 		_ = writer.Close()

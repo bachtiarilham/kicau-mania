@@ -163,7 +163,7 @@ func (m *Coordinator) launch(c config.Config) (*engineRuntime, error) {
 	audio := &streamingUsecase.ProgramAudio{
 		Cameras: cameras, Subscribe: r.container.Audio.SubscribePreviewMetrics, Send: m.bridge.SendProgramAudio,
 	}
-	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource}, streamingWorker.ProgramWorker{}, sources, ffmpeg.ProgramTiles(cameras, cameraNumbers), audio)
+	r.program = streamingUsecase.NewProgram(m.ctx, m.bridge, runningRound, ffmpeg.Restreamer{Binary: c.FFmpeg, GridAudioSource: audioSource, GridFPS: c.GridFPS}, streamingWorker.ProgramWorker{}, sources, ffmpeg.ProgramTiles(cameras, cameraNumbers), audio)
 	r.program.SetOverviewSource(overviewSource)
 	r.program.SetCameraLayout(r.container.ChannelCatalog.Channels())
 	r.container.Handlers.Program = &streamingDelivery.ProgramHandler{Program: r.program, Ads: m.bridge}

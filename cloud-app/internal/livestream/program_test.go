@@ -4,8 +4,53 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 )
+
+func TestSRTAuthorizationAndPublisherRevocation(t *testing.T) {
+	const path = "a-2-e-9-web-grid-0123456789abcdef0123456789abcdef"
+	const stale = "a-2-e-9-web-focus-0123456789abcdef0123456789abcdef-0"
+	var kick, authorized atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/internal/livestream/authorize":
+			authorized.Store(true)
+			w.WriteHeader(http.StatusOK)
+		case "/internal/livestream/cameras":
+			fmt.Fprintf(w, `{"success":true,"data":[{"id":%q,"arena_id":"2","arena_name":"Arena","publisher_id":"current"}]}`, path)
+		case "/v3/paths/list":
+			fmt.Fprintf(w, `{"pageCount":1,"items":[{"name":%q,"ready":true,"source":{"type":"srtConn","id":"current"}},{"name":%q,"ready":true,"source":{"type":"srtConn","id":"expired"}}]}`, path, stale)
+		case "/v3/srt/conns/kick/expired":
+			kick.Store(r.Method == http.MethodPost)
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	catalog, err := New(nil, server.URL, "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog.UseCloud(Cloud{Base: server.URL, Key: "test-key"})
+	for _, tc := range []struct {
+		protocol string
+		status   int
+	}{{"rtmp", http.StatusUnauthorized}, {"srt", http.StatusOK}} {
+		body := fmt.Sprintf(`{"action":"publish","protocol":%q,"path":%q}`, tc.protocol, path)
+		response := httptest.NewRecorder()
+		catalog.Authorize(response, httptest.NewRequest(http.MethodPost, "/internal/authorize", strings.NewReader(body)))
+		if response.Code != tc.status {
+			t.Fatalf("protocol %s: status %d", tc.protocol, response.Code)
+		}
+	}
+	_, ready, err := catalog.cloudStatus(t.Context())
+	if err != nil || !authorized.Load() || !kick.Load() || !ready[path] || ready[stale] {
+		t.Fatalf("SRT publisher reconciliation failed: %v, ready=%v, authorized=%t, kick=%t", err, ready, authorized.Load(), kick.Load())
+	}
+}
 
 func TestProgramsOnlyExposeHLSWhenGridIsReady(t *testing.T) {
 	const grid = "a-2-e-9-web-grid-0123456789abcdef0123456789abcdef"

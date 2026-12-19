@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,12 +18,15 @@ import (
 
 func TestGridHLSPublisher(t *testing.T) {
 	target := os.Getenv("KICAU_TEST_GRID_RTMP")
+	if srt := os.Getenv("KICAU_TEST_GRID_SRT"); srt != "" {
+		target = srt
+	}
 	if target == "" {
 		t.Skip("requires isolated loopback MediaMTX")
 	}
 	u, err := url.Parse(target)
-	if err != nil || (u.Scheme != "rtmp" && u.Scheme != "rtmps") || u.Hostname() != "127.0.0.1" || u.User != nil {
-		t.Fatal("test destination must be loopback RTMP or RTMPS")
+	if err != nil || (u.Scheme != "rtmp" && u.Scheme != "rtmps" && u.Scheme != "srt") || u.Hostname() != "127.0.0.1" || u.User != nil {
+		t.Fatal("test destination must be loopback")
 	}
 	ca := os.Getenv("KICAU_TEST_GRID_CA")
 	if u.Scheme == "rtmps" && ca == "" {
@@ -56,16 +60,52 @@ func TestGridHLSPublisher(t *testing.T) {
 		defer stop()
 	}
 	grid := Restreamer{Binary: filepath.Join("..", "..", "..", "bin", "ffmpeg.exe"), GridAudioSource: source}
-	ready := make(chan struct{})
-	err = grid.runGrid(ctx, []model.ProgramSource{{URL: source}}, func() { close(ready) }, func(args []string) []string {
-		args = publicOutput(args, target, "23", "3M", "6M")
-		i := slices.Index(args, "-tls_verify")
-		if u.Scheme == "rtmps" {
-			result := append(slices.Clone(args[:i]), "-ca_file", ca)
-			return append(result, args[i:]...)
+	count := 1
+	if n := os.Getenv("KICAU_TEST_GRID_CAMERAS"); n != "" {
+		count, err = strconv.Atoi(n)
+		if err != nil || count < 1 || count > 24 {
+			t.Fatal("invalid lab camera count")
 		}
-		return append(args[:i], args[i+2:]...)
-	})
+	}
+	sources := make([]model.ProgramSource, count)
+	for i := range sources {
+		sources[i].URL = source
+	}
+	ready := make(chan struct{})
+	otherPublishers := make([]<-chan bool, 0, 2)
+	for _, name := range []string{"KICAU_TEST_OVERVIEW_SRT", "KICAU_TEST_FOCUS_SRT"} {
+		destination := os.Getenv(name)
+		if destination == "" {
+			continue
+		}
+		u, err := url.Parse(destination)
+		if err != nil || u.Hostname() != "127.0.0.1" || !model.ValidSRTDestination(destination) {
+			t.Fatal("test program destination must be loopback SRT")
+		}
+		result := make(chan bool, 1)
+		otherPublishers = append(otherPublishers, result)
+		go func() {
+			defer func() { result <- ctx.Err() == nil }()
+			if name == "KICAU_TEST_OVERVIEW_SRT" {
+				_ = grid.PublishOverview(ctx, source, destination, func() {})
+				return
+			}
+			_ = grid.PublishFocus(ctx, model.ProgramSource{URL: source}, destination)
+		}()
+	}
+	if u.Scheme == "srt" {
+		err = grid.PublishGrid(ctx, sources, target, func() { close(ready) })
+	} else {
+		err = grid.runGrid(ctx, sources, func() { close(ready) }, func(args []string) []string {
+			args = publicOutput(args, target, "23", "3M", "6M")
+			i := slices.Index(args, "-tls_verify")
+			if u.Scheme == "rtmps" {
+				result := append(slices.Clone(args[:i]), "-ca_file", ca)
+				return append(result, args[i:]...)
+			}
+			return append(args[:i], args[i+2:]...)
+		})
+	}
 	if ctx.Err() == nil {
 		t.Fatalf("grid stopped before the test ended: %v", err)
 	}
@@ -79,6 +119,11 @@ func TestGridHLSPublisher(t *testing.T) {
 	case <-ready:
 	default:
 		t.Fatal("grid never published a frame")
+	}
+	for _, publisher := range otherPublishers {
+		if <-publisher {
+			t.Fatal("program publisher exited before the test ended")
+		}
 	}
 }
 

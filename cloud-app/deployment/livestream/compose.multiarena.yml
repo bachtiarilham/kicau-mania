@@ -1,6 +1,11 @@
 services:
   mediamtx:
-    volumes:
+    ports: !override
+      - "${SRT_BIND_HOST:-0.0.0.0}:8890:8890/udp"
+    environment:
+      MTX_PATHDEFAULTS_SRTPUBLISHPASSPHRASE: ${LIVESTREAM_SRT_PASSPHRASE:?Set LIVESTREAM_SRT_PASSPHRASE}
+      MTX_SRTMINLATENCY: ${SRT_MIN_LATENCY:-120ms}
+    volumes: !override
       - ./mediamtx.multiarena.yml:/mediamtx.yml:ro
   catalog:
     env_file: ./livestream.env

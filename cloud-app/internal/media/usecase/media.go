@@ -34,12 +34,13 @@ type WhatsAppSender interface {
 }
 
 type UseCase struct {
-	LiveKey, LiveIngestURL string
-	DB                     Data
-	ACL                    Access
-	Objects                model.Objects
-	AudioMetrics           AudioMetricStore
-	WhatsApp               WhatsAppSender
+	LiveKey, LiveIngestURL, LiveSRTPassphrase string
+	LiveSRTLatencyMS                          int
+	DB                                        Data
+	ACL                                       Access
+	Objects                                   model.Objects
+	AudioMetrics                              AudioMetricStore
+	WhatsApp                                  WhatsAppSender
 }
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)

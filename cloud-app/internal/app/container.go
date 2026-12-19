@@ -128,7 +128,7 @@ func New(ctx context.Context, cfg config.Config) (*Container, error) {
 	waSender := mediaService.NewGenericWhatsAppGateway(cfg.WhatsAppEndpoint, cfg.WhatsAppAPIKey)
 	liveKey := cfg.LiveInternalKey
 	mh := &mediaDelivery.Handler{LiveKey: liveKey,
-		UC: &mediaUC.UseCase{LiveKey: liveKey, LiveIngestURL: cfg.LiveIngestURL,
+		UC: &mediaUC.UseCase{LiveKey: liveKey, LiveIngestURL: cfg.LiveIngestURL, LiveSRTPassphrase: cfg.LiveSRTPassphrase, LiveSRTLatencyMS: cfg.LiveSRTLatencyMS,
 			DB:           db,
 			ACL:          c.User,
 			Objects:      objects,

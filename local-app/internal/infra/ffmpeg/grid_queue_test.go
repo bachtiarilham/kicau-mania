@@ -29,6 +29,25 @@ func TestPublicStreamsShareKeyframeIntervalWithFocusSpecificProbe(t *testing.T) 
 	}
 }
 
+func TestSRTPublicOutputUsesMPEGTS(t *testing.T) {
+	target := "srt://127.0.0.1:8890?mode=caller"
+	args := strings.Join(publicOutput(nil, target, "23", "5M", "2500k"), " ")
+	if !strings.Contains(args, "-f mpegts "+target) || !strings.Contains(args, "-forced-idr 1") || strings.Contains(args, "-tls_verify") || strings.Contains(args, "-f flv") {
+		t.Fatal("unexpected SRT output arguments")
+	}
+}
+
+func TestPublicOutputWatchdogCancelsStalledEncoder(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	diagnostics := &progress{}
+	diagnostics.lastFrameAt.Store(time.Now().Add(-5 * time.Second).UnixNano())
+	watchPublicOutput(ctx, cancel, make(chan struct{}), diagnostics)
+	if ctx.Err() != context.Canceled {
+		t.Fatalf("stalled encoder was not cancelled: %v", ctx.Err())
+	}
+}
+
 func TestReconnectingTileDiscardsPartialFrameOnly(t *testing.T) {
 	newTile := func() *gridTile { return &gridTile{size: 3, pending: make([]byte, 0, 3), latest: make([]byte, 0, 3)} }
 	left, right := newTile(), newTile()

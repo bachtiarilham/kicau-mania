@@ -56,7 +56,7 @@ jobs:
           cp cloud-app/deployment/livestream/compose.multiarena.yml "$work/"
           cp cloud-app/deployment/livestream/mediamtx.multiarena.yml "$work/"
           cp cloud-app/deployment/livestream/livestream.env.example "$work/livestream.env"
-          printf 'INGEST_HOST=ingest-dev.example.com\nLIVESTREAM_IMAGE=ghcr.io/bachtiarilham/kicau-mania-livestream@sha256:%064d\n' 0 > "$work/.env"
+          printf 'INGEST_HOST=ingest-dev.example.com\nLIVESTREAM_SRT_PASSPHRASE=ci-test-passphrase-not-for-production\nLIVESTREAM_IMAGE=ghcr.io/bachtiarilham/kicau-mania-livestream@sha256:%064d\n' 0 > "$work/.env"
           docker compose --project-directory "$work" -f "$work/compose.yml" -f "$work/compose.multiarena.yml" --env-file "$work/.env" config --quiet
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build livestream image

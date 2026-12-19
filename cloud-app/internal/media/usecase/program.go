@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -113,18 +112,15 @@ type programDestination struct {
 }
 
 func (u *UseCase) programDestination(arena, engine, pairing, instance, channel string) (programDestination, error) {
-	origin, err := url.Parse(u.LiveIngestURL)
-	if err != nil || origin.Scheme != "rtmps" || origin.Hostname() == "" || origin.User != nil ||
-		(origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || len(u.LiveKey) < 32 {
-		return programDestination{}, apperror.ErrUnavailable
+	origin, err := u.liveOrigin()
+	if err != nil {
+		return programDestination{}, err
 	}
 	path := "a-" + arena + "-e-" + engine + "-" + channel
 	mac := hmac.New(sha256.New, []byte(u.LiveKey))
 	mac.Write([]byte(strings.Join([]string{"live/program", pairing, instance, path}, "\x00")))
 	password := hex.EncodeToString(mac.Sum(nil))
-	origin.Path = "/" + path
-	origin.RawQuery = url.Values{"user": {"publisher"}, "pass": {password}}.Encode()
-	return programDestination{channel: channel, path: path, password: password, url: origin.String()}, nil
+	return programDestination{channel: channel, path: path, password: password, url: u.liveDestination(*origin, path, password)}, nil
 }
 
 func (u *UseCase) upsertProgramGrant(ctx context.Context, engine, pairing, run string, dest programDestination) error {

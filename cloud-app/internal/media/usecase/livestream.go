@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"kicau.cloud/control/internal/apperror"
@@ -18,11 +19,34 @@ import (
 
 var liveID = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
 
-func (u *UseCase) OpenLive(ctx context.Context, engine core.Record, token string, in model.LiveRequest) ([]model.LiveGrant, error) {
+func (u *UseCase) liveOrigin() (*url.URL, error) {
 	origin, err := url.Parse(u.LiveIngestURL)
-	if err != nil || origin.Scheme != "rtmps" || origin.Hostname() == "" || origin.User != nil ||
-		(origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || len(u.LiveKey) < 32 {
+	if err != nil || origin.Scheme != "srt" || origin.Hostname() == "" || origin.Port() == "" || origin.User != nil ||
+		(origin.Path != "" && origin.Path != "/") || origin.ForceQuery || origin.RawQuery != "" || origin.Fragment != "" || len(u.LiveKey) < 32 ||
+		len(u.LiveSRTPassphrase) < 32 || len(u.LiveSRTPassphrase) > 79 {
 		return nil, apperror.ErrUnavailable
+	}
+	return origin, nil
+}
+
+func (u *UseCase) liveDestination(origin url.URL, path, password string) string {
+	origin.Path = ""
+	latency := u.LiveSRTLatencyMS
+	if latency <= 0 {
+		latency = 200
+	}
+	origin.RawQuery = url.Values{
+		"streamid":   {"publish:" + path + ":publisher:" + password},
+		"passphrase": {u.LiveSRTPassphrase}, "pbkeylen": {"32"},
+		"pkt_size": {"1316"}, "latency": {strconv.Itoa(latency * 1000)}, "mode": {"caller"},
+	}.Encode()
+	return origin.String()
+}
+
+func (u *UseCase) OpenLive(ctx context.Context, engine core.Record, token string, in model.LiveRequest) ([]model.LiveGrant, error) {
+	origin, err := u.liveOrigin()
+	if err != nil {
+		return nil, err
 	}
 	if !liveID.MatchString(in.SessionID) || len(in.Channels) == 0 || len(in.Channels) > 24 || in.DurationSeconds < 60 || in.DurationSeconds > 86400 {
 		return nil, apperror.ErrInvalid
@@ -43,10 +67,7 @@ func (u *UseCase) OpenLive(ctx context.Context, engine core.Record, token string
 		mac := hmac.New(sha256.New, []byte(u.LiveKey))
 		mac.Write([]byte(strings.Join([]string{"live/publisher", pairing, in.SessionID, path}, "\x00")))
 		password := hex.EncodeToString(mac.Sum(nil))
-		destination := *origin
-		destination.Path = "/" + path
-		destination.RawQuery = url.Values{"user": {"publisher"}, "pass": {password}}.Encode()
-		grants = append(grants, model.LiveGrant{ChannelID: ch, URL: destination.String()})
+		grants = append(grants, model.LiveGrant{ChannelID: ch, URL: u.liveDestination(*origin, path, password)})
 		digests = append(digests, hash(password))
 		paths = append(paths, path)
 	}

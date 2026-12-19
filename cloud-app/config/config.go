@@ -15,7 +15,8 @@ import (
 )
 
 type Config struct {
-	LiveIngestURL, LiveInternalKey                                           string
+	LiveIngestURL, LiveInternalKey, LiveSRTPassphrase                        string
+	LiveSRTLatencyMS                                                         int
 	RecordingPurgeEnabled                                                    bool
 	MediaS3Endpoint, MediaS3Region, MediaS3Bucket, MediaS3Key, MediaS3Secret string
 	WhatsAppEndpoint, WhatsAppAPIKey                                         string
@@ -46,12 +47,18 @@ func Load(path string) (Config, error) {
 	c.WhatsAppAPIKey = env("WHATSAPP_API_KEY", "")
 	c.LiveIngestURL = env("LIVESTREAM_INGEST_URL", "")
 	c.LiveInternalKey = env("LIVESTREAM_INTERNAL_KEY", "")
-	if c.LiveIngestURL != "" || c.LiveInternalKey != "" {
+	c.LiveSRTPassphrase = env("LIVESTREAM_SRT_PASSPHRASE", "")
+	latency, err := strconv.Atoi(env("LIVESTREAM_SRT_LATENCY_MS", "200"))
+	if err != nil || latency < 20 || latency > 2000 {
+		return c, fmt.Errorf("LIVESTREAM_SRT_LATENCY_MS must be 20..2000")
+	}
+	c.LiveSRTLatencyMS = latency
+	if c.LiveIngestURL != "" || c.LiveInternalKey != "" || c.LiveSRTPassphrase != "" {
 		ingest, err := url.Parse(c.LiveIngestURL)
-		if err != nil || ingest.Scheme != "rtmps" || ingest.Hostname() == "" || ingest.User != nil ||
+		if err != nil || ingest.Scheme != "srt" || ingest.Hostname() == "" || ingest.Port() == "" || ingest.User != nil ||
 			(ingest.Path != "" && ingest.Path != "/") || ingest.ForceQuery || ingest.RawQuery != "" || ingest.Fragment != "" ||
-			len(c.LiveInternalKey) < 32 {
-			return c, fmt.Errorf("livestream requires an RTMPS origin and LIVESTREAM_INTERNAL_KEY of at least 32 characters")
+			len(c.LiveInternalKey) < 32 || len(c.LiveSRTPassphrase) < 32 || len(c.LiveSRTPassphrase) > 79 {
+			return c, fmt.Errorf("livestream requires an SRT origin with port, LIVESTREAM_INTERNAL_KEY of at least 32 characters and LIVESTREAM_SRT_PASSPHRASE of 32..79 characters")
 		}
 	}
 	if c.MediaS3Bucket != "" && (c.MediaS3Key == "" || c.MediaS3Secret == "") {
